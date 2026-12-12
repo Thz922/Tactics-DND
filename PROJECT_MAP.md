@@ -40,6 +40,7 @@
 
 ```
 Tactics-DND/
+├─ README.md                  项目门面：简介、期望功能/路线图、快速开始、授权（中文）
 ├─ HANDOFF.md                 架构唯一事实来源（决策、契约、不变量）
 ├─ SETUP.md                   环境搭建与验收清单
 ├─ PROJECT_MAP.md             本文件：目录与职能
@@ -321,6 +322,7 @@ npm run build
 
 | 文档 | 内容 |
 |---|---|
+| [README.md](README.md) | 项目门面：简介、技术栈、期望功能/路线图、快速开始、授权 |
 | [HANDOFF.md](HANDOFF.md) | 架构决策、契约、不变量、进度 |
 | [SETUP.md](SETUP.md) | 从零搭环境、镜像、验证清单、常见坑 |
 | [CLAUDE.md](CLAUDE.md) | Claude Code 自动加载：状态、命令、硬规则 |
