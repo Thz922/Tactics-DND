@@ -1,0 +1,43 @@
+{
+  "name": "tactical5e",
+  "version": "0.0.1",
+  "private": true,
+  "description": "D&D 5E tactics combat simulator",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "dev:engine": "node --watch engine/main.ts --mode solo --port 5174",
+    "typecheck": "tsc -p tsconfig.ui.json --noEmit && tsc -p tsconfig.engine.json --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "smoke:ws": "node scripts/smoke-ws.mjs",
+    "smoke:game": "node scripts/smoke-game.mjs",
+    "build": "tsc -p tsconfig.ui.json --noEmit && vite build",
+    "app": "tauri dev",
+    "app:build": "tauri build",
+    "tauri": "tauri",
+    "engine:bundle": "esbuild engine/main.ts --bundle --platform=node --format=cjs --outfile=engine/dist/main.cjs"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/plugin-shell": "^2.6.0",
+    "phaser": "^4.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "ws": "^8.23.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.0",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@types/ws": "^8.18.2",
+    "@vitejs/plugin-react": "^6.3.1",
+    "esbuild": "^0.28.2",
+    "fast-check": "^4.11.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  }
+}

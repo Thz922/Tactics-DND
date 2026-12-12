@@ -1,0 +1,10 @@
+node_modules/
+dist/
+target/
+engine/dist/
+src-tauri/target/
+*.log
+.env
+.env.local
+.DS_Store
+*.tsbuildinfo
