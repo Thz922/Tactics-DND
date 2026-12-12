@@ -1,10 +1,20 @@
+# 依赖与构建产物
 node_modules/
 dist/
 target/
 engine/dist/
 src-tauri/target/
-*.log
+src-tauri/gen/
+# 未来 SEA sidecar 打包产物
+src-tauri/binaries/
+
+# 环境与密钥
 .env
-.env.local
-.DS_Store
+.env.*
+!.env.example
+
+# 日志与临时文件
+*.log
 *.tsbuildinfo
+Thumbs.db
+.DS_Store
