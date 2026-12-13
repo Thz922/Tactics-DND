@@ -4,7 +4,7 @@
 |---|---|
 | 状态 | **设计稿**：Trigger / Probe / 事件调用接口；运行时代码尚未实现 |
 | 范围 | Effect 的触发条件、逻辑组合、事件/变量观察（Probe）与数值取值 |
-| 不在本文件 | 具体 Effect 动作 op（见 [DATA_FORMAT.md](DATA_FORMAT.md) §7.3）；物品 traits/modifiers（见 [OBJECT_FORMAT.md](OBJECT_FORMAT.md)） |
+| 不在本文件 | 具体 Effect 动作 op（见 [DATA_FORMAT.md](DATA_FORMAT.md) §7.3）；Effect 结构/持续时间/目标/区域（见 [EFFECT_FORMAT.md](EFFECT_FORMAT.md)）；物品 traits/modifiers（见 [OBJECT_FORMAT.md](OBJECT_FORMAT.md)） |
 | 运行时现状 | 只有 7 种事件；无事件总线、触发器求值、效果时钟或 Probe 基础设施 |
 
 本文件定义 **Effect 何时触发** 以及 **触发条件如何观察变量与事件**。它补充 `DATA_FORMAT.md` §7 的 AST，不重复定义动作 op、哈希或实体信封。
@@ -181,7 +181,7 @@ Command
 | `all` / `any` / `not` | 逻辑组合；`args`/`arg` |
 | `eq/neq/lt/lte/gt/gte` | 比较；`left`/`right` 是 `ValueExpr` |
 | `probe` | 布尔 Probe：`{ "op": "probe", "probe": ProbeRef }` |
-| 已有谓词 | `hasCondition`、`distance`、`isAlive`、`isHostile`、`hasTag`、`hasResource`、`canSee`、`inArea`、`isActiveTurn`、`hpAtMost` 保留为语法糖；内部可由 Probe 实现。`inArea` 对应 `engine.probe.inArea`；支持 `placement`/`effectInstance`/`inline` 三类区域查询：地图触发器见 [MAP_FORMAT.md](MAP_FORMAT.md) §8.1，效果区域见 [OBJECT_FORMAT.md](OBJECT_FORMAT.md) §10.4 |
+| 已有谓词 | `hasCondition`、`distance`、`isAlive`、`isHostile`、`hasTag`、`hasResource`、`canSee`、`inArea`、`isActiveTurn`、`hpAtMost` 保留为语法糖；内部可由 Probe 实现。`inArea` 对应 `engine.probe.inArea`；支持 `placement`/`effectInstance`/`inline` 三类区域查询：地图触发器见 [MAP_FORMAT.md](MAP_FORMAT.md) §8.1，效果区域见 [EFFECT_FORMAT.md](EFFECT_FORMAT.md) §5 |
 
 `ValueExpr`：
 
@@ -345,7 +345,7 @@ function resolve(ref: ProbeRef, ctx: ProbeContext): ProbeValue {
 | `engine.probe.isHostile` | query | boolean | 基于 faction |
 | `engine.probe.isActiveTurn` | query | boolean | 是否当前行动者 |
 | `engine.probe.distance` | query | number | 两单位/格距离（尺） |
-| `engine.probe.inArea` | query | boolean | 单位是否在区域内；区域来自地图 placement、持久效果实例或 inline 几何（见 [OBJECT_FORMAT.md](OBJECT_FORMAT.md) §10.4） |
+| `engine.probe.inArea` | query | boolean | 单位是否在区域内；区域来自地图 placement、持久效果实例或 inline 几何（见 [EFFECT_FORMAT.md](EFFECT_FORMAT.md) §5） |
 | `engine.probe.resourceRemaining` | query | number | 职业/物品资源剩余 |
 | `engine.probe.abilityMod` | computed | number | 复用 `derive/abilities` |
 | `engine.probe.attackBonus` | computed | number | 复用 `derive/attack` |
@@ -381,6 +381,8 @@ function resolve(ref: ProbeRef, ctx: ProbeContext): ProbeValue {
 
 ## 6. 事件载荷要求（未来变更）
 
+> Ready/反应 Prompt 的回合循环、选项参数与同步契约见 [GAME_LOOP.md](GAME_LOOP.md)。
+
 Trigger/Probe 要工作，事件必须携带足够上下文。当前运行时只有 7 种事件，且字段不足。下表列出**目标载荷**，并标注「当前未实现，需要升事件 schema」：
 
 | 事件 | 目标载荷 | 当前缺口 |
@@ -401,10 +403,10 @@ Trigger/Probe 要工作，事件必须携带足够上下文。当前运行时只
 
 > 这些是**计划变更**，本轮不改。没有 `sourceId` 的 `DamageDealt` 无法判断「谁造成的伤害」，因此依赖来源的 Probe/Trigger 必须等事件载荷扩展。
 
-### 6.1 事件命名与 OBJECT_FORMAT 的 trigger 标签
+### 6.1 事件命名与 EFFECT_FORMAT 的 trigger 标签
 
 - **事件 kind 以运行时 `GameEvent.kind` 的 PascalCase 为准**（`AttackRolled`、`DamageDealt`…）。`DATA_FORMAT.md` §7.4 的 camelCase 列表是早期草案，后续需要对齐；避免两套名字。
-- `OBJECT_FORMAT.md` §10.2 的 `trigger` 枚举（`onHit`、`onTurnStart`…）是**物品侧的语义标签**，不是事件 kind。实际订阅由 `Trigger.events` 表达。保留标签作为便捷写法，加载期映射到事件 kind：
+- `EFFECT_FORMAT.md` §3 的 `trigger` 枚举（`onHit`、`onTurnStart`…）是**Effect 侧的语义标签**，不是事件 kind。实际订阅由 `Trigger.events` 表达。保留标签作为便捷写法，加载期映射到事件 kind：
 
 | 物品标签 | 事件 kind | 备注 |
 |---|---|---|
@@ -605,7 +607,9 @@ Trigger/Probe 要工作，事件必须携带足够上下文。当前运行时只
 ## 12. 与现有文档的关系
 
 - 动作 op、值引用、哈希、AST 边界：[DATA_FORMAT.md](DATA_FORMAT.md) §7。
-- 物品 traits / modifiers / effects：[OBJECT_FORMAT.md](OBJECT_FORMAT.md)。
+- Effect 结构/触发/持续时间/目标/区域：[EFFECT_FORMAT.md](EFFECT_FORMAT.md)。
+- 物品 traits / modifiers / effects 挂载：[OBJECT_FORMAT.md](OBJECT_FORMAT.md)。
+- 资源包文件分布、资产键与示例包：[RESOURCE_PACK.md](RESOURCE_PACK.md)。
 - 纯函数 / 确定性 / 无回调不变量：[HANDOFF.md](../HANDOFF.md) §8。
 
 ---

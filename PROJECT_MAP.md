@@ -2,8 +2,8 @@
 
 | 项 | 值 |
 |---|---|
-| 更新日期 | 2026-12-12 |
-| 对应进度 | §12.1–8 完成；§12.9 完成借机攻击；生物属性分层与派生管线落地 |
+| 更新日期 | 2026-12-13 |
+| 对应进度 | §12.1–8 完成；§12.9 完成借机攻击；生物属性分层与派生管线落地；示例 resourcepack 已创建 |
 | 用途 | 快速定位"某功能在哪个文件、改动会牵动什么" |
 
 事实来源优先级：**HANDOFF.md（架构） > 本文（导航） > 代码**。三者冲突时先改文档再改代码。
@@ -27,9 +27,13 @@
 | 改界面/交互 | `src/state/useSession.ts` + `src/render/BoardScene.ts` + `src/panels/` |
 | 改 sidecar/窗口 | `src-tauri/src/lib.rs` |
 | 查数据/MOD 格式 | [docs/DATA_FORMAT.md](docs/DATA_FORMAT.md) |
-| 查物品/效果格式 | [docs/OBJECT_FORMAT.md](docs/OBJECT_FORMAT.md) |
+| 查物品/装备格式 | [docs/OBJECT_FORMAT.md](docs/OBJECT_FORMAT.md) |
+| 查 Effect 格式 | [docs/EFFECT_FORMAT.md](docs/EFFECT_FORMAT.md) |
 | 查触发/探针格式 | [docs/TRIGGER_PROBE.md](docs/TRIGGER_PROBE.md) |
 | 查地图/图层格式 | [docs/MAP_FORMAT.md](docs/MAP_FORMAT.md) |
+| 查文档索引/落地顺序 | [docs/INDEX.md](docs/INDEX.md) |
+| 查资源包布局/示例包 | [docs/RESOURCE_PACK.md](docs/RESOURCE_PACK.md) + [packs/builtin/dnd_5e/](packs/builtin/dnd_5e/README.md) |
+| 校验示例包 | `npm run validate:pack`（`scripts/validate-pack.mjs`） |
 | 搭环境 | [SETUP.md](SETUP.md) |
 | 查架构决策 | [HANDOFF.md](HANDOFF.md) |
 | Claude Code 入口 | [CLAUDE.md](CLAUDE.md) |
@@ -46,10 +50,14 @@ Tactics-DND/
 ├─ PROJECT_MAP.md             本文件：目录与职能
 ├─ CLAUDE.md                  Claude Code 自动加载的项目摘要与硬规则
 ├─ docs/
+│  ├─ INDEX.md                文档索引与工程落地顺序（Probe → Effect → Object → Map）
+│  ├─ RESOURCE_PACK.md        资源包文件分布/元素组织/资产键/示例包/作者流程
 │  ├─ DATA_FORMAT.md          包结构/实体种类/AST 机制（实体字段部分定稿）
-│  ├─ OBJECT_FORMAT.md        物品/装备属性/效果格式（含 Effect 区域 POI/sphere/cube/cone；设计稿；放置物件见 MAP_FORMAT）
 │  ├─ TRIGGER_PROBE.md        Trigger/Probe 事件驱动触发系统（设计稿）
-│  └─ MAP_FORMAT.md           分层地图/Tile/放置物件/Backpack/区域触发器/二进制（设计稿）
+│  ├─ EFFECT_FORMAT.md        Effect/触发/持续/目标区域/EffectInstance（设计稿）
+│  ├─ OBJECT_FORMAT.md        物品/装备属性/被动修正（设计稿；Effect 见 EFFECT_FORMAT）
+│  ├─ MAP_FORMAT.md           分层地图/Tile/放置物件/Backpack/区域触发器/二进制（设计稿）
+│  └─ GAME_LOOP.md            核心战斗循环/动作经济/反应 Prompt/同步契约（设计稿）
 ├─ package.json               npm 脚本与依赖（app / dev / test / smoke）
 ├─ index.html                 Vite 入口
 ├─ vite.config.ts             UI 构建（5173）
@@ -128,9 +136,14 @@ Tactics-DND/
 │  ├─ smoke-game.mjs          双客户端：命令广播、同 hash、Resync
 │  ├─ tauri-smoke.mjs         Tauri 窗口状态读取 + 截图（CDP 9223）
 │  ├─ ui-play-smoke.mjs       真实 UI 全链路（移动/回合/借机攻击）
-│  └─ gen-golden.mjs          生成/写入金标回放
+│  ├─ gen-golden.mjs          生成/写入金标回放
+│  └─ validate-pack.mjs       示例 resourcepack sanity check（manifest/引用/RLE/资产）
 │
-├─ packs/                     规划：builtin / local 内容包（见 docs/DATA_FORMAT.md）
+├─ packs/
+│  └─ builtin/dnd_5e/         ★ 示例 resourcepack（22 实体 + 15 SVG 资产）
+│     ├─ units/ characters/ items/ effects/ objects/ maps/
+│     ├─ assets/              tokens/tiles/walls/backgrounds/items/objects/maps
+│     └─ README.md            示例包说明/扩展/许可
 ├─ data/ themes/              未创建（内容与主题层待定）
 ├─ dist/                      Vite 构建产物（忽略）
 └─ src-tauri/target/          Rust 编译产物（忽略）
@@ -227,6 +240,7 @@ npm run app
 | 主题 | 位置 | 要点 |
 |---|---|---|
 | 演示数据 | `engine/core/scenario.ts` | 英雄 CharacterCore（链甲 AC16/HP12/长剑 +5）vs 哥布林 EntityCore（天生 AC15/HP7/弯刀 +4）；seed 20261212 英雄先手 |
+| 示例资源包 | `packs/builtin/dnd_5e/` | 2 units / 2 characters / 12 items / 2 objects / 3 effects / 1 map + SVG 资产；字段组合 provisional，未接运行时 |
 | 属性派生 | `engine/core/derive/` | 状态只存构成；AC/攻击/豁免/速度/HP 由纯函数派生 |
 | 视图层级 | `engine/core/views/` | GameObjectView → CreatureView → CharacterView；WorldObjectView 预留 |
 | 借机攻击 | `engine/core/opportunity.ts` | 移动落地前队列；接受才消耗反应；死亡中止移动 |
@@ -272,6 +286,7 @@ npm run app
 | `node scripts/tauri-smoke.mjs` | Tauri CDP 9223 | 读取状态、先攻，截图 |
 | `node scripts/ui-play-smoke.mjs` | Tauri + `TACTICAL5E_SEED=20261212` | 移动 → 回合 → 借机攻击 → 放弃 |
 | `node scripts/gen-golden.mjs run 20261212` | — | 打印候选回放 hash |
+| `npm run validate:pack` | — | 校验 `packs/builtin/dnd_5e/`：manifest、信封、引用、地图 RLE、资产键 |
 
 ---
 
@@ -305,9 +320,12 @@ npm run build
 | 内容包结构 / 逻辑格式 | 已定稿：[docs/DATA_FORMAT.md](docs/DATA_FORMAT.md)（严格 JSON + JSON AST + 显式覆盖） |
 | 实体内部属性（角色等） | 运行时分层**已实现**（GameObject→Entity→Character，WorldObject 预留）；规范见 docs/DATA_FORMAT.md §6.1 |
 | 地图/图层/tile 格式 | **已设计**：[docs/MAP_FORMAT.md](docs/MAP_FORMAT.md)（垂直层、JSON+RLE、wallTypes/层高、object kind、Backpack、区域触发器、portal、可选 `.tiles`）；代码仍硬编码 12×12 |
-| Effect 区域目标 | **已设计**：[docs/OBJECT_FORMAT.md](docs/OBJECT_FORMAT.md) §10.4（POI、point/sphere/cube/cone、cone 任意角度轴线+散射角、`$area`/`forEach`）；代码未实现 |
+| Effect 区域目标 | **已设计**：[docs/EFFECT_FORMAT.md](docs/EFFECT_FORMAT.md) §5（POI、point/sphere/cube/cone、cone 任意角度轴线+散射角、`$area`/`forEach`）；代码未实现 |
+| 核心战斗循环 | **已设计**：[docs/GAME_LOOP.md](docs/GAME_LOOP.md)（先攻/回合、计数经济、完整动作目录、反应/Ready、命令/事件/同步表）；代码未实现 |
+| 文档索引/落地顺序 | **已建立**：[docs/INDEX.md](docs/INDEX.md)（Stage 0 DATA_FORMAT → Probe → Effect → Object → Map；GAME_LOOP 横切） |
 | 放置物件（门/宝箱/杠杆） | **已设计**：`object` 内容 kind + 地图 placement；运行时 `WorldObjectCore` 未实例化 |
 | 内容层实现 | 运行时模型已落地；内容 schema/加载器仍待实现，当前 `scenario.ts` 直接构造分层状态 |
+| 示例 resourcepack | **已创建**：`packs/builtin/dnd_5e/`（22 实体 + SVG 资产）+ `npm run validate:pack`；未接游戏加载 |
 | 主题 | 未实现；独立于 contentHash |
 | 现有测试 / 金标 | 临时实现，可能被用户主导的数据与逻辑改动覆盖 |
 | 发布版 SEA 打包 | 未实现 |
@@ -326,8 +344,12 @@ npm run build
 | [HANDOFF.md](HANDOFF.md) | 架构决策、契约、不变量、进度 |
 | [SETUP.md](SETUP.md) | 从零搭环境、镜像、验证清单、常见坑 |
 | [CLAUDE.md](CLAUDE.md) | Claude Code 自动加载：状态、命令、硬规则 |
+| [docs/INDEX.md](docs/INDEX.md) | 文档索引、阅读顺序、Probe → Effect → Object → Map 落地顺序、阶段门禁、物品兼容契约 |
+| [docs/RESOURCE_PACK.md](docs/RESOURCE_PACK.md) | 资源包文件分布、元素组织、资产键、示例包清单、作者流程、校验 |
 | [docs/DATA_FORMAT.md](docs/DATA_FORMAT.md) | 包结构、实体种类、JSON AST 机制、导入/校验/哈希（实体字段待定） |
-| [docs/OBJECT_FORMAT.md](docs/OBJECT_FORMAT.md) | 物品分类、装备槽、武器/护甲 traits、被动 modifiers、触发 effects、Effect 区域目标（POI/sphere/cube/cone）、运行时映射 |
 | [docs/TRIGGER_PROBE.md](docs/TRIGGER_PROBE.md) | Trigger 树（AND/OR）、条件语法、Probe（query/computed/accumulator）、事件调用接口、确定性 |
+| [docs/EFFECT_FORMAT.md](docs/EFFECT_FORMAT.md) | Effect、触发器、持续时间、目标/区域（POI/sphere/cube/cone）、叠加、EffectInstance |
+| [docs/OBJECT_FORMAT.md](docs/OBJECT_FORMAT.md) | 物品分类、装备槽、武器/护甲 traits、被动 modifiers、物品侧 effects 挂载与消耗 |
 | [docs/MAP_FORMAT.md](docs/MAP_FORMAT.md) | 分层地图、JSON+RLE tile、wallTypes/层高、`object` kind、共享 Backpack、矩形/圆形区域触发器、portal、可选 `.tiles` 二进制网格 |
+| [docs/GAME_LOOP.md](docs/GAME_LOOP.md) | 核心战斗循环、动作经济、完整动作目录、反应/Readied/Prompt、命令/事件/快照同步契约、UI 渐进展示 |
 | PROJECT_MAP.md | 本文件：目录、数据流、测试与脚本速查 |

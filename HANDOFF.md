@@ -219,6 +219,7 @@ Tauri 主进程 (Rust)
 - **内容包元数据**：`pack.json` 含 `packFormat`、`schemaVersion`、`astVersion`、包 id、版本、优先级、依赖、`overrides`、许可声明。
 - **MOD 仅数据**：不接受脚本、URL 加载、可执行内容；文件夹或 `.zip` 导入，先 staging 全量校验，失败整包拒绝、当前注册表不变。
 - **哈希**：生效实体 `id@version` + ruleset + schema/AST 版本；不含表现资源与包描述。
+- **示例包**：`packs/builtin/dnd_5e/` 已创建（22 实体 + SVG 资产），布局见 [docs/RESOURCE_PACK.md](docs/RESOURCE_PACK.md)；正式 loader 未实现，unit/character 样例字段是 provisional。
 
 ### 7.2 效果 DSL 的三层表达力（D7 + D12）
 
@@ -309,7 +310,9 @@ Tactics-DND/
 │  ├─ content/             # 用户主导设计（待定；现有测试可被覆盖）
 │  └─ net/                 # hub.ts + ws-server.ts
 ├─ src-tauri/              # 外壳 + sidecar 生命周期
-├─ packs/builtin|local/    # 计划中：默认包 / 开发包（见 docs/DATA_FORMAT.md）
+├─ packs/builtin/dnd_5e/   # 示例 resourcepack（见 docs/RESOURCE_PACK.md）
+├─ packs/local/            # 开发期本地包（计划中）
+├─ docs/                   # DATA/EFFECT/OBJECT/MAP/TRIGGER/GAME_LOOP/INDEX/RESOURCE_PACK
 ├─ data/srd/               # 计划中
 ├─ themes/<theme-id>/      # 计划中
 ├─ tests/{rules,net,mp,fixtures}/
@@ -405,6 +408,7 @@ start "" "Tactical5e.exe" --data-dir B:\prof-client --mode client --connect ws:/
 
 **下一步**：
 - **包结构与逻辑格式已定稿**：严格 JSON + JSON AST + 显式覆盖；八类实体字段待设计。规范见 [docs/DATA_FORMAT.md](docs/DATA_FORMAT.md)
+- **示例 resourcepack 已创建**：`packs/builtin/dnd_5e/` + `npm run validate:pack`；布局见 [docs/RESOURCE_PACK.md](docs/RESOURCE_PACK.md)。这是样例，不是正式 loader；Stage 0 以它为回归 fixture。
 - **核心数据存储与逻辑由用户主导（即将开始）**：当前测试、金标与 `scenario.ts` 是临时实现，用户主导的改动可整体覆盖；覆盖时在 §15 记录范围与原因
 - §12.9 剩余：护盾术、法术反制（依赖内容层定稿与施法命令）
 - §12.10 主题包与粒子
@@ -487,6 +491,9 @@ start "" "Tactical5e.exe" --data-dir B:\prof-client --mode client --connect ws:/
 | 2026-12-13 | 新增 `docs/MAP_FORMAT.md`：垂直分层地图、JSON+RLE tile、边墙+门、`object` 内容 kind、触发器/出生点、portal 跨层寻路；`Position.z`/`MapState` 为计划 | 地图字段此前待定；确定层=垂直楼层、JSON+RLE、边墙+阻挡地面、object 独立 kind、portals | 新增 `docs/MAP_FORMAT.md`；DATA_FORMAT/OBJECT_FORMAT/TRIGGER_PROBE/PROJECT_MAP/CLAUDE 交叉引用；**未改代码/版本** |
 | 2026-12-13 | 更新 `docs/MAP_FORMAT.md`：共享嵌套 Backpack、矩形/圆形区域触发器（单点=1×1）、层高/`wallTypes` 墙高、混合 JSON + 可选 `.tiles` 二进制网格 | 容器内容物与 entity 共用结构；区域触发器需要形状；跨层几何需要层高/墙高；大图需要可选二进制 | `docs/MAP_FORMAT.md`、`docs/DATA_FORMAT.md`（`.tiles` 白名单）、`docs/OBJECT_FORMAT.md`、`docs/TRIGGER_PROBE.md`、`PROJECT_MAP.md`、`CLAUDE.md`；**未改代码/版本** |
 | 2026-12-13 | 更新 `docs/OBJECT_FORMAT.md` §10.4：Effect `area` 目标（POI；point/sphere/cube/cone；cone 任意角度轴线 1° 步长 + 可调散射角；`$area`/`forEach`；持久区域 `EffectInstance.area`） | 区域此前只有枚举；需要 5E 的 POI/球/立方/锥与确定性网格判定；锥体改为欧氏距离 + 夹角约束 | `docs/OBJECT_FORMAT.md`、`docs/DATA_FORMAT.md`、`docs/TRIGGER_PROBE.md`、`docs/MAP_FORMAT.md`、`PROJECT_MAP.md`、`CLAUDE.md`；**未改代码/版本** |
+| 2026-12-13 | 新增 `docs/GAME_LOOP.md`：投先攻→轮/回合循环、计数行动经济、完整核心动作、Extra Attack/Action Surge/Haste、反应/Readied/通用 Prompt、`viewFor` 边界、命令/事件/快照同步表、UI 渐进展示 | 现有循环只有 Move/Attack/EndTurn 与借机攻击；需要完整 5E 流程与跨端数据契约 | `docs/GAME_LOOP.md`；`PROJECT_MAP.md`、`CLAUDE.md` 索引/状态；`DATA_FORMAT.md`/`OBJECT_FORMAT.md`/`TRIGGER_PROBE.md`/`MAP_FORMAT.md` 交叉链接；**未改代码/版本** |
+| 2026-12-13 | 拆分 `docs/EFFECT_FORMAT.md`（Effect 从 `OBJECT_FORMAT.md` §10 移出）并新增 `docs/INDEX.md`（文档索引、Stage 0 DATA_FORMAT → Probe → Effect → Object → Map、物品兼容契约、阶段门禁）；`OBJECT_FORMAT.md` 只保留物品与 effects 挂载 | Effect 需要独立于物品的宿主语义；工程落地需要单一入口、依赖顺序与“物品/物件/地图共用 Effect/Backpack”的兼容约束 | `docs/EFFECT_FORMAT.md`、`docs/INDEX.md`、`docs/OBJECT_FORMAT.md`、`docs/DATA_FORMAT.md`、`docs/TRIGGER_PROBE.md`、`docs/MAP_FORMAT.md`、`docs/GAME_LOOP.md`、`PROJECT_MAP.md`、`CLAUDE.md`、`README.md`；历史 §15 中的 `OBJECT_FORMAT §10` 引用现由 EFFECT_FORMAT 承载；**未改代码/版本** |
+| 2026-12-13 | 新增 `docs/RESOURCE_PACK.md` 与示例 resourcepack `packs/builtin/dnd_5e/`（2 units / 2 characters / 12 items / 2 objects / 3 effects / 1 map + 15 SVG 资产）；新增 `scripts/validate-pack.mjs` + `npm run validate:pack` | 用户确定所有外部内容以 resourcepack 形式加入；需要可执行的目录/资产/引用示例，为 Stage 0 loader 提供回归 fixture | 新增 `docs/RESOURCE_PACK.md`、`packs/builtin/dnd_5e/`、`scripts/validate-pack.mjs`；`docs/DATA_FORMAT.md`、`docs/INDEX.md`、`docs/OBJECT_FORMAT.md`、`docs/EFFECT_FORMAT.md`、`docs/MAP_FORMAT.md`、`docs/TRIGGER_PROBE.md`、`PROJECT_MAP.md`、`CLAUDE.md`、`README.md`、`package.json`；样例 unit/character 字段为 provisional；**未改运行时/协议/版本/金标** |
 
 ---
 

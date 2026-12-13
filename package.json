@@ -12,6 +12,7 @@
     "test:watch": "vitest",
     "smoke:ws": "node scripts/smoke-ws.mjs",
     "smoke:game": "node scripts/smoke-game.mjs",
+    "validate:pack": "node scripts/validate-pack.mjs packs/builtin/dnd_5e",
     "build": "tsc -p tsconfig.ui.json --noEmit && vite build",
     "app": "tauri dev",
     "app:build": "tauri build",

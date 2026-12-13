@@ -1,0 +1,53 @@
+{
+  "kind": "item",
+  "schemaVersion": 2,
+  "id": "dnd_5e.item.ring_of_protection",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Ring of Protection",
+  "description": "A platinum ring that grants +1 AC and +1 to saving throws.",
+  "category": "trinket",
+  "rarity": "rare",
+  "cost": {
+    "amount": 3500,
+    "unit": "gp"
+  },
+  "weight": 0.1,
+  "tags": [
+    "ring",
+    "magic"
+  ],
+  "equip": {
+    "slots": [
+      "ring1",
+      "ring2"
+    ],
+    "hands": 0,
+    "attunement": {
+      "required": true
+    }
+  },
+  "modifiers": [
+    {
+      "id": "ring-protection-ac",
+      "target": "ac",
+      "value": 1,
+      "op": "add",
+      "bonusType": "untyped",
+      "appliesTo": null
+    },
+    {
+      "id": "ring-protection-save",
+      "target": "save",
+      "value": 1,
+      "op": "add",
+      "bonusType": "untyped",
+      "appliesTo": null
+    }
+  ],
+  "effects": [],
+  "uses": null,
+  "presentation": {
+    "icon": "dnd_5e:item.ring"
+  }
+}

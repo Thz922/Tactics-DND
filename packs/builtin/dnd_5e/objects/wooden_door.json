@@ -1,0 +1,32 @@
+{
+  "kind": "object",
+  "schemaVersion": 2,
+  "id": "dnd_5e.object.wooden_door",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Wooden Door",
+  "description": "A closed wooden door.",
+  "objectType": "door",
+  "size": "medium",
+  "material": "wood",
+  "heightFt": null,
+  "defenses": {
+    "naturalAc": 15,
+    "baseMaxHp": 18,
+    "immunities": [
+      "poison",
+      "psychic"
+    ],
+    "damageThreshold": null
+  },
+  "occupiesCell": false,
+  "blocksEdge": true,
+  "initialState": {
+    "open": false,
+    "locked": false
+  },
+  "interactions": [],
+  "presentation": {
+    "texture": "dnd_5e:object.door"
+  }
+}

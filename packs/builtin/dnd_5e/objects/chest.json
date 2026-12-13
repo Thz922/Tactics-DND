@@ -1,0 +1,52 @@
+{
+  "kind": "object",
+  "schemaVersion": 2,
+  "id": "dnd_5e.object.chest",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Chest",
+  "description": "A locked wooden chest.",
+  "objectType": "chest",
+  "size": "medium",
+  "material": "wood",
+  "heightFt": 3,
+  "defenses": {
+    "naturalAc": 12,
+    "baseMaxHp": 10,
+    "immunities": [
+      "poison",
+      "psychic"
+    ],
+    "damageThreshold": null
+  },
+  "occupiesCell": true,
+  "blocksEdge": false,
+  "initialState": {
+    "open": false,
+    "locked": true
+  },
+  "backpack": {
+    "capacity": {
+      "slots": 20,
+      "maxWeightLb": 300
+    },
+    "entries": [
+      {
+        "itemId": "dnd_5e.item.potion_of_healing",
+        "quantity": 2
+      },
+      {
+        "itemId": "dnd_5e.item.blue_quartz",
+        "quantity": 1
+      },
+      {
+        "itemId": "dnd_5e.item.bag_of_holding",
+        "quantity": 1
+      }
+    ]
+  },
+  "interactions": [],
+  "presentation": {
+    "texture": "dnd_5e:object.chest"
+  }
+}

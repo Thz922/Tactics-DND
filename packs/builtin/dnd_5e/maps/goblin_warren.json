@@ -1,0 +1,255 @@
+{
+  "kind": "map",
+  "schemaVersion": 2,
+  "id": "dnd_5e.map.goblin_warren",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Goblin Warren",
+  "description": "A small 12x12 sample lair with a chest and a door.",
+  "grid": {
+    "width": 12,
+    "height": 12,
+    "tileFt": 5,
+    "diagonal": "flat",
+    "diagonalCorners": "blocked"
+  },
+  "background": {
+    "texture": "dnd_5e:bg.cave",
+    "fit": "cover"
+  },
+  "tilesets": {
+    "ground": [
+      {
+        "id": "stone",
+        "texture": "dnd_5e:tile.stone",
+        "walkable": true,
+        "costFt": 5,
+        "heightFt": 0,
+        "blocksSight": false
+      },
+      {
+        "id": "rubble",
+        "texture": "dnd_5e:tile.rubble",
+        "walkable": true,
+        "costFt": 10,
+        "heightFt": 0,
+        "blocksSight": false,
+        "tags": [
+          "difficult"
+        ]
+      },
+      {
+        "id": "wall",
+        "texture": "dnd_5e:tile.wall",
+        "walkable": false,
+        "heightFt": null,
+        "blocksSight": true
+      }
+    ],
+    "walls": [
+      {
+        "id": "none",
+        "heightFt": 0,
+        "blocksMovement": false,
+        "blocksSight": false
+      },
+      {
+        "id": "stone_full",
+        "heightFt": null,
+        "blocksMovement": true,
+        "blocksSight": true,
+        "material": "stone",
+        "texture": "dnd_5e:wall.stone"
+      }
+    ]
+  },
+  "layers": [
+    {
+      "z": 1,
+      "name": "Goblin Warren",
+      "heightFt": 12,
+      "elevationFt": 0,
+      "ground": {
+        "encoding": "rle",
+        "data": [
+          [
+            2,
+            13
+          ],
+          [
+            0,
+            10
+          ],
+          [
+            2,
+            2
+          ],
+          [
+            0,
+            10
+          ],
+          [
+            2,
+            2
+          ],
+          [
+            0,
+            10
+          ],
+          [
+            2,
+            2
+          ],
+          [
+            0,
+            10
+          ],
+          [
+            2,
+            2
+          ],
+          [
+            0,
+            10
+          ],
+          [
+            2,
+            2
+          ],
+          [
+            0,
+            10
+          ],
+          [
+            2,
+            2
+          ],
+          [
+            0,
+            4
+          ],
+          [
+            1,
+            2
+          ],
+          [
+            0,
+            4
+          ],
+          [
+            2,
+            2
+          ],
+          [
+            0,
+            4
+          ],
+          [
+            1,
+            2
+          ],
+          [
+            0,
+            4
+          ],
+          [
+            2,
+            2
+          ],
+          [
+            0,
+            10
+          ],
+          [
+            2,
+            2
+          ],
+          [
+            0,
+            10
+          ],
+          [
+            2,
+            13
+          ]
+        ]
+      },
+      "walls": {
+        "N": {
+          "encoding": "rle",
+          "data": [
+            [
+              0,
+              144
+            ]
+          ]
+        },
+        "E": {
+          "encoding": "rle",
+          "data": [
+            [
+              0,
+              144
+            ]
+          ]
+        },
+        "S": {
+          "encoding": "rle",
+          "data": [
+            [
+              0,
+              144
+            ]
+          ]
+        },
+        "W": {
+          "encoding": "rle",
+          "data": [
+            [
+              0,
+              144
+            ]
+          ]
+        }
+      },
+      "objects": [
+        {
+          "id": "obj.chest1",
+          "x": 4,
+          "y": 4,
+          "objectId": "dnd_5e.object.chest",
+          "state": {
+            "locked": true
+          }
+        },
+        {
+          "id": "obj.door1",
+          "x": 6,
+          "y": 5,
+          "edge": "N",
+          "objectId": "dnd_5e.object.wooden_door"
+        }
+      ],
+      "spawns": [
+        {
+          "x": 2,
+          "y": 2,
+          "ref": "dnd_5e.character.fighter"
+        },
+        {
+          "x": 2,
+          "y": 3,
+          "ref": "dnd_5e.character.rogue"
+        },
+        {
+          "x": 9,
+          "y": 9,
+          "ref": "dnd_5e.unit.goblin"
+        }
+      ]
+    }
+  ],
+  "presentation": {
+    "thumbnail": "dnd_5e:map.goblin_warren"
+  }
+}

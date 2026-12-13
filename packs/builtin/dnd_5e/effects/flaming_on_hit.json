@@ -1,0 +1,32 @@
+{
+  "kind": "effect",
+  "schemaVersion": 2,
+  "id": "dnd_5e.effect.flaming_on_hit",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Flaming",
+  "description": "Deals extra fire damage on a hit.",
+  "trigger": "onHit",
+  "target": "target",
+  "priority": 0,
+  "condition": null,
+  "actions": [
+    {
+      "op": "damage",
+      "target": {
+        "ref": "$target"
+      },
+      "dice": "1d6",
+      "damageType": "fire"
+    }
+  ],
+  "duration": {
+    "kind": "instant"
+  },
+  "stacking": {
+    "mode": "ignore",
+    "key": null,
+    "maxStacks": 1
+  },
+  "uses": null
+}

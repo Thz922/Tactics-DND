@@ -2,8 +2,8 @@
 
 | 项 | 值 |
 |---|---|
-| 状态 | **部分定稿**：包结构、ID/信封、覆盖、导入、哈希、JSON AST 机制已定；运行时属性分层已定（§6.1）；item/Effect 区域见 OBJECT_FORMAT，map/object 见 MAP_FORMAT |
-| 未定内容 | spell/condition/trigger 的内部属性；内容加载器；Effect 区域已设计（[OBJECT_FORMAT.md](OBJECT_FORMAT.md) §10.4） |
+| 状态 | **部分定稿**：包结构、ID/信封、覆盖、导入、哈希、JSON AST 机制已定；运行时属性分层已定（§6.1）；item 见 OBJECT_FORMAT，effect 见 EFFECT_FORMAT，map/object 见 MAP_FORMAT；示例 resourcepack 见 [RESOURCE_PACK.md](RESOURCE_PACK.md) 与 `packs/builtin/dnd_5e/` |
+| 未定内容 | spell/condition 的内部属性；内容加载器；effect 见 [EFFECT_FORMAT.md](EFFECT_FORMAT.md)，trigger 见 [TRIGGER_PROBE.md](TRIGGER_PROBE.md) |
 | 运行时版本 | `packFormat = 1`；内容 `schemaVersion = 2`；`astVersion = 1` |
 | 关联 | [HANDOFF.md](../HANDOFF.md) §7、[PROJECT_MAP.md](../PROJECT_MAP.md) |
 
@@ -56,7 +56,7 @@
 一个包：
 
 ```
-core/
+<packId>/
 ├─ pack.json                 # 必需，位于包根
 ├─ units/*.json
 ├─ characters/*.json
@@ -70,6 +70,8 @@ core/
 ├─ triggers/*.json
 └─ assets/                   # 可选：token、立绘、音效；不参与 contentHash
 ```
+
+> 实际作者指南（目录、资产子目录、命名键、示例包）见 [RESOURCE_PACK.md](RESOURCE_PACK.md)；示例包为 [packs/builtin/dnd_5e/](../packs/builtin/dnd_5e/README.md)。
 
 规则：
 
@@ -153,7 +155,7 @@ core/
 | `description` | 可选字符串 | 代替注释 |
 | `presentation` | 可选对象 | 只含主题/资源引用；**不进 contentHash** |
 
-**`kind` 专属字段**：`unit`/`character` 的生物属性分层见 §6.1；`item` 见 [OBJECT_FORMAT.md](OBJECT_FORMAT.md)；`map`/`object` 见 [MAP_FORMAT.md](MAP_FORMAT.md)；`spell`/`condition`/`effect`/`trigger` 的内部属性仍待设计。
+**`kind` 专属字段**：`unit`/`character` 的生物属性分层见 §6.1；`item` 见 [OBJECT_FORMAT.md](OBJECT_FORMAT.md)；`effect` 见 [EFFECT_FORMAT.md](EFFECT_FORMAT.md)；`trigger` 见 [TRIGGER_PROBE.md](TRIGGER_PROBE.md)；`map`/`object` 见 [MAP_FORMAT.md](MAP_FORMAT.md)；`spell`/`condition` 的内部属性仍待设计。
 
 ### 5.2 id
 
@@ -216,9 +218,9 @@ MOD 若要替换默认包实体：
 | `effect` | `effects/` | 可复用效果包 | 引用 condition/effect |
 | `trigger` | `triggers/` | 事件 + 条件 + 效果 | 引用 effect/condition；挂载到单位/物品/法术/地图 |
 
-每类的具体字段、必填项、默认值与校验规则：`unit`/`character` 见 §6.1，`item` 见 OBJECT_FORMAT，`map`/`object` 见 MAP_FORMAT；`spell`/`condition`/`effect`/`trigger` 仍待设计。
+每类的具体字段、必填项、默认值与校验规则：`unit`/`character` 见 §6.1，`item` 见 OBJECT_FORMAT，`effect` 见 EFFECT_FORMAT，`trigger` 见 TRIGGER_PROBE，`map`/`object` 见 MAP_FORMAT；`spell`/`condition` 仍待设计。
 
-物品、装备属性、被动修正与效果的字段规范见 **[OBJECT_FORMAT.md](OBJECT_FORMAT.md)**。地图分层、地面/边墙、门/宝箱等放置物件与跨层 portal 见 **[MAP_FORMAT.md](MAP_FORMAT.md)**；`object` 是独立内容 kind，不与 `item` 混用。
+物品、装备属性与被动修正见 **[OBJECT_FORMAT.md](OBJECT_FORMAT.md)**；Effect 的完整规范见 **[EFFECT_FORMAT.md](EFFECT_FORMAT.md)**；Trigger/Probe 见 **[TRIGGER_PROBE.md](TRIGGER_PROBE.md)**。地图分层、地面/边墙、门/宝箱等放置物件与跨层 portal 见 **[MAP_FORMAT.md](MAP_FORMAT.md)**；`object` 是独立内容 kind，不与 `item` 混用。
 
 ### 6.1 生物属性分层（schemaVersion 2）
 
@@ -267,6 +269,8 @@ GameObjectCore                  // 所有运行时世界实例
 
 AST 的**格式规则**已定；具体 op/条件/事件清单是初始草案，可随实现调整（调整时升 `astVersion`）。
 
+> 战斗循环（投先攻、轮/回合、动作经济、反应 Prompt、命令/事件/快照同步）见 [GAME_LOOP.md](GAME_LOOP.md)。
+
 ### 7.1 值引用
 
 字面量直接写 `number`/`boolean`/`string`。引用对象：
@@ -293,7 +297,7 @@ AST 的**格式规则**已定；具体 op/条件/事件清单是初始草案，�
 | `$args` | 调用可复用 effect 时传入的参数 |
 | `$source` | 效果来源（施法者/攻击者），若上下文提供 |
 | `$target` | 当前效果的主要目标，若上下文提供 |
-| `$area` | 当前 `target: "area"` Effect 的区域上下文；仅在该 Effect 的 actions 内可见；见 [OBJECT_FORMAT.md](OBJECT_FORMAT.md) §10.4 |
+| `$area` | 当前 `target: "area"` Effect 的区域上下文；仅在该 Effect 的 actions 内可见；见 [EFFECT_FORMAT.md](EFFECT_FORMAT.md) §5.9 |
 | `$<name>` | `forEach` 绑定的循环变量；仅在该 `forEach` 的 actions 内可见；`name` 为裸名 |
 
 `$area` 的字段：`origin/cells/units/shape/count/effectInstanceId/direction/axisDeg/spreadDeg`。`$args.point` 约定为 Cell `{x,y,z}`。`$area` 不得出现在 `Effect.condition` 中（condition 在区域解析前求值）。
@@ -357,7 +361,7 @@ AST 的**格式规则**已定；具体 op/条件/事件清单是初始草案，�
 | `emitEvent` | 触发新事件 |
 
 - 每个 op 的具体字段随实体字段一起设计；当前不冻结。
-- `forEach` 的结构（区域结算的规范写法，见 [OBJECT_FORMAT.md](OBJECT_FORMAT.md) §10.4.10）：
+- `forEach` 的结构（区域结算的规范写法，见 [EFFECT_FORMAT.md](EFFECT_FORMAT.md) §5.10）：
 
 ```json
 {
@@ -470,7 +474,7 @@ contentHash = fnv1a(canonicalJson({
 
 存档的显示投影额外包含 `sheets: DerivedSheet[]`（每个实例的 AC/攻击/豁免/速度等最终值与加成明细）。`sheets` 由引擎从状态纯函数生成，不进入状态哈希；载入时重算并与存档值比对，不一致只告警并重建，不作为权威输入。
 
-本轮 [OBJECT_FORMAT.md](OBJECT_FORMAT.md) §10.4 新增 Effect 区域设计；实现时内容 `schemaVersion` 2→3、`astVersion` 1→2，运行时 `stateSchemaVersion` 3→4（`EffectInstance.area`）；本轮只写文档，不改版本。
+本轮 [EFFECT_FORMAT.md](EFFECT_FORMAT.md) 定义 Effect/区域；实现时内容 `schemaVersion` 2→3、`astVersion` 1→2，运行时 `stateSchemaVersion` 3→4（`EffectInstance.area`）；本轮只写文档，不改版本。
 
 ---
 
@@ -501,18 +505,19 @@ contentHash = fnv1a(canonicalJson({
 
 ---
 
-## 10. 最小包骨架
+## 10. 最小包骨架与示例包
 
 ```
-packs/builtin/core/
+packs/builtin/<packId>/
 ├─ pack.json
 ├─ units/ characters/ items/ objects/ spells/ conditions/ maps/ effects/ triggers/
 └─ assets/
 ```
 
-- 实体文件只需包含 §5.1 的通用信封；`kind` 专属字段待设计。
-- 最小可运行包：`pack.json` + 至少一个 map + 它引用的 character/unit；具体字段待定。
-- 在字段定稿前，不提供示例实体，避免把临时字段固化成事实。
+- 实体文件只需包含 §5.1 的通用信封；`kind` 专属字段见各格式文档。
+- 最小可运行包：`pack.json` + 至少一个 map + 它引用的 character/unit；具体字段随各 kind schema 实现。
+- **示例包**：[packs/builtin/dnd_5e/](../packs/builtin/dnd_5e/README.md)（2 units / 2 characters / 12 items / 2 objects / 3 effects / 1 map + SVG 资产）。
+- 示例中 unit/character 的字段组合是 **provisional**，用于演示资源包布局，不是冻结 schema；正式 loader 实现时按 [RESOURCE_PACK.md](RESOURCE_PACK.md) §6 与各 kind 文档替换/校验。
 
 ---
 
@@ -525,7 +530,7 @@ packs/builtin/core/
 | `shared/state.ts` | 运行时分层 schema：GameObject → Entity → Character、WorldObject 预留、`DerivedSheet` |
 | `engine/core/derive/` | 纯函数派生：AC、攻击、豁免、技能、HP、速度、熟练、法术 DC |
 | `engine/core/views/` | 无状态视图：`GameObjectView → CreatureView → CharacterView`、`WorldObjectView` |
-| `shared/content/kinds/*.ts` | 九类实体内容 schema（unit/character 见 §6.1；item 见 OBJECT_FORMAT；map/object 见 MAP_FORMAT；spell/condition/effect/trigger **待设计**） |
+| `shared/content/kinds/*.ts` | 九类实体内容 schema（unit/character 见 §6.1；item 见 OBJECT_FORMAT；effect 见 EFFECT_FORMAT；trigger 见 TRIGGER_PROBE；map/object 见 MAP_FORMAT；spell/condition **待设计**） |
 | `shared/content/ast.ts` | 条件/效果/触发 AST schema 与边界校验 |
 | `engine/content/loader.ts` | 发现、解析、逐文件校验、错误收集 |
 | `engine/content/registry.ts` | 合并、显式覆盖、排序、引用完整性 |
@@ -534,6 +539,9 @@ packs/builtin/core/
 | `engine/effects/interpreter.ts` | AST 解释器、rng、Prompt、EffectSkipped |
 | `engine/handlers/` | 具名处理器注册表 |
 | UI 包管理 | 包列表、启用/禁用、导入、错误报告 |
+| `scripts/validate-pack.mjs` | 示例包 sanity check（manifest/envelope/引用/RLE/资产）；不是正式 loader |
+
+示例包：`packs/builtin/dnd_5e/`；校验命令：`npm run validate:pack`。正式 loader 实现后，示例包应作为 Stage 0 的回归 fixture。
 
 实现顺序建议：manifest + 信封 → loader/registry → 先确定运行时字段，再设计 unit/character schema → 其余实体 → AST 解释器 → 导入器。
 

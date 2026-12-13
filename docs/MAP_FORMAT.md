@@ -5,7 +5,7 @@
 | 状态 | **设计稿**：地图/图层/Tile/放置物件/区域触发器/Backpack/二进制网格；运行时代码尚未实现 |
 | 层模型 | 第 0 层 = 背景纹理（仅展示）；第 1..N 层 = 完整可玩层（地面/边墙/object/触发器） |
 | 存储 | 纯 JSON 默认；大图可选 `.tiles` 二进制网格负载；地面/墙体用类型索引数组 |
-| 关联 | [DATA_FORMAT.md](DATA_FORMAT.md) §6、[OBJECT_FORMAT.md](OBJECT_FORMAT.md)、[TRIGGER_PROBE.md](TRIGGER_PROBE.md) |
+| 关联 | [DATA_FORMAT.md](DATA_FORMAT.md) §6、[OBJECT_FORMAT.md](OBJECT_FORMAT.md)、[EFFECT_FORMAT.md](EFFECT_FORMAT.md)、[TRIGGER_PROBE.md](TRIGGER_PROBE.md) |
 | 版本 | 示例使用当前内容 `schemaVersion: 2`；新增 `object` kind、`Backpack`、层高/墙高与 map 字段属于 schema 变更，实现加载器时应升 3 |
 
 本文件定义**地图由什么构成**：层、地面、墙体、可交互 Object、区域触发器、出生点、层间通道与容器内容。它只补充 `DATA_FORMAT.md` 的实体信封、ID、哈希与包规则，不重复定义这些机制。
@@ -365,7 +365,7 @@ z = N   第 N 层
 | `blocksEdge` | 布尔 | 关闭时是否阻挡所在边（门/闸门） |
 | `initialState` | 对象 | `{ open, locked }` 默认状态；地图 placement 可覆盖 |
 | `backpack` | 对象 \| null | 容器初始内容/容量（见 §7.3） |
-| `interactions` | 数组 | 交互引用 `trigger`/`effect`；事件如 `onOpen`/`onUse`/`onDestroyed`（后续事件扩展） |
+| `interactions` | 数组 | 交互引用 `trigger`/`effect`（Effect 规范见 [EFFECT_FORMAT.md](EFFECT_FORMAT.md)）；事件如 `onOpen`/`onUse`/`onDestroyed`（后续事件扩展） |
 | `presentation` | 对象 | 贴图/图标；不进 contentHash |
 
 ### 7.2 地图 placement
@@ -491,7 +491,7 @@ BackpackEntry = {
 - 单点触发器不再用顶层 `x/y`，统一用 `area`（rect 1×1）。
 - 地图级 trigger 的 `$self` 为 `null`；动作通过 `$event`/`$args`/显式 unit id 指定目标。
 
-> 放置区域（`rect`/`circle`）与 Effect 区域（`point`/`sphere`/`cube`/`cone`）共用“格中心 POI + 格足迹”约定；Effect 区域定义见 [OBJECT_FORMAT.md](OBJECT_FORMAT.md) §10.4。单点 = 1×1 `rect`；`circle` 的 `metric` 语义与 sphere 一致。
+> 放置区域（`rect`/`circle`）与 Effect 区域（`point`/`sphere`/`cube`/`cone`）共用“格中心 POI + 格足迹”约定；Effect 区域定义见 [EFFECT_FORMAT.md](EFFECT_FORMAT.md) §5。单点 = 1×1 `rect`；`circle` 的 `metric` 语义与 sphere 一致。
 
 ### 8.2 区域事件与求值
 
@@ -521,6 +521,8 @@ BackpackEntry = {
 ---
 
 ## 9. Portals 与跨层寻路
+
+> 移动/区域在回合循环中的使用（移动拆分、借机攻击、动作后移动）见 [GAME_LOOP.md](GAME_LOOP.md)。
 
 ```json
 {
@@ -971,7 +973,7 @@ core/
 | 容器转移命令 | 推迟 | Backpack 数据已定义；拾取/放入/装备切换后续 |
 | 对象交互事件 | 推迟 | `onOpen`/`onUse`/`onDestroyed` 事件载荷 |
 | 区域触发器跨层柱 | 推迟 | 当前区域属于单层 |
-| Effect 区域跨层/3D | 推迟 | Effect 区域同样单层；见 [OBJECT_FORMAT.md](OBJECT_FORMAT.md) §10.4.15 |
+| Effect 区域跨层/3D | 推迟 | Effect 区域同样单层；见 [EFFECT_FORMAT.md](EFFECT_FORMAT.md) §5.15 |
 | 货币/专有字段 | 推迟 | 可先用 item 表示 |
 
 ---
@@ -979,8 +981,9 @@ core/
 ## 17. 与现有文档的关系
 
 - 实体信封、ID、引用、覆盖、哈希：[DATA_FORMAT.md](DATA_FORMAT.md) §5、§8。
-- 物品 traits/modifiers/effects：见 [OBJECT_FORMAT.md](OBJECT_FORMAT.md)。
-- Effect 区域（POI、point/sphere/cube/cone、`$area`）：见 [OBJECT_FORMAT.md](OBJECT_FORMAT.md) §10.4。
+- 物品 traits/modifiers/effects 挂载：见 [OBJECT_FORMAT.md](OBJECT_FORMAT.md)。
+- Effect（触发器、持续时间、点/球/立方/锥、`$area`）：见 [EFFECT_FORMAT.md](EFFECT_FORMAT.md)。
 - Trigger/Probe 执行模型：见 [TRIGGER_PROBE.md](TRIGGER_PROBE.md)。
 - 当前 `grid.ts`/`BoardScene.ts` 的 12×12 硬编码与 `WorldObjectCore` 预留：实现本格式时需要替换/接入；本轮不改代码。
 - `Backpack` 为 entity 与 object 共用；`CharacterCore`/`WorldObjectCore` 的字段实现属于后续 state schema 变更。
+- 资源包文件分布、资产键与示例地图：[RESOURCE_PACK.md](RESOURCE_PACK.md)。

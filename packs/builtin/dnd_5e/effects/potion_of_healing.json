@@ -1,0 +1,32 @@
+{
+  "kind": "effect",
+  "schemaVersion": 2,
+  "id": "dnd_5e.effect.potion_of_healing",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Potion of Healing",
+  "description": "Restores 2d4 + 2 hit points to the drinker.",
+  "trigger": "onUse",
+  "target": "self",
+  "priority": 0,
+  "condition": null,
+  "actions": [
+    {
+      "op": "heal",
+      "target": {
+        "ref": "$self"
+      },
+      "dice": "2d4",
+      "bonus": 2
+    }
+  ],
+  "duration": {
+    "kind": "instant"
+  },
+  "stacking": {
+    "mode": "ignore",
+    "key": null,
+    "maxStacks": 1
+  },
+  "uses": null
+}

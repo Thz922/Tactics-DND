@@ -1,0 +1,50 @@
+{
+  "kind": "item",
+  "schemaVersion": 2,
+  "id": "dnd_5e.item.scimitar",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Scimitar",
+  "description": "A light martial melee weapon.",
+  "category": "weapon",
+  "rarity": "common",
+  "cost": {
+    "amount": 25,
+    "unit": "gp"
+  },
+  "weight": 3,
+  "tags": [
+    "weapon",
+    "martial",
+    "melee",
+    "light",
+    "finesse"
+  ],
+  "equip": {
+    "slots": [
+      "mainHand",
+      "offHand"
+    ],
+    "hands": 1
+  },
+  "weapon": {
+    "kind": "melee",
+    "category": "martial",
+    "ability": "finesse",
+    "damage": {
+      "dice": "1d6",
+      "type": "slashing"
+    },
+    "rangeFt": 5,
+    "magicBonus": 0,
+    "properties": [
+      "finesse",
+      "light"
+    ]
+  },
+  "armor": null,
+  "shield": null,
+  "modifiers": [],
+  "effects": [],
+  "uses": null
+}

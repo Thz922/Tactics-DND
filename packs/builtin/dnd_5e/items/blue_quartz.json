@@ -1,0 +1,16 @@
+{
+  "kind": "item",
+  "schemaVersion": 2,
+  "id": "dnd_5e.item.blue_quartz",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Blue Quartz",
+  "description": "A polished blue quartz worth 100 gp.",
+  "category": "gem",
+  "rarity": "uncommon",
+  "cost": {
+    "amount": 100,
+    "unit": "gp"
+  },
+  "weight": 0.1
+}

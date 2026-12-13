@@ -1,0 +1,37 @@
+{
+  "kind": "item",
+  "schemaVersion": 2,
+  "id": "dnd_5e.item.necklace_of_fireballs",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Necklace of Fireballs",
+  "description": "A necklace with six detachable fireball beads.",
+  "category": "trinket",
+  "rarity": "rare",
+  "cost": {
+    "amount": 5000,
+    "unit": "gp"
+  },
+  "weight": 1,
+  "tags": [
+    "necklace",
+    "magic",
+    "fire"
+  ],
+  "equip": {
+    "slots": [
+      "amulet"
+    ],
+    "hands": 0
+  },
+  "effects": [
+    {
+      "effectId": "dnd_5e.effect.fireball_bead"
+    }
+  ],
+  "uses": {
+    "max": 6,
+    "recharge": "never"
+  },
+  "destroyOnUse": false
+}

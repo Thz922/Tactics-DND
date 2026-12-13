@@ -1,0 +1,60 @@
+{
+  "kind": "item",
+  "schemaVersion": 2,
+  "id": "dnd_5e.item.flaming_longsword",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Flaming Longsword",
+  "description": "A +1 longsword wreathed in flame.",
+  "category": "weapon",
+  "rarity": "rare",
+  "cost": {
+    "amount": 5000,
+    "unit": "gp"
+  },
+  "weight": 3,
+  "tags": [
+    "weapon",
+    "martial",
+    "melee",
+    "magic"
+  ],
+  "equip": {
+    "slots": [
+      "mainHand"
+    ],
+    "hands": 1,
+    "attunement": {
+      "required": true
+    }
+  },
+  "weapon": {
+    "kind": "melee",
+    "category": "martial",
+    "ability": "str",
+    "damage": {
+      "dice": "1d8",
+      "type": "slashing"
+    },
+    "versatile": {
+      "dice": "1d10"
+    },
+    "rangeFt": 5,
+    "magicBonus": 1,
+    "properties": [
+      "versatile"
+    ]
+  },
+  "armor": null,
+  "shield": null,
+  "modifiers": [],
+  "effects": [
+    {
+      "effectId": "dnd_5e.effect.flaming_on_hit"
+    }
+  ],
+  "uses": null,
+  "presentation": {
+    "icon": "dnd_5e:item.longsword"
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "kind": "item",
+  "schemaVersion": 2,
+  "id": "dnd_5e.item.chain_mail",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Chain Mail",
+  "description": "Heavy armor made of interlocking metal rings.",
+  "category": "armor",
+  "rarity": "common",
+  "cost": {
+    "amount": 75,
+    "unit": "gp"
+  },
+  "weight": 55,
+  "tags": [
+    "armor",
+    "heavy"
+  ],
+  "equip": {
+    "slots": [
+      "armor"
+    ],
+    "hands": 0
+  },
+  "armor": {
+    "category": "heavy",
+    "baseAc": 16,
+    "dexCap": 0,
+    "strengthRequirement": 13,
+    "stealthDisadvantage": true
+  },
+  "weapon": null,
+  "shield": null,
+  "modifiers": [],
+  "effects": [],
+  "uses": null
+}

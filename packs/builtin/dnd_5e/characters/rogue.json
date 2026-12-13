@@ -1,0 +1,101 @@
+{
+  "kind": "character",
+  "schemaVersion": 2,
+  "id": "dnd_5e.character.rogue",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Rogue",
+  "description": "Level 1 rogue template built on the human base body.",
+  "unitId": "dnd_5e.unit.human",
+  "speciesId": "human",
+  "backgroundId": "criminal",
+  "classes": [
+    {
+      "classId": "rogue",
+      "subclassId": null,
+      "level": 1
+    }
+  ],
+  "feats": [],
+  "expertise": [],
+  "abilities": {
+    "str": 10,
+    "dex": 16,
+    "con": 14,
+    "int": 12,
+    "wis": 12,
+    "cha": 10
+  },
+  "baseMaxHp": 9,
+  "speed": {
+    "walk": 30,
+    "fly": 0,
+    "swim": 0,
+    "climb": 0,
+    "burrow": 0,
+    "hover": false
+  },
+  "tags": [
+    "human"
+  ],
+  "saveProficiencies": [
+    "dex",
+    "int"
+  ],
+  "skillProficiencies": [
+    {
+      "skill": "acrobatics",
+      "proficient": true,
+      "expertise": false
+    },
+    {
+      "skill": "perception",
+      "proficient": true,
+      "expertise": false
+    },
+    {
+      "skill": "sleight_of_hand",
+      "proficient": true,
+      "expertise": false
+    },
+    {
+      "skill": "stealth",
+      "proficient": true,
+      "expertise": false
+    }
+  ],
+  "armorProficiencies": [
+    "light"
+  ],
+  "weaponProficiencies": [
+    "simple",
+    "martial"
+  ],
+  "equipment": [
+    {
+      "slot": "armor",
+      "itemId": "dnd_5e.item.studded_leather"
+    },
+    {
+      "slot": "mainHand",
+      "itemId": "dnd_5e.item.shortsword"
+    }
+  ],
+  "backpack": {
+    "capacity": {
+      "slots": 20,
+      "maxWeightLb": 300
+    },
+    "entries": [
+      {
+        "itemId": "dnd_5e.item.potion_of_healing",
+        "quantity": 1
+      }
+    ]
+  },
+  "resources": [],
+  "spellcasting": null,
+  "presentation": {
+    "token": "dnd_5e:token.rogue"
+  }
+}

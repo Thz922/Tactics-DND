@@ -1,0 +1,34 @@
+{
+  "kind": "item",
+  "schemaVersion": 2,
+  "id": "dnd_5e.item.potion_of_healing",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Potion of Healing",
+  "description": "A red potion that restores 2d4 + 2 hit points.",
+  "category": "consumable",
+  "rarity": "common",
+  "cost": {
+    "amount": 50,
+    "unit": "gp"
+  },
+  "weight": 0.5,
+  "tags": [
+    "potion",
+    "healing"
+  ],
+  "equip": null,
+  "effects": [
+    {
+      "effectId": "dnd_5e.effect.potion_of_healing"
+    }
+  ],
+  "uses": {
+    "max": 1,
+    "recharge": "never"
+  },
+  "destroyOnUse": true,
+  "presentation": {
+    "icon": "dnd_5e:item.potion"
+  }
+}

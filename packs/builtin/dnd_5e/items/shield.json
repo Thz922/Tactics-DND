@@ -1,0 +1,36 @@
+{
+  "kind": "item",
+  "schemaVersion": 2,
+  "id": "dnd_5e.item.shield",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Shield",
+  "description": "A wooden shield with a metal rim.",
+  "category": "shield",
+  "rarity": "common",
+  "cost": {
+    "amount": 10,
+    "unit": "gp"
+  },
+  "weight": 6,
+  "tags": [
+    "shield"
+  ],
+  "equip": {
+    "slots": [
+      "offHand"
+    ],
+    "hands": 1
+  },
+  "shield": {
+    "bonus": 2
+  },
+  "weapon": null,
+  "armor": null,
+  "modifiers": [],
+  "effects": [],
+  "uses": null,
+  "presentation": {
+    "icon": "dnd_5e:item.shield"
+  }
+}

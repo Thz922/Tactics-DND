@@ -1,0 +1,52 @@
+{
+  "kind": "item",
+  "schemaVersion": 2,
+  "id": "dnd_5e.item.longsword",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Longsword",
+  "description": "A martial melee weapon.",
+  "category": "weapon",
+  "rarity": "common",
+  "cost": {
+    "amount": 15,
+    "unit": "gp"
+  },
+  "weight": 3,
+  "tags": [
+    "weapon",
+    "martial",
+    "melee"
+  ],
+  "equip": {
+    "slots": [
+      "mainHand"
+    ],
+    "hands": 1
+  },
+  "weapon": {
+    "kind": "melee",
+    "category": "martial",
+    "ability": "str",
+    "damage": {
+      "dice": "1d8",
+      "type": "slashing"
+    },
+    "versatile": {
+      "dice": "1d10"
+    },
+    "rangeFt": 5,
+    "magicBonus": 0,
+    "properties": [
+      "versatile"
+    ]
+  },
+  "armor": null,
+  "shield": null,
+  "modifiers": [],
+  "effects": [],
+  "uses": null,
+  "presentation": {
+    "icon": "dnd_5e:item.longsword"
+  }
+}

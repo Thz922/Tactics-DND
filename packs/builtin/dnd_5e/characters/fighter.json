@@ -1,0 +1,102 @@
+{
+  "kind": "character",
+  "schemaVersion": 2,
+  "id": "dnd_5e.character.fighter",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Fighter",
+  "description": "Level 1 fighter template built on the human base body.",
+  "unitId": "dnd_5e.unit.human",
+  "speciesId": "human",
+  "backgroundId": "soldier",
+  "classes": [
+    {
+      "classId": "fighter",
+      "subclassId": null,
+      "level": 1
+    }
+  ],
+  "feats": [],
+  "expertise": [],
+  "abilities": {
+    "str": 16,
+    "dex": 14,
+    "con": 14,
+    "int": 10,
+    "wis": 12,
+    "cha": 10
+  },
+  "baseMaxHp": 12,
+  "speed": {
+    "walk": 30,
+    "fly": 0,
+    "swim": 0,
+    "climb": 0,
+    "burrow": 0,
+    "hover": false
+  },
+  "tags": [
+    "human"
+  ],
+  "saveProficiencies": [
+    "str",
+    "con"
+  ],
+  "skillProficiencies": [
+    {
+      "skill": "athletics",
+      "proficient": true,
+      "expertise": false
+    },
+    {
+      "skill": "perception",
+      "proficient": true,
+      "expertise": false
+    }
+  ],
+  "armorProficiencies": [
+    "light",
+    "medium",
+    "heavy",
+    "shield"
+  ],
+  "weaponProficiencies": [
+    "simple",
+    "martial"
+  ],
+  "equipment": [
+    {
+      "slot": "armor",
+      "itemId": "dnd_5e.item.chain_mail"
+    },
+    {
+      "slot": "mainHand",
+      "itemId": "dnd_5e.item.longsword"
+    },
+    {
+      "slot": "offHand",
+      "itemId": "dnd_5e.item.shield"
+    }
+  ],
+  "backpack": {
+    "capacity": {
+      "slots": 20,
+      "maxWeightLb": 300
+    },
+    "entries": [
+      {
+        "itemId": "dnd_5e.item.potion_of_healing",
+        "quantity": 2
+      },
+      {
+        "itemId": "dnd_5e.item.blue_quartz",
+        "quantity": 1
+      }
+    ]
+  },
+  "resources": [],
+  "spellcasting": null,
+  "presentation": {
+    "token": "dnd_5e:token.fighter"
+  }
+}

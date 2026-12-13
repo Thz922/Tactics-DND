@@ -1,0 +1,20 @@
+{
+  "packFormat": 1,
+  "schemaVersion": 2,
+  "astVersion": 1,
+  "id": "dnd_5e",
+  "version": "0.1.0",
+  "name": "D&D 5E 2024 Sample",
+  "ruleset": "2024",
+  "priority": 0,
+  "dependencies": [],
+  "overrides": [],
+  "license": {
+    "id": "CC-BY-4.0",
+    "attribution": "Sample content derived from System Reference Document 5.2.1 by Wizards of the Coast LLC; placeholder artwork CC0."
+  },
+  "authors": [
+    "Tactical 5e sample"
+  ],
+  "description": "Illustrative subset of the 2024 SRD: two characters, a goblin, items, objects, one map, and placeholder assets."
+}
