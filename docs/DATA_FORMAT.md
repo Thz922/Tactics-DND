@@ -2,9 +2,9 @@
 
 | 项 | 值 |
 |---|---|
-| 状态 | **部分定稿**：包结构、ID/信封、覆盖、导入、哈希、JSON AST 机制已定；运行时属性分层已定（§6.1）；item 见 OBJECT_FORMAT，effect 见 EFFECT_FORMAT，map/object 见 MAP_FORMAT；示例 resourcepack 见 [RESOURCE_PACK.md](RESOURCE_PACK.md) 与 `packs/builtin/dnd_5e/` |
-| 未定内容 | spell/condition 的内部属性；内容加载器；effect 见 [EFFECT_FORMAT.md](EFFECT_FORMAT.md)，trigger 见 [TRIGGER_PROBE.md](TRIGGER_PROBE.md) |
-| 运行时版本 | `packFormat = 1`；内容 `schemaVersion = 2`；`astVersion = 1` |
+| 状态 | **部分定稿**：包结构、ID/信封、覆盖、导入、哈希、JSON AST 机制已定；运行时属性分层已定（§6.1）；item 见 OBJECT_FORMAT，effect 见 EFFECT_FORMAT，spell 见 SPELL_FORMAT，map/object 见 MAP_FORMAT，campaign 见 CAMPAIGN_FORMAT；示例 resourcepack 见 [RESOURCE_PACK.md](RESOURCE_PACK.md) 与 `packs/builtin/dnd_5e/` |
+| 未定内容 | condition 的内部属性；item/unit/character/effect/spell/object/map/campaign 已由 `engine/content/` 读取（见各自文档），trigger 见 [TRIGGER_PROBE.md](TRIGGER_PROBE.md) |
+| 运行时版本 | `packFormat = 1`；内容 `schemaVersion = 7`；`astVersion = 4` |
 | 关联 | [HANDOFF.md](../HANDOFF.md) §7、[PROJECT_MAP.md](../PROJECT_MAP.md) |
 
 本文定义**包与逻辑的骨架**，并在 §6.1 给出生物属性分层的字段规范。运行时状态只存构成；AC、攻击、豁免等由引擎派生，通过 `DerivedSheet` 交给显示层，不写入内容包。
@@ -17,7 +17,7 @@
 |---|---|
 | 序列化 | **严格 JSON**（UTF-8、无注释、无尾逗号）；运行时唯一格式 |
 | 内容逻辑 | **JSON AST**：op 列表 + 条件表达式 + 具名 handler；不生成、不执行代码 |
-| 实体种类 | unit、character、item、object、spell、condition、map、effect、trigger（九类；map/object 字段见 MAP_FORMAT） |
+| 实体种类 | unit、character、item、object、spell、condition、map、effect、trigger、campaign（十类；map/object 见 MAP_FORMAT，campaign 见 CAMPAIGN_FORMAT） |
 | 包合并 | 默认包 → 本地包 → 用户包；同 id **必须显式 `overrides`** 才允许替换 |
 | 包分发 | 一个目录 = 一个包；支持文件夹或 `.zip` 导入，导入期解压与校验 |
 | 哈希 | 只覆盖生效实体 `id@version` + ruleset + schema/AST 版本；不含表现资源 |
@@ -87,8 +87,8 @@
 ```json
 {
   "packFormat": 1,
-  "schemaVersion": 2,
-  "astVersion": 1,
+  "schemaVersion": 7,
+  "astVersion": 4,
   "id": "core",
   "version": "0.1.0",
   "name": "Core Pack",
@@ -108,8 +108,8 @@
 | 字段 | 类型 | 说明 |
 |---|---|---|
 | `packFormat` | 整数 | 包结构版本；当前仅支持 1 |
-| `schemaVersion` | 整数 | 实体 schema 版本；当前为 2（见 §6.1） |
-| `astVersion` | 整数 | AST 原语集版本 |
+| `schemaVersion` | 整数 | 实体 schema 版本；当前为 7（7 引入 character 施法模板与 spell damage `resolution`；地图 base+overlays 与边界墙在 4 引入；§6.1 属性分层自 2 起） |
+| `astVersion` | 整数 | AST 原语集版本；当前 4（spell damage `resolution`） |
 | `id` | 字符串 | 包 id，同时是实体命名空间；`[a-z][a-z0-9_]*` |
 | `version` | 字符串 | 包版本；依赖精确匹配 |
 | `name` | 字符串 | 展示名 |
@@ -132,7 +132,7 @@
 ```json
 {
   "kind": "unit",
-  "schemaVersion": 2,
+  "schemaVersion": 7,
   "id": "core.unit.goblin",
   "version": 1,
   "ruleset": "2024",
@@ -155,7 +155,7 @@
 | `description` | 可选字符串 | 代替注释 |
 | `presentation` | 可选对象 | 只含主题/资源引用；**不进 contentHash** |
 
-**`kind` 专属字段**：`unit`/`character` 的生物属性分层见 §6.1；`item` 见 [OBJECT_FORMAT.md](OBJECT_FORMAT.md)；`effect` 见 [EFFECT_FORMAT.md](EFFECT_FORMAT.md)；`trigger` 见 [TRIGGER_PROBE.md](TRIGGER_PROBE.md)；`map`/`object` 见 [MAP_FORMAT.md](MAP_FORMAT.md)；`spell`/`condition` 的内部属性仍待设计。
+**`kind` 专属字段**：`unit`/`character` 的生物属性分层见 §6.1；`item` 见 [OBJECT_FORMAT.md](OBJECT_FORMAT.md)；`effect` 见 [EFFECT_FORMAT.md](EFFECT_FORMAT.md)；`spell` 见 [SPELL_FORMAT.md](SPELL_FORMAT.md)；`trigger` 见 [TRIGGER_PROBE.md](TRIGGER_PROBE.md)；`map`/`object` 见 [MAP_FORMAT.md](MAP_FORMAT.md)；`condition` 的内部属性仍待设计。
 
 ### 5.2 id
 
@@ -187,8 +187,8 @@ MOD 若要替换默认包实体：
 ```json
 {
   "packFormat": 1,
-  "schemaVersion": 2,
-  "astVersion": 1,
+  "schemaVersion": 7,
+  "astVersion": 4,
   "id": "mymod",
   "version": "0.1.0",
   "name": "My Mod",
@@ -217,8 +217,9 @@ MOD 若要替换默认包实体：
 | `map` | `maps/` | 分层网格、地面、边墙、object/trigger 放置、出生点、portal | 引用 object/trigger/character/unit |
 | `effect` | `effects/` | 可复用效果包 | 引用 condition/effect |
 | `trigger` | `triggers/` | 事件 + 条件 + 效果 | 引用 effect/condition；挂载到单位/物品/法术/地图 |
+| `campaign` | `campaigns/` | 一局遭遇：玩家/敌人/地图/依赖 | 引用 character/unit/map/pack；见 [CAMPAIGN_FORMAT.md](CAMPAIGN_FORMAT.md) |
 
-每类的具体字段、必填项、默认值与校验规则：`unit`/`character` 见 §6.1，`item` 见 OBJECT_FORMAT，`effect` 见 EFFECT_FORMAT，`trigger` 见 TRIGGER_PROBE，`map`/`object` 见 MAP_FORMAT；`spell`/`condition` 仍待设计。
+每类的具体字段、必填项、默认值与校验规则：`unit`/`character` 见 §6.1，`item` 见 OBJECT_FORMAT，`effect` 见 EFFECT_FORMAT，`spell` 见 SPELL_FORMAT，`trigger` 见 TRIGGER_PROBE，`map`/`object` 见 MAP_FORMAT；`condition` 仍待设计。
 
 物品、装备属性与被动修正见 **[OBJECT_FORMAT.md](OBJECT_FORMAT.md)**；Effect 的完整规范见 **[EFFECT_FORMAT.md](EFFECT_FORMAT.md)**；Trigger/Probe 见 **[TRIGGER_PROBE.md](TRIGGER_PROBE.md)**。地图分层、地面/边墙、门/宝箱等放置物件与跨层 portal 见 **[MAP_FORMAT.md](MAP_FORMAT.md)**；`object` 是独立内容 kind，不与 `item` 混用。
 
@@ -237,14 +238,14 @@ GameObjectCore                  // 所有运行时世界实例
 |---|---|---|
 | `GameObjectCore` | `id`、`contentId`、`contentVersion`、`name`、`faction`、`control{seatId,controller}`、`position`、`size`、`status`、`hp`、`baseMaxHp`、`tempHp`、`defenses`、`effects`、`tags` | 所有世界实例共有；「玩家控制」是 `control`，不是类型层级 |
 | `EntityCore` | + `creatureType`、`abilities`、`challenge`、`proficiencyOverride`、`speed`、`senses`、`languages`、`saveProficiencies`、`skillProficiencies`、`armorProficiencies`、`weaponProficiencies`、`equipment`、`backpack`、`actions`、`spellcasting`（先天）、`conditions`、`economy` | 生物 |
-| `CharacterCore` | + `speciesId`、`backgroundId`、`classes`、`feats`、`expertise`、`equipmentSlots`、`resources`、`xp`、`spellcasting`（职业） | 玩家角色表；等级与熟练由 `classes` 派生；`backpack` 继承自 `EntityCore` |
+| `CharacterCore` | + `speciesId`、`backgroundId`、`classes`、`feats`、`expertise`、`equipmentSlots`、`resources`、`xp`、`spellcasting`（职业） | 玩家角色表；等级与熟练由 `classes` 派生；`backpack` 继承自 `EntityCore`；`spellcasting.sources/slots` 环位结构见 [SPELL_FORMAT.md](SPELL_FORMAT.md) §8 |
 | `WorldObjectCore` | + `objectType`、`material`、`heightFt`、`itemId`、`objectState`、`backpack` | 物件；无能力值、速度、行动经济 |
 
 内容 kind 映射：
 
 - `unit` → `EntityCore` 模板。
-- `EntityCore.backpack`（`CharacterCore` 继承）与 `WorldObjectCore.backpack` 共用同一 `Backpack` 结构；`WorldObjectCore.heightFt`/墙高字段见 [MAP_FORMAT.md](MAP_FORMAT.md) §6–§7。
-- `character` → `CharacterCore`；引用一个 `unit` 作为基础身体，叠加职业/种族/背景/装备/法术。
+- `EntityCore.backpack`（`CharacterCore` 继承）与 `WorldObjectCore.backpack` 共用同一 `Backpack` 结构；`WorldObjectCore.heightFt`/墙高字段见 [MAP_FORMAT.md](MAP_FORMAT.md) §3–§4。
+- `character` → `CharacterCore`；引用一个 `unit` 作为基础身体，叠加职业/种族/背景/装备/法术。`engine/content/actor-loader.ts` 与 `engine/rulesets/dnd2024/actors.ts` 已实现模板读取与运行时实例化（玩家）；`unit` 实例化为敌人 `EntityCore`。
 - `item` → 穿戴时解析为 `EquippedItem` 的 `armor`/`shield`/`weapon` 概况；放置物件后续实例化为 `WorldObjectCore`。
 - `spell`/`condition`/`effect`/`trigger`/`map` 不是运行时层级。
 
@@ -297,6 +298,8 @@ AST 的**格式规则**已定；具体 op/条件/事件清单是初始草案，�
 | `$args` | 调用可复用 effect 时传入的参数 |
 | `$source` | 效果来源（施法者/攻击者），若上下文提供 |
 | `$target` | 当前效果的主要目标，若上下文提供 |
+| `$targets` | spell 多目标列表；仅在 spell 作用域可见；见 [SPELL_FORMAT.md](SPELL_FORMAT.md) §5.2 |
+| `$spell` | 本次施法信息（`id/level/slotLevel/upcast/casterLevel/sourceId/abilityMod`）；仅在 spell 作用域可见；见 [SPELL_FORMAT.md](SPELL_FORMAT.md) §5.2 |
 | `$area` | 当前 `target: "area"` Effect 的区域上下文；仅在该 Effect 的 actions 内可见；见 [EFFECT_FORMAT.md](EFFECT_FORMAT.md) §5.9 |
 | `$<name>` | `forEach` 绑定的循环变量；仅在该 `forEach` 的 actions 内可见；`name` 为裸名 |
 
@@ -338,6 +341,7 @@ AST 的**格式规则**已定；具体 op/条件/事件清单是初始草案，�
 
 - `isHostile`：`faction` 不同即敌对；相同即友方；中立关系后续扩展。
 - 未知条件 op：加载期整包拒绝；运行期不应出现（版本不符应在握手期拦下）。
+- Effect 的 `trigger` 使用同一套 ValueExpr/Probe 求值，但包装为 TriggerNode 树：叶子为 `{ event, probe }` 或 `{ event, left, cmp, right }`，由 `all/any/not` 组合（详见 [TRIGGER_PROBE.md](TRIGGER_PROBE.md) §3）；条件求值不取 RNG。
 
 ### 7.3 效果 op
 
@@ -347,7 +351,7 @@ AST 的**格式规则**已定；具体 op/条件/事件清单是初始草案，�
 
 | op | 用途 |
 |---|---|
-| `damage` / `heal` / `tempHp` | 伤害、治疗、临时生命 |
+| `damage` / `heal` / `tempHp` | 伤害、治疗、临时生命；`damage.parts` 为分段数组 `{ damageType, amount }`，`amount` 支持 `"1d6 + 2"` 等受控骰子表达式或 ValueExpr；`heal.amount` 同样使用 AmountExpr |
 | `applyCondition` / `removeCondition` | 施加/移除状态 |
 | `move` | 移动/传送 |
 | `attack` | 发起攻击 |
@@ -370,12 +374,13 @@ AST 的**格式规则**已定；具体 op/条件/事件清单是初始草案，�
   "as": "unit",
   "max": 64,
   "actions": [
-    { "op": "damage", "target": { "ref": "$unit" }, "dice": "8d6", "damageType": "fire" }
+    { "op": "damage", "target": { "ref": "$unit" }, "parts": [{ "damageType": "fire", "amount": "8d6" }] }
   ]
 }
 ```
 
   `over` 本轮只接受 `$area.units`；`as` 为裸名，循环内用 `$<name>` 引用；`max` 为 1..64 且必填；按 `over` 顺序执行，循环深度计入 AST 深度。
+- `spell` 作用域对动作为 `amount` 提供受限的 `ScaledAmount`（升环/戏法缩放），并允许 `forEach.over` 遍历 `$targets`；完整规则见 [SPELL_FORMAT.md](SPELL_FORMAT.md) §6，普通 Effect 仍使用原 `AmountExpr` 与 `$area.units`。
 - `prompt` 的 `consume` 在接受的选项执行前结算（例如消耗 reaction），拒绝不消耗。
 - 未知 op：加载期整包拒绝；运行期（前向兼容）产出 `EffectSkipped`，不抛异常。
 - 具名 handler：数据只写 `{ "op": "handler", "handlerId": "...", "args": {...} }`；实现必须在 `engine/handlers/` 内置，不从内容加载。
@@ -387,6 +392,8 @@ AST 的**格式规则**已定；具体 op/条件/事件清单是初始草案，�
 事件载荷字段随运行时事件 schema 设计；内容只能读取已声明的字段。
 
 > **Trigger / Probe 执行模型**：Effect 何时触发、条件如何用 AND/OR 组合、如何监听变量与事件、事件调用 Probe 的接口，见 [TRIGGER_PROBE.md](TRIGGER_PROBE.md)。本节的 `events` 列表是早期草案，运行时事件 kind 以 `GameEvent.kind` 的 PascalCase 为准（对齐见 TRIGGER_PROBE §6.1）。
+>
+> **运行时已实现（2026-12-18）**：事件包含生命周期事件（`EncounterStarted`/`InitiativeRolled`/`RoundStarted`/`RoundEnded`/`TurnStarted`/`TurnEnded`/`EncounterEnded`）、`Moved`/`AttackRolled`/`DamageDealt`/`HealingDone`/`UnitDied`、`ProbeSkipped` 与 `EffectSkipped`；`DamageDealt` 已带 `sourceId`、`critical`（可选 `damageType`）。`ProbeSkipped`/`EffectSkipped` 由运行期越界、非法参数或未知定义产出，不抛异常。
 
 ### 7.5 骰子与数值
 
@@ -474,7 +481,7 @@ contentHash = fnv1a(canonicalJson({
 
 存档的显示投影额外包含 `sheets: DerivedSheet[]`（每个实例的 AC/攻击/豁免/速度等最终值与加成明细）。`sheets` 由引擎从状态纯函数生成，不进入状态哈希；载入时重算并与存档值比对，不一致只告警并重建，不作为权威输入。
 
-本轮 [EFFECT_FORMAT.md](EFFECT_FORMAT.md) 定义 Effect/区域；实现时内容 `schemaVersion` 2→3、`astVersion` 1→2，运行时 `stateSchemaVersion` 3→4（`EffectInstance.area`）；本轮只写文档，不改版本。
+Spell / Effect 规范见 [SPELL_FORMAT.md](SPELL_FORMAT.md)、[EFFECT_FORMAT.md](EFFECT_FORMAT.md)；当前内容 `schemaVersion` 7、`astVersion` 4。法术的 `resolution`（攻击/豁免）已落地；Effect 自身的区域/持续时间字段仍为后续阶段。
 
 ---
 
@@ -498,7 +505,7 @@ contentHash = fnv1a(canonicalJson({
 
 - 拒绝绝对路径、`..`、符号链接、加密 zip、设备文件。
 - 限制：文件数 ≤ 10000；解压总量 ≤ 256 MiB；单文件 ≤ 64 MiB；压缩比异常视为 zip bomb。
-- 允许扩展名：`.json`、`.png`、`.webp`、`.svg`、`.ogg`、`.mp3`、`.wav`、`.ttf`、`.otf`、`.woff2`；`.tiles` 仅允许在 `maps/` 下（可选二进制网格负载，见 [MAP_FORMAT.md](MAP_FORMAT.md) §13）。
+- 允许扩展名：`.json`、`.png`、`.webp`、`.svg`、`.ogg`、`.mp3`、`.wav`、`.ttf`、`.otf`、`.woff2`；`.tiles` 仅允许在 `maps/` 下（可选二进制网格负载，见 [MAP_FORMAT.md](MAP_FORMAT.md) §7）。
 - 只读取白名单目录；`.json` 只按 schema 解析，**从不执行**。
 - 不访问网络；`pack.json` 里的 URL 字段不加载。
 - 推荐 zip 库：`fflate`（纯 JS、无原生依赖）；**导入期解压，运行期只读目录**。
@@ -516,8 +523,8 @@ packs/builtin/<packId>/
 
 - 实体文件只需包含 §5.1 的通用信封；`kind` 专属字段见各格式文档。
 - 最小可运行包：`pack.json` + 至少一个 map + 它引用的 character/unit；具体字段随各 kind schema 实现。
-- **示例包**：[packs/builtin/dnd_5e/](../packs/builtin/dnd_5e/README.md)（2 units / 2 characters / 12 items / 2 objects / 3 effects / 1 map + SVG 资产）。
-- 示例中 unit/character 的字段组合是 **provisional**，用于演示资源包布局，不是冻结 schema；正式 loader 实现时按 [RESOURCE_PACK.md](RESOURCE_PACK.md) §6 与各 kind 文档替换/校验。
+- **示例包**：[packs/builtin/dnd_5e/](../packs/builtin/dnd_5e/README.md)（2 units / 3 characters / 12 items / 4 spells / 2 objects / 3 effects / 1 map / 1 campaign + SVG 资产）。
+- 示例内容由 `engine/content/` 的 effect/item/spell/actor/object/map/campaign loader 读取并按当前 schemaVersion 7 校验；见 [RESOURCE_PACK.md](RESOURCE_PACK.md) §6。
 
 ---
 
@@ -530,16 +537,17 @@ packs/builtin/<packId>/
 | `shared/state.ts` | 运行时分层 schema：GameObject → Entity → Character、WorldObject 预留、`DerivedSheet` |
 | `engine/core/derive/` | 纯函数派生：AC、攻击、豁免、技能、HP、速度、熟练、法术 DC |
 | `engine/core/views/` | 无状态视图：`GameObjectView → CreatureView → CharacterView`、`WorldObjectView` |
-| `shared/content/kinds/*.ts` | 九类实体内容 schema（unit/character 见 §6.1；item 见 OBJECT_FORMAT；effect 见 EFFECT_FORMAT；trigger 见 TRIGGER_PROBE；map/object 见 MAP_FORMAT；spell/condition **待设计**） |
+| `shared/content/kinds/*.ts` | 九类实体内容 schema（unit/character 见 §6.1；item 见 OBJECT_FORMAT；effect 见 EFFECT_FORMAT；spell 见 SPELL_FORMAT；trigger 见 TRIGGER_PROBE；map/object 见 MAP_FORMAT；condition **待设计**） |
 | `shared/content/ast.ts` | 条件/效果/触发 AST schema 与边界校验 |
 | `engine/content/loader.ts` | 发现、解析、逐文件校验、错误收集 |
+| `engine/content/spell-loader.ts` | spell 内容读取/校验（已实现；格式见 [SPELL_FORMAT.md](SPELL_FORMAT.md)） |
 | `engine/content/registry.ts` | 合并、显式覆盖、排序、引用完整性 |
 | `engine/content/hash.ts` | contentHash（复用 `shared/hash.ts`） |
 | `engine/content/import-pack.ts` | folder/zip staging、安全校验、原子安装 |
 | `engine/effects/interpreter.ts` | AST 解释器、rng、Prompt、EffectSkipped |
 | `engine/handlers/` | 具名处理器注册表 |
 | UI 包管理 | 包列表、启用/禁用、导入、错误报告 |
-| `scripts/validate-pack.mjs` | 示例包 sanity check（manifest/envelope/引用/RLE/资产）；不是正式 loader |
+| `scripts/validate-pack.mjs` | 示例包 sanity check（manifest/envelope/引用/base+overlays/`.tiles`/资产）；运行时 loader 在 `engine/content/` |
 
 示例包：`packs/builtin/dnd_5e/`；校验命令：`npm run validate:pack`。正式 loader 实现后，示例包应作为 Stage 0 的回归 fixture。
 

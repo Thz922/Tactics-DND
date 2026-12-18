@@ -11,9 +11,9 @@ import type { Ruleset } from './state.ts';
  */
 
 export const RULESET: Ruleset = '2024';
-export const RULES_VERSION = 2;
+export const RULES_VERSION = 7;
 export const SCENARIO_ID = 'demo.duel';
-export const SCENARIO_VERSION = 1;
+export const SCENARIO_VERSION = 4;
 export const CLIENT_VERSION = '0.0.1';
 
 export function contentHash(ruleset: Ruleset = RULESET): string {

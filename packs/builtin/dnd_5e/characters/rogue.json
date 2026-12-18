@@ -1,6 +1,6 @@
 {
   "kind": "character",
-  "schemaVersion": 2,
+  "schemaVersion": 7,
   "id": "dnd_5e.character.rogue",
   "version": 1,
   "ruleset": "2024",

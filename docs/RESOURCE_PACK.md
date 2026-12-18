@@ -2,11 +2,11 @@
 
 | 项 | 值 |
 |---|---|
-| 状态 | **布局/资产指南**；示例包已创建，正式加载器未实现 |
+| 状态 | **布局/资产指南**；示例包已创建，effect/item/actor/spell/object/map/campaign loader 已实现（trigger/condition 仍待） |
 | 规范来源 | manifest、信封、ID、AST、哈希以 [DATA_FORMAT.md](DATA_FORMAT.md) 为准；本文只补充**布局、元素组织、资产命名** |
 | 示例 | [packs/builtin/dnd_5e/](../packs/builtin/dnd_5e/README.md)（D&D 5E 2024 小子集） |
 | 校验 | `npm run validate:pack`（示例包 sanity check，不是正式 loader） |
-| 关联 | [INDEX.md](INDEX.md)、[OBJECT_FORMAT.md](OBJECT_FORMAT.md)、[EFFECT_FORMAT.md](EFFECT_FORMAT.md)、[MAP_FORMAT.md](MAP_FORMAT.md)、[TRIGGER_PROBE.md](TRIGGER_PROBE.md) |
+| 关联 | [INDEX.md](INDEX.md)、[OBJECT_FORMAT.md](OBJECT_FORMAT.md)、[EFFECT_FORMAT.md](EFFECT_FORMAT.md)、[SPELL_FORMAT.md](SPELL_FORMAT.md)、[MAP_FORMAT.md](MAP_FORMAT.md)、[TRIGGER_PROBE.md](TRIGGER_PROBE.md) |
 
 本文回答四个问题：
 
@@ -55,12 +55,13 @@ packs/local/<packId>/       # 开发期本地包
 ├─ characters/               # character：可玩角色模板
 ├─ items/                    # item：武器/护甲/消耗品/容器/宝石
 ├─ objects/                  # object：门/宝箱/杠杆等放置物件
-├─ spells/                   # spell：待设计；可缺省
+├─ spells/                   # spell：法术定义与效果（见 SPELL_FORMAT.md）；可缺省
 ├─ conditions/               # condition：待设计；可缺省
 ├─ maps/                     # map：层、tile、placement、spawns、portal
 │  └─ *.tiles                # 可选二进制网格负载（仅 maps/）
 ├─ effects/                  # effect：宿主无关的可复用效果
 ├─ triggers/                 # trigger：待 Stage 1 冻结；可缺省
+├─ campaigns/                # campaign：一局遭遇清单（见 CAMPAIGN_FORMAT.md）；可缺省
 └─ assets/                   # 表现资源；不进 contentHash
    ├─ tokens/
    ├─ tiles/
@@ -68,6 +69,7 @@ packs/local/<packId>/       # 开发期本地包
    ├─ backgrounds/
    ├─ items/
    ├─ objects/
+   ├─ spells/
    ├─ maps/
    └─ ui/
 ```
@@ -93,9 +95,10 @@ packs/local/<packId>/       # 开发期本地包
 | `objects/` | `object` | 地图上的门/宝箱/杠杆是什么 | wooden door、chest |
 | `maps/` | `map` | 这一场战斗发生在哪里 | goblin warren |
 | `effects/` | `effect` | 在什么时机发生什么（可复用） | flaming on hit、fireball bead |
-| `spells/` | `spell` | 法术定义与效果（待设计） | — |
+| `spells/` | `spell` | 法术定义：VSM、目标、环位缩放与效果（见 [SPELL_FORMAT.md](SPELL_FORMAT.md)） | fire_bolt、chromatic_orb、cure_wounds、fireball |
 | `conditions/` | `condition` | 状态定义（待设计） | — |
 | `triggers/` | `trigger` | 可复用触发片段（Stage 1 冻结） | — |
+| `campaigns/` | `campaign` | 一局遭遇的玩家/敌人/地图/依赖 | goblin warren |
 
 ### 3.1 角色模板与生物模板
 
@@ -110,12 +113,14 @@ packs/local/<packId>/       # 开发期本地包
 - `item.effects[]` 可内联 Effect，也可写 `{ "effectId": "..." }` 引用 `effects/`。
 - `object.interactions[]` 用同一个 `effectId`；地图区域触发器用同一个 `triggerId`/`effectId`。
 - Effect/Trigger/Probe 是宿主无关的；不要为物品写一套专属效果引擎。定义见 [EFFECT_FORMAT.md](EFFECT_FORMAT.md) 与 [TRIGGER_PROBE.md](TRIGGER_PROBE.md)。
+- `spells/` 的 spell 用 `effects[]` 组合 Effect payload，施法入口是 VSM 状态检测而不是事件 trigger；定义见 [SPELL_FORMAT.md](SPELL_FORMAT.md)。
 
 ### 3.3 地图
 
 - `map` 引用 `object`（placement）、`trigger`（区域触发器）、`character`/`unit`（spawns），以及自己的 tilesets。
-- 地图结构、层、RLE、墙、placement、portal 见 [MAP_FORMAT.md](MAP_FORMAT.md)。
+- 地图结构、base+overlays、边界墙、placement、RLE `.tiles`、portal 见 [MAP_FORMAT.md](MAP_FORMAT.md)。
 - 示例包只放单层、无区域触发器的地图，避免冻结 Stage 1/2 未定 schema。
+- **`campaigns/`**：一局遭遇的 `.campaign` 清单，引用 character/unit/map，并声明 resources packs 与下载项；字段见 [CAMPAIGN_FORMAT.md](CAMPAIGN_FORMAT.md)。
 
 ---
 
@@ -147,6 +152,7 @@ packs/local/<packId>/       # 开发期本地包
 | `bg.` | `assets/backgrounds/` | 层 0 背景 |
 | `item.` | `assets/items/` | 物品图标 |
 | `object.` | `assets/objects/` | 放置物件贴图 |
+| `spell.` | `assets/spells/` | 法术图标 |
 | `map.` | `assets/maps/` | 地图缩略图 |
 | `ui.` | `assets/ui/` | UI 图标/装饰 |
 
@@ -169,28 +175,31 @@ packs/local/<packId>/       # 开发期本地包
 
 | 目录 | 文件 | 说明 |
 |---|---|---|
-| 根 | `pack.json` | `packFormat 1`、`schemaVersion 2`、`astVersion 1`、`id dnd_5e`、`ruleset 2024` |
+| 根 | `pack.json` | `packFormat 1`、`schemaVersion 7`、`astVersion 4`、`id dnd_5e`、`ruleset 2024` |
 | `units/` | `human.json` | 人类基础身体；character 的 `unitId` 目标 |
 | `units/` | `goblin.json` | 小体型地精；AC15/HP7；scimitar |
-| `characters/` | `fighter.json` | 1 级战士；链甲+长剑+盾；药水×2、蓝石英×1 |
+| `characters/` | `fighter.json` | 1 级战士；链甲+火焰长剑(+1)+盾；药水×2、蓝石英×1；装备附带 flaming_on_hit |
+| `characters/` | `mage.json` | 5 级法师；防护戒指；4 个示例法术与 1/2/3 环位池 |
 | `characters/` | `rogue.json` | 1 级游荡者；镶钉皮甲+短剑；药水×1 |
+| `spells/` | 4 个 | fire_bolt（戏法/攻击）、chromatic_orb（1 环/攻击/升环）、cure_wounds（1 环/治疗/升环）、fireball（3 环/区域/敏捷豁免半伤/升环） |
 | `items/` | 12 个 | longsword、shortsword、scimitar、chain_mail、studded_leather、shield、potion_of_healing、flaming_longsword、ring_of_protection、necklace_of_fireballs、bag_of_holding、blue_quartz |
 | `effects/` | 3 个 | flaming_on_hit、potion_of_healing、fireball_bead |
 | `objects/` | 2 个 | wooden_door、chest（含初始背包） |
-| `maps/` | `goblin_warren.json` | 12×12 单层；stone/rubble/wall；宝箱(4,4)、门(6,5,N)；spawns fighter(2,2)/rogue(2,3)/goblin(9,9) |
+| `maps/` | `goblin_warren.json` | 12×12 单层；base+overlays（stone/rubble/wall，边界墙 stone_full）；宝箱(4,4)、门(6,5,N)；spawns fighter(2,2)/rogue(2,3)/mage(2,4)/goblin(5,5) |
+| `campaigns/` | `goblin_warren.json` | 玩家 pc.hero→fighter、pc.mage→mage；敌人 3 个 goblin（npc.goblin 用 spawnRef，另两个显式 (9,2)/(9,3)）；地图 goblin_warren；requirements packs/downloads 为空 |
 | `assets/` | 15 个 SVG | tokens、tiles、wall、background、items、objects、map thumbnail |
 
 关系链：
 
 ```text
 map.goblin_warren
-├─ spawns → character.fighter / character.rogue / unit.goblin
+├─ spawns → character.fighter / character.rogue / character.mage / unit.goblin
 ├─ objects → object.chest (backpack → item.potion_of_healing / item.blue_quartz / item.bag_of_holding)
 │            object.wooden_door
 └─ tilesets/presentation → assets/tiles, assets/walls, assets/backgrounds, assets/maps
 
 character.fighter → unit.human
-├─ equipment → item.chain_mail / item.longsword / item.shield
+├─ equipment → item.chain_mail / item.flaming_longsword / item.shield
 └─ backpack → item.potion_of_healing / item.blue_quartz
 
 item.flaming_longsword → effect.flaming_on_hit
@@ -220,7 +229,7 @@ item.necklace_of_fireballs → effect.fireball_bead
 - `speciesId`/`backgroundId`/`classId` 暂为自由字符串。
 - `equipment[]` 与 `unit` 相同：只写槽位 + item id。
 - `backpack` 使用 MAP_FORMAT §7.3 的共享结构；内容 entry 只写 `itemId`/`quantity`，运行时补 `id`/`charges`/`attuned`。
-- `spellcasting` 暂为 `null`；spell schema 未定。
+- `spellcasting` 为 `sources` + `slots` 环位池模板（见 [SPELL_FORMAT.md](SPELL_FORMAT.md) §8）；运行时补 `used: 0`。示例 fighter/rogue 为 `null`，`mage.json` 带 4 个准备法术与 1/2/3 环池。
 
 ### 6.3 `effect`
 
@@ -230,8 +239,8 @@ item.necklace_of_fireballs → effect.fireball_bead
 
 ### 6.4 地图
 
-- `ground`/`walls` 用 `array` 或 `rle`；RLE 的 `sum(count)` 必须等于 `width*height`。
-- 地面值 = `tilesets.ground` 索引；墙值 = `tilesets.walls` 索引，索引 0 约定为 `none`。
+- `ground`/`walls` 使用 `{ base, overlays }`：矩形 `from/to` 闭区间 + 单点 `at`，顺序后者覆盖前者；墙按边界平面（horizontal/vertical），坐标语义见 MAP_FORMAT §3。
+- 作者层的 `base`/覆盖值写 `tilesets` 中的 `id` 字符串；加载器再映射为内部索引（`tilesets.walls[0]` 约定 `none`）。
 - cell placement 对应 `occupiesCell: true` 的 object；edge placement（门）对应 `blocksEdge: true`。
 - spawn 格必须 walkable，且不能被 `occupiesCell` 物件占据。
 - 示例地图不放区域触发器/portal；这些能力在 MAP_FORMAT 已定义，但运行时未实现。
@@ -258,9 +267,9 @@ item.necklace_of_fireballs → effect.fireball_bead
 `scripts/validate-pack.mjs` 是**示例包 sanity check**，不是正式 loader。检查：
 
 1. `pack.json` 必填字段、版本常量、id 规则、未知字段。
-2. 九类目录：JSON 解析、`kind` 与目录一致、`schemaVersion` 与 manifest 一致、id 前缀/格式、`version`、重复 id。
-3. 引用完整性：character→unit/item、unit/character equipment→item、backpack→item、item/object→effect、object→item、map→object/character/unit/trigger。
-4. 地图：`array` 长度或 RLE 展开长度、tile index 范围、墙边一致性、object/spawn 越界、spawn walkable、cell/edge placement 与 object 类型匹配。
+2. 十类目录：JSON 解析、`kind` 与目录一致、`schemaVersion` 与 manifest 一致、id 前缀/格式、`version`、重复 id。
+3. 引用完整性：character→unit/item/spell、unit/character equipment→item、backpack→item、item/object→effect、object→item、map→object/character/unit/trigger、campaign→map/character/unit。
+4. 地图：覆盖坐标范围与闭区间方向、tile/wall id、边界平面尺寸、object/spawn 越界、spawn walkable、cell/edge placement 与 object 类型匹配；可选 `.tiles` 头/RLE/hash 校验。
 5. 资产：收集 `<packId>:` 键，按前缀映射检查文件；缺失只 warning。
 6. 输出 JSON：`ok`、`counts`、`totalEntities`、`assetRefs`、`errors`、`warnings`；有 error 时 exit 1。
 
@@ -268,7 +277,7 @@ item.necklace_of_fireballs → effect.fireball_bead
 
 ```text
 ok: true
-2 units + 2 characters + 12 items + 2 objects + 3 effects + 1 map = 22 entities
+2 units + 3 characters + 12 items + 4 spells + 2 objects + 3 effects + 1 map + 1 campaign = 28 entities
 15 asset refs, 0 errors, 0 warnings
 ```
 
@@ -280,7 +289,7 @@ ok: true
 
 - 内容 `schemaVersion`/`astVersion` 与 `packFormat` 在 `pack.json` 声明；实体 `schemaVersion` 必须与 manifest 一致。
 - 内容变化 → 实体 `version` 自增；`contentHash` 只含生效实体 `id@version` + ruleset + schema/AST 版本，不含资产/描述/许可。
-- 示例包当前使用 `schemaVersion: 2`；Stage 2–4 正式升版时，示例包与文档同批迁移，不静默兼容。
+- 示例包当前使用 `schemaVersion: 7`；后续 schema 变化需同批迁移 pack、文档与 loader，不静默兼容。
 - 示例内容依据 SRD 5.2.1（CC-BY-4.0，署名 Wizards of the Coast LLC）；示例 SVG 为 CC0。
 - 不收录 SRD 之外的产品内容；MOD 内容责任由作者承担。
 
@@ -292,7 +301,8 @@ ok: true
 - 生物属性分层（运行时）：[DATA_FORMAT.md](DATA_FORMAT.md) §6.1。
 - 物品 traits/modifiers/装备/容器：[OBJECT_FORMAT.md](OBJECT_FORMAT.md)。
 - Effect、触发、持续、目标/区域、EffectInstance：[EFFECT_FORMAT.md](EFFECT_FORMAT.md)。
+- Spell 内容、VSM 施法门槛与环位：[SPELL_FORMAT.md](SPELL_FORMAT.md)。
 - Trigger/Probe：[TRIGGER_PROBE.md](TRIGGER_PROBE.md)。
-- 地图、层、RLE、object placement、Backpack、区域触发器、portal：[MAP_FORMAT.md](MAP_FORMAT.md)。
+- 地图、base+overlays、边界墙、object placement、Backpack、区域触发器、portal、`.tiles`：[MAP_FORMAT.md](MAP_FORMAT.md)。
 - 战斗循环与运行时同步：[GAME_LOOP.md](GAME_LOOP.md)。
 - 文档索引与落地顺序：[INDEX.md](INDEX.md)。

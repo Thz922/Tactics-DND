@@ -1,0 +1,85 @@
+{
+  "kind": "spell",
+  "schemaVersion": 7,
+  "id": "dnd_5e.spell.fireball",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Fireball",
+  "description": "A bright streak blossoms into a 20-foot-radius sphere of fire.",
+  "level": 3,
+  "school": "evocation",
+  "castingTime": {
+    "kind": "action",
+    "count": 1
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "a ball of bat guano and sulfur",
+      "costGp": 0,
+      "consumed": false
+    }
+  },
+  "targeting": {
+    "kind": "area",
+    "area": {
+      "shape": "sphere",
+      "origin": {
+        "kind": "selected",
+        "selected": {
+          "ref": "$args.point"
+        }
+      },
+      "affects": "all",
+      "rangeFt": 150,
+      "radiusFt": 20,
+      "metric": "euclidean"
+    }
+  },
+  "duration": {
+    "kind": "instant"
+  },
+  "concentration": false,
+  "ritual": false,
+  "effects": [
+    {
+      "id": "damage",
+      "actions": [
+        {
+          "op": "forEach",
+          "over": {
+            "ref": "$area.units"
+          },
+          "as": "unit",
+          "max": 64,
+          "actions": [
+            {
+              "op": "damage",
+              "target": {
+                "ref": "$unit"
+              },
+              "parts": [
+                {
+                  "damageType": "fire",
+                  "amount": {
+                    "base": "8d6",
+                    "scaling": {
+                      "metric": "slotLevel",
+                      "perStep": "1d6"
+                    }
+                  }
+                }
+              ],
+              "resolution": {
+                "kind": "save",
+                "ability": "dex",
+                "onSuccess": "half"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

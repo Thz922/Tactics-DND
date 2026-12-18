@@ -1,0 +1,52 @@
+{
+  "kind": "spell",
+  "schemaVersion": 7,
+  "id": "dnd_5e.spell.cure_wounds",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Cure Wounds",
+  "description": "A creature you touch regains hit points.",
+  "level": 1,
+  "school": "abjuration",
+  "castingTime": {
+    "kind": "action",
+    "count": 1
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": null
+  },
+  "targeting": {
+    "kind": "unit",
+    "rangeFt": 5
+  },
+  "duration": {
+    "kind": "instant"
+  },
+  "concentration": false,
+  "ritual": false,
+  "effects": [
+    {
+      "id": "heal",
+      "actions": [
+        {
+          "op": "heal",
+          "target": {
+            "ref": "$target"
+          },
+          "amount": {
+            "base": "2d8",
+            "bonus": {
+              "ref": "$spell.abilityMod"
+            },
+            "scaling": {
+              "metric": "slotLevel",
+              "perStep": "2d8"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

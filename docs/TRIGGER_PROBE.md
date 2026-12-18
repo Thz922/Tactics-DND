@@ -2,10 +2,10 @@
 
 | 项 | 值 |
 |---|---|
-| 状态 | **设计稿**：Trigger / Probe / 事件调用接口；运行时代码尚未实现 |
+| 状态 | **部分实现**：Probe 运行时（query/computed/accumulator）、ProbeBus、`GameState.probes`、2024 内置 Probe；Effect 的 trigger 组合树、damage 分段数组、loader 与 damage/heal/forEach 执行已落地；完整 Trigger/Action 目录与区域/持续时间仍为设计稿 |
 | 范围 | Effect 的触发条件、逻辑组合、事件/变量观察（Probe）与数值取值 |
 | 不在本文件 | 具体 Effect 动作 op（见 [DATA_FORMAT.md](DATA_FORMAT.md) §7.3）；Effect 结构/持续时间/目标/区域（见 [EFFECT_FORMAT.md](EFFECT_FORMAT.md)）；物品 traits/modifiers（见 [OBJECT_FORMAT.md](OBJECT_FORMAT.md)） |
-| 运行时现状 | 只有 7 种事件；无事件总线、触发器求值、效果时钟或 Probe 基础设施 |
+| 运行时现状 | 事件管线已接入 ProbeBus（先 Probe 更新，再 `ruleset.onEvent`）；已有 12 种运行时事件（含 `ProbeSkipped`/`RoundEnded` 等生命周期事件）；触发器求值、效果时钟、Effect 执行尚未实现 |
 
 本文件定义 **Effect 何时触发** 以及 **触发条件如何观察变量与事件**。它补充 `DATA_FORMAT.md` §7 的 AST，不重复定义动作 op、哈希或实体信封。
 
@@ -60,39 +60,30 @@ Command
 
 ### 3.1 结构
 
+Effect 的 `trigger` 是单个组合树（不再有顶层 `events` 门和独立 `condition`）：
+
 ```json
 {
-  "events": ["AttackRolled"],
   "trigger": {
     "op": "all",
     "args": [
+      { "event": "AttackRolled", "probe": "engine.probe.isHit" },
       {
         "op": "any",
         "args": [
+          { "event": "AttackRolled", "probe": "engine.probe.isCritical" },
           {
-            "id": "A",
-            "events": ["AttackRolled"],
-            "conditions": { "op": "probe", "probe": "engine.probe.isHit" }
-          },
-          {
-            "id": "B",
-            "events": ["AttackRolled"],
-            "conditions": { "op": "probe", "probe": "engine.probe.isCritical" }
+            "event": "AttackRolled",
+            "left": {
+              "probe": {
+                "id": "engine.probe.hpPercent",
+                "args": { "unit": { "ref": "$target" } }
+              }
+            },
+            "cmp": "lte",
+            "right": 50
           }
         ]
-      },
-      {
-        "id": "C",
-        "conditions": {
-          "op": "lte",
-          "left": {
-            "probe": {
-              "id": "engine.probe.hpPercent",
-              "args": { "unit": { "ref": "$target" } }
-            }
-          },
-          "right": 50
-        }
       }
     ]
   },
@@ -102,12 +93,16 @@ Command
 
 | 字段 | 说明 |
 |---|---|
-| `events` | Effect 级事件门；只有这些事件会求值。建议必填，避免被每个事件唤醒 |
-| `trigger` | `TriggerGroup` 树：`all`/`any`/`not`；叶子是 `Trigger` |
-| `Trigger.id` | 稳定 id；用于排序、去重、日志 |
-| `Trigger.events?` | 可选；进一步收窄该叶子匹配的事件；不写则继承 Effect 的 `events` |
-| `Trigger.conditions` | `ConditionGroup` 条件树 |
-| `priority` | 效果间排序；默认 0，降序 |
+| `trigger` | `TriggerNode` 树：组合节点 `all/any/not`；叶子是 trigger probe |
+| 叶子 `event` | 必填：事件 kind 或数组；不匹配的事件 → 叶子为 false |
+| 叶子 `probe` | 布尔 ProbeRef（字符串或 `{ id, args }`） |
+| 叶子 `left/cmp/right` | ValueExpr 比较（`eq/neq/lt/lte/gt/gte`）；与 `probe` 二选一 |
+| 叶子只有 `event` | 事件匹配即真（纯事件触发，如 `ItemUsed`） |
+| `priority` | Effect 间排序；默认 0，降序 |
+
+- Effect 订阅的事件集合由所有叶子 `event` 的并集自动推导（loader 计算），无需单独维护 `events` 字段。
+- 叶子 `probe` / 比较条件的 `args` 分别是 `ProbeRef` / `ValueExpr`；`ValueExpr` 支持字面量、`{ ref }`、`{ probe }` 与整数算术，不取随机数。
+- 旧文档中的 Effect 级 `events`、`trigger.conditions` 写法已合并进上述叶子形式。
 
 ### 3.2 求值语义（关键）
 
@@ -146,11 +141,12 @@ Command
 
 ### 3.3 与内容 kind 的关系
 
-- 内容 `effect`：`{ id, events: EventKind[], trigger: TriggerGroup, actions: Action[] }`，自包含「何时触发 + 做什么」。
+- 内容 `effect`：`{ id, trigger: TriggerNode, actions: Action[] }`，自包含「何时触发 + 做什么」；事件订阅由 trigger 叶子推导。
 - 内容 `trigger`：可复用的触发片段 `{ id, events, trigger, priority }`；`TriggerGroup` 的叶子可以写成 `{ "triggerId": "core.trigger.on_hit" }`，由加载器解析成对应子树。
-- 物品/单位/地图可以挂载 `trigger` 实体；`trigger` 的动作可以引用 `effect` 实体。地图触发器的放置与 `$self=null` 语义见 [MAP_FORMAT.md](MAP_FORMAT.md) §8.1。
+- 物品/单位/地图可以挂载 `trigger` 实体；`trigger` 的动作可以引用 `effect` 实体。地图触发器的放置与 `$self=null` 语义见 [MAP_FORMAT.md](MAP_FORMAT.md) §5。
 - 区分：**Trigger 只决定「何时」**；**Effect 只决定「做什么」**。两者不互相嵌套执行，避免循环。
-- `Effect.events` 必须是所有叶子 `events` 的并集（加载期校验）；叶子的 `events` 不能超出 Effect 的 `events` 门。
+- **Spell 的 VSM 施法门槛不是 TriggerNode/ProbeBus 的一部分**：它是 `CastSpell` 校验期间的同步只读状态检测（言语/姿势/材料），不订阅事件、不写 accumulator；spell 的 `effects[]` 也不声明事件 `trigger`。详见 [SPELL_FORMAT.md](SPELL_FORMAT.md) §4。
+- Effect 的订阅事件集合是 trigger 叶子 `event` 的并集（loader 推导）；不再有独立的 Effect 级事件门。
 - **一个 Effect 只有一组 actions**；同一 TriggerGroup 内多个叶子为真也只执行一次。不同 Trigger 需要不同动作时，拆成多个 Effect（各自有触发树与 actions），不要在一个 Effect 里按触发分支。`branch` op 可以处理动作内部的局部条件。
 
 ### 3.4 `once` / 触发频率
@@ -181,7 +177,7 @@ Command
 | `all` / `any` / `not` | 逻辑组合；`args`/`arg` |
 | `eq/neq/lt/lte/gt/gte` | 比较；`left`/`right` 是 `ValueExpr` |
 | `probe` | 布尔 Probe：`{ "op": "probe", "probe": ProbeRef }` |
-| 已有谓词 | `hasCondition`、`distance`、`isAlive`、`isHostile`、`hasTag`、`hasResource`、`canSee`、`inArea`、`isActiveTurn`、`hpAtMost` 保留为语法糖；内部可由 Probe 实现。`inArea` 对应 `engine.probe.inArea`；支持 `placement`/`effectInstance`/`inline` 三类区域查询：地图触发器见 [MAP_FORMAT.md](MAP_FORMAT.md) §8.1，效果区域见 [EFFECT_FORMAT.md](EFFECT_FORMAT.md) §5 |
+| 已有谓词 | `hasCondition`、`distance`、`isAlive`、`isHostile`、`hasTag`、`hasResource`、`canSee`、`inArea`、`isActiveTurn`、`hpAtMost` 保留为语法糖；内部可由 Probe 实现。`inArea` 对应 `engine.probe.inArea`；支持 `placement`/`effectInstance`/`inline` 三类区域查询：地图触发器见 [MAP_FORMAT.md](MAP_FORMAT.md) §5，效果区域见 [EFFECT_FORMAT.md](EFFECT_FORMAT.md) §5 |
 
 `ValueExpr`：
 
@@ -329,8 +325,10 @@ function resolve(ref: ProbeRef, ctx: ProbeContext): ProbeValue {
 - **更新顺序**：owner id → definition id → runtime id；保证确定性。
 - **求值顺序**：条件树从左到右、固定短路；同一事件内对同一 `(definitionId, resolvedArgs)` 可做局部 memo；有动作改变状态后清空 memo。
 - **边界**：每个 owner 最多 16 个 Probe；accumulator JSON ≤ 1 KiB；每事件 Probe 求值 ≤ 256；Trigger 树深度 ≤ 8、节点 ≤ 64；事件链 ≤ 16；不允许多层嵌套 Probe。
+- **实现位置（2026-12-18）**：通用运行时在 `engine/core/probes/{contract,bus}.ts`；2024 内置定义在 `engine/rulesets/dnd2024/probes/`；空值/非法/越界产出 `ProbeSkipped` 事件且不抛异常。
+- **已实现内置 Probe**：query — `hp`、`hpPercent`、`isHit`、`isCritical`、`hasCondition`、`hasTag`、`isHostile`、`isActiveTurn`、`distance`；computed — `abilityMod`、`attackBonus`；accumulator — `damageTakenSince`、`movedSince`、`timesAttackedThisRound`。`inArea`/`resourceRemaining`/`cover`/`canSee` 与 Trigger/Effect 仍延后。
 - **未知/非法**：加载期拒绝未知 Probe id、非法 args、返回类型不匹配；运行期异常产出 `ProbeSkipped`（不抛异常），与 `EffectSkipped` 一致。
-- **`$self` 解析**：unit → 该单位；item → 穿戴者；spell → 施法者；map 级 trigger → null（沿用 `DATA_FORMAT.md` §7.1；地图触发器放置见 [MAP_FORMAT.md](MAP_FORMAT.md) §8.1）。`ProbeContext.owner` 是 `$self` 的解析结果；Probe 的 `ownerId` 是携带它的 Effect/Item/Unit 实例 id，两者可能不同。
+- **`$self` 解析**：unit → 该单位；item → 穿戴者；spell → 施法者；map 级 trigger → null（沿用 `DATA_FORMAT.md` §7.1；地图触发器放置见 [MAP_FORMAT.md](MAP_FORMAT.md) §5）。`ProbeContext.owner` 是 `$self` 的解析结果；Probe 的 `ownerId` 是携带它的 Effect/Item/Unit 实例 id，两者可能不同。
 
 ### 5.5 内置 Probe 草案
 
@@ -383,25 +381,25 @@ function resolve(ref: ProbeRef, ctx: ProbeContext): ProbeValue {
 
 > Ready/反应 Prompt 的回合循环、选项参数与同步契约见 [GAME_LOOP.md](GAME_LOOP.md)。
 
-Trigger/Probe 要工作，事件必须携带足够上下文。当前运行时只有 7 种事件，且字段不足。下表列出**目标载荷**，并标注「当前未实现，需要升事件 schema」：
+Trigger/Probe 要工作，事件必须携带足够上下文。下表列出**目标载荷**及当前实现状态（2026-12-18 已补齐 `DamageDealt.sourceId`/`critical` 与可选 `damageType`、`RoundEnded`、`ProbeSkipped`；`AttackRolled` 的 action id、`HealingDone`、`Condition*`、`Effect*`、`Area*`、`PromptResolved` 仍待后续阶段）：
 
 | 事件 | 目标载荷 | 当前缺口 |
 |---|---|---|
 | `AttackRolled` | attackerId、targetId、d20、total、ac、hit、critical、weaponActionId | 基本齐全；缺 action id |
-| `DamageDealt` | sourceId、targetId、amount、damageType、hpAfter、critical、attackId | 缺 sourceId、damageType、critical、attackId |
+| `DamageDealt` | sourceId、targetId、amount、damageType、hpAfter、critical、attackId | sourceId/critical 已有；`damageType` 可选（武器数据尚无类型）；attackId 待补 |
 | `HealingDone` | sourceId、targetId、amount、hpAfter | 事件不存在 |
 | `ConditionApplied` | sourceId、targetId、conditionId、duration | 事件不存在 |
 | `ConditionRemoved` | sourceId、targetId、conditionId、reason | 事件不存在 |
 | `EffectTriggered` | effectId、sourceId、targetId、triggerId | 事件不存在 |
 | `EffectExpired` | effectId、sourceId、targetId、reason | 事件不存在 |
 | `TurnStarted` / `TurnEnded` | unitId、round | 已有 |
-| `RoundStarted` / `RoundEnded` | round | `RoundEnded` 不存在 |
+| `RoundStarted` / `RoundEnded` | round | 已有 |
 | `Moved` | unitId、path、costFt | 已有；可加 from/to |
 | `AreaEntered` | areaId、triggerId、unitId、z；未来可加 effectInstanceId、sourceUnitId | 事件不存在；本轮地图区域触发器使用；持久效果区域后续扩展 |
 | `AreaLeft` | 同上 | 同上 |
 | `PromptResolved` | promptId、optionId、seat | 事件不存在 |
 
-> 这些是**计划变更**，本轮不改。没有 `sourceId` 的 `DamageDealt` 无法判断「谁造成的伤害」，因此依赖来源的 Probe/Trigger 必须等事件载荷扩展。
+> 其余事件载荷仍按后续阶段扩展；没有 `sourceId` 的 `DamageDealt` 无法判断「谁造成的伤害」，现已由 2024 `resolveAttack` 提供。
 
 ### 6.1 事件命名与 EFFECT_FORMAT 的 trigger 标签
 
@@ -427,7 +425,7 @@ Trigger/Probe 要工作，事件必须携带足够上下文。当前运行时只
 
 - `GameState.probes: ProbeRuntime[]` 是权威状态的一部分；排序后参与 `hashState`。
 - Probe 状态只含 JSON：布尔/整数/字符串/数组；禁止 `undefined`、类实例、`Map`/`Set`、浮点。
-- 实例 id 由 `effectSeq` 分配；若同时用于 Effect 与 Probe，建议未来改名为 `instanceSeq` 或新增 `probeSeq`；二选一。
+- 实例 id 由 `probeSeq` 分配为 `probe:<seq>`；当前与 `effectSeq` 分开，后续若 Effect 与 Probe 共用序列表再统一。
 - 回放：命令重放出相同事件序列 → `ProbeBus.dispatch` 得到相同 Probe 状态 → 相同 hash。没有事件日志。
 - 禁止：`Date.now`、`Math.random`、回调、定时器、异步；沿用 `HANDOFF.md` §8 不变量。
 - 事件链有界；Probe 求值有界；超过上限产出 `EffectSkipped`/`ProbeSkipped`，不抛异常。
@@ -610,14 +608,16 @@ Trigger/Probe 要工作，事件必须携带足够上下文。当前运行时只
 - Effect 结构/触发/持续时间/目标/区域：[EFFECT_FORMAT.md](EFFECT_FORMAT.md)。
 - 物品 traits / modifiers / effects 挂载：[OBJECT_FORMAT.md](OBJECT_FORMAT.md)。
 - 资源包文件分布、资产键与示例包：[RESOURCE_PACK.md](RESOURCE_PACK.md)。
+- Spell、VSM 施法门槛（非 Trigger）与环位：[SPELL_FORMAT.md](SPELL_FORMAT.md)。
 - 纯函数 / 确定性 / 无回调不变量：[HANDOFF.md](../HANDOFF.md) §8。
 
 ---
 
 ## 13. 推迟项
 
-- 事件载荷扩展（`sourceId`/`damageType`/`EffectTriggered`/`EffectExpired` 等）。
-- `EventPipeline`、`ProbeBus`、`Probe` 注册表、`GameState.probes` 的实现。
-- 效果持续时间/时钟与 `EffectInstance` 扩展。
+- 其余事件载荷扩展（`AttackRolled.actionId`、`HealingDone`、`Condition*`、`Effect*`、`Area*`、`PromptResolved` 等）。
+- TriggerGroup/条件树求值、Effect action 执行与 EffectInstance 生命周期（Stage 2）。
+- 效果持续时间/时钟与 Effect owner 自动附着/清理。
 - `trigger` 标签到事件 kind 的加载期映射。
-- `engine/probes/` 具体 Probe 实现。
+- `inArea`、`resourceRemaining`、`cover`、`canSee` 等依赖地图/内容/视线的 Probe。
+- 完整 `ValueExpr`/`ProbeRef` 内容 AST 解析与加载期校验（Probe 运行时目前接收已解析 JSON args）。

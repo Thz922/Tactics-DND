@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { MapViewSchema } from './map.ts';
 import {
   CommandSchema,
   DerivedSheetSchema,
@@ -15,8 +16,11 @@ import {
  * 并同步 HANDOFF.md §5 与 §15 变更记录。
  *
  * v4：生物属性分层；快照附带 DerivedSheet（派生值 + 加成明细）。
+ * v6：状态 schemaVersion 5；GameState 增加 probes/probeSeq；DamageDealt 载荷扩展与 ProbeSkipped 事件。
+ * v7：新增 HealingDone / EffectSkipped 事件（Effect 执行观测）。
+ * v9：状态 schemaVersion 7；CastSpell/环位/法术事件；LegalActions 增加 spellOptions。
  */
-export const PROTOCOL_VERSION = 4;
+export const PROTOCOL_VERSION = 9;
 
 const envelopeBase = {
   // 接受任意正整数版本，版本不匹配由 Join 校验返回 VERSION_MISMATCH，
@@ -82,6 +86,7 @@ export const WelcomePayloadSchema = z.object({
   protocolVersion: z.number().int(),
   seatId: z.string(),
   snapshot: GameStateSchema,
+  map: MapViewSchema.nullable(),
   seed: z.number().int(),
   commandLog: z.array(CommandLogEntrySchema),
   contentHash: z.string(),
@@ -120,6 +125,7 @@ export const ResultPayloadSchema = z.object({
   reason: z.string().optional(),
   snapshot: GameStateSchema.optional(),
   snapshotHash: z.string(),
+  map: MapViewSchema.nullable(),
   events: z.array(GameEventSchema),
   pendingPrompt: PromptSchema.nullable(),
   legal: LegalActionsSchema,
@@ -130,6 +136,7 @@ export type ResultPayload = z.infer<typeof ResultPayloadSchema>;
 export const SnapshotPayloadSchema = z.object({
   snapshot: GameStateSchema,
   snapshotHash: z.string(),
+  map: MapViewSchema.nullable(),
   pendingPrompt: PromptSchema.nullable(),
   legal: LegalActionsSchema,
   sheets: z.array(DerivedSheetSchema),

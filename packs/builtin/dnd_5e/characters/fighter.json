@@ -1,6 +1,6 @@
 {
   "kind": "character",
-  "schemaVersion": 2,
+  "schemaVersion": 7,
   "id": "dnd_5e.character.fighter",
   "version": 1,
   "ruleset": "2024",
@@ -71,7 +71,7 @@
     },
     {
       "slot": "mainHand",
-      "itemId": "dnd_5e.item.longsword"
+      "itemId": "dnd_5e.item.flaming_longsword"
     },
     {
       "slot": "offHand",

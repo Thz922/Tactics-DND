@@ -1,0 +1,245 @@
+// Effect 端到端观测冒烟（无测试框架）：
+//   npm run smoke:effect
+// 真实读取 packs/builtin/dnd_5e/effects，挂载到单位，验证 trigger 组合、伤害分段、heal 与确定性。
+import { createEffectRegistry } from '../engine/core/effects/contract.ts';
+import { createBattleEngine } from '../engine/core/loop/engine.ts';
+import { registerProbe } from '../engine/core/probes/bus.ts';
+import { loadBuiltinContent } from '../engine/content/pack-content.ts';
+import { createDnd2024Ruleset } from '../engine/rulesets/dnd2024/index.ts';
+import { attachEffect } from '../engine/rulesets/dnd2024/effects/attach.ts';
+import { dnd2024Probes } from '../engine/rulesets/dnd2024/probes/index.ts';
+import { createEncounter, GOBLIN_ID, HERO_ID } from '../engine/scenarios/demo-duel.ts';
+import { EffectDefinitionSchema } from '../shared/effect.ts';
+import { hashState } from '../shared/hash.ts';
+
+function assert(condition, message) {
+  if (!condition) {
+    throw new Error(`EFFECT SMOKE FAILED: ${message}`);
+  }
+}
+
+function parseEffect(raw) {
+  return EffectDefinitionSchema.parse(raw);
+}
+
+function combineRegistry(base, definitions) {
+  const extra = createEffectRegistry(definitions);
+  return {
+    get(id) {
+      return extra.get(id) ?? base.get(id);
+    },
+    ids() {
+      return [...new Set([...base.ids(), ...extra.ids()])].sort();
+    },
+  };
+}
+
+function attached(state, registry, effectId, ownerId, sourceId = null) {
+  const result = attachEffect(state, registry, effectId, ownerId, sourceId);
+  assert(result.ok, `attach ${effectId}: ${result.reason}`);
+  return result.state;
+}
+
+function attackOnce(engine, state) {
+  let next = state;
+  const move = engine.applyCommand(next, { kind: 'Move', unitId: HERO_ID, to: { x: 5, y: 4 } });
+  assert(move.accepted, `move rejected: ${move.reason ?? ''}`);
+  next = move.state;
+  const attack = engine.applyCommand(next, { kind: 'Attack', unitId: HERO_ID, targetId: GOBLIN_ID });
+  assert(attack.accepted, `attack rejected: ${attack.reason ?? ''}`);
+  return attack;
+}
+
+const content = loadBuiltinContent({ probes: dnd2024Probes });
+const effects = content.effects;
+const maps = content.maps;
+const encounter = () => createEncounter(20261212, '2024', content);
+const engineWith = (registry) =>
+  createBattleEngine(createDnd2024Ruleset({ maps }), registry ? { effects: registry } : undefined);
+assert(effects.ids().includes('dnd_5e.effect.flaming_on_hit'), 'builtin flaming_on_hit loaded');
+assert(effects.ids().includes('dnd_5e.effect.fireball_bead'), 'builtin fireball_bead loaded');
+
+// 1) 真实 pack Effect + Probe accumulator + 分段伤害
+{
+  const engine = engineWith(effects);
+  let state = encounter();
+  state = {
+    ...state,
+    units: state.units.map((unit) =>
+      unit.id === GOBLIN_ID ? { ...unit, hp: 30, baseMaxHp: 30 } : unit,
+    ),
+  };
+  const damageProbe = registerProbe(
+    state,
+    dnd2024Probes,
+    'engine.probe.damageTakenSince',
+    GOBLIN_ID,
+    { unit: GOBLIN_ID, since: 'encounter', damageType: 'fire' },
+  );
+  assert(damageProbe.ok, `register damageTakenSince: ${damageProbe.reason}`);
+  state = damageProbe.state;
+
+  const attack = attackOnce(engine, state);
+  const damageEvents = attack.events.filter((event) => event.kind === 'DamageDealt');
+  const fireEvents = damageEvents.filter((event) => event.damageType === 'fire');
+  assert(fireEvents.length === 1, `expected one fire damage event, got ${fireEvents.length}`);
+  assert(damageEvents.length >= 2, 'expected base damage + flaming damage');
+  const goblin = attack.state.units.find((unit) => unit.id === GOBLIN_ID);
+  assert(goblin, 'goblin exists');
+  assert(goblin.hp < 30, 'goblin took damage');
+  const fireProbe = attack.state.probes.find(
+    (probe) => probe.definitionId === 'engine.probe.damageTakenSince',
+  );
+  assert(fireProbe, 'damageTakenSince runtime exists');
+  assert(JSON.stringify(fireProbe.state) !== '{"total":0}', 'probe observed fire damage');
+  console.log('flaming_on_hit fire damage:', fireEvents[0]?.amount, 'goblin hp:', goblin.hp);
+}
+
+// 2) trigger all/any/not + probe comparison + 多段伤害 "1d6 + 2"
+{
+  const extra = parseEffect({
+    kind: 'effect',
+    schemaVersion: 7,
+    id: 'demo.effect.multi_trigger_damage',
+    version: 1,
+    ruleset: '2024',
+    name: 'Multi Trigger Damage',
+    trigger: {
+      op: 'all',
+      args: [
+        {
+          op: 'any',
+          args: [
+            { event: 'AttackRolled', probe: 'engine.probe.isHit' },
+            { event: 'AttackRolled', probe: 'engine.probe.isCritical' },
+          ],
+        },
+        {
+          event: 'AttackRolled',
+          left: {
+            probe: {
+              id: 'engine.probe.hpPercent',
+              args: { unit: { ref: '$target' } },
+            },
+          },
+          cmp: 'lte',
+          right: 100,
+        },
+        {
+          op: 'not',
+          arg: {
+            event: 'AttackRolled',
+            probe: {
+              id: 'engine.probe.hasCondition',
+              args: { unit: { ref: '$target' }, conditionId: 'demo.condition.prone' },
+            },
+          },
+        },
+      ],
+    },
+    actions: [
+      {
+        op: 'damage',
+        target: { ref: '$target' },
+        parts: [
+          { damageType: 'slashing', amount: '1d6 + 2' },
+          { damageType: 'fire', amount: '1d4' },
+        ],
+      },
+    ],
+  });
+  const registry = combineRegistry(effects, [extra]);
+  const engine = engineWith(registry);
+  let state = encounter();
+  state = {
+    ...state,
+    units: state.units.map((unit) =>
+      unit.id === GOBLIN_ID
+        ? { ...unit, hp: 50, baseMaxHp: 50 }
+        : unit.id === HERO_ID
+          ? { ...unit, effects: [] }
+          : unit,
+    ),
+  };
+  state = attached(state, registry, extra.id, HERO_ID, HERO_ID);
+  const attack = attackOnce(engine, state);
+  const extraDamage = attack.events.filter(
+    (event) => event.kind === 'DamageDealt' && event.damageType !== undefined,
+  );
+  const types = extraDamage.map((event) => event.damageType);
+  assert(types.includes('slashing'), 'slashing part applied');
+  assert(types.includes('fire'), 'fire part applied');
+  const slashing = extraDamage.find((event) => event.damageType === 'slashing');
+  assert(slashing && slashing.amount >= 3, '1d6+2 minimum damage is 3');
+  console.log('multi-trigger parts:', extraDamage.map((e) => `${e.damageType}:${e.amount}`).join(', '));
+}
+
+// 3) heal + HealingDone
+{
+  const heal = parseEffect({
+    kind: 'effect',
+    schemaVersion: 7,
+    id: 'demo.effect.hit_heal',
+    version: 1,
+    ruleset: '2024',
+    name: 'Hit Heal',
+    trigger: { event: 'AttackRolled', probe: 'engine.probe.isHit' },
+    actions: [{ op: 'heal', target: { ref: '$self' }, amount: '2d4 + 2' }],
+  });
+  const registry = combineRegistry(effects, [heal]);
+  const engine = engineWith(registry);
+  let state = encounter();
+  state = {
+    ...state,
+    units: state.units.map((unit) =>
+      unit.id === GOBLIN_ID ? { ...unit, hp: 30, baseMaxHp: 30 } : unit,
+    ),
+  };
+  state = attached(state, registry, heal.id, GOBLIN_ID, GOBLIN_ID);
+  const attack = attackOnce(engine, state);
+  const healed = attack.events.find((event) => event.kind === 'HealingDone');
+  assert(healed, 'HealingDone emitted for goblin');
+  assert(healed.amount > 0, 'goblin healed');
+  console.log('healing event:', JSON.stringify(healed));
+}
+
+// 4) 引用/目标失败 -> EffectSkipped，不抛异常
+{
+  const broken = parseEffect({
+    kind: 'effect',
+    schemaVersion: 7,
+    id: 'demo.effect.broken_target',
+    version: 1,
+    ruleset: '2024',
+    name: 'Broken Target',
+    trigger: { event: 'AttackRolled', probe: 'engine.probe.isHit' },
+    actions: [
+      {
+        op: 'damage',
+        target: { ref: '$args.missing' },
+        parts: [{ damageType: 'force', amount: '1' }],
+      },
+    ],
+  });
+  const registry = combineRegistry(effects, [broken]);
+  const engine = engineWith(registry);
+  let state = encounter();
+  state = attached(state, registry, broken.id, HERO_ID, HERO_ID);
+  const attack = attackOnce(engine, state);
+  const skipped = attack.events.find((event) => event.kind === 'EffectSkipped');
+  assert(skipped, 'EffectSkipped emitted for broken target');
+  console.log('expected skip:', skipped.reason);
+}
+
+// 5) 确定性：相同 seed / 挂载 / 命令 -> 相同 hash 与事件序列
+function deterministicRun() {
+  const engine = engineWith(effects);
+  let state = encounter();
+  const attack = attackOnce(engine, state);
+  return { hash: hashState(attack.state), events: JSON.stringify(attack.events) };
+}
+const first = deterministicRun();
+const second = deterministicRun();
+assert(first.hash === second.hash, 'same hash across runs');
+assert(first.events === second.events, 'same event sequence across runs');
+console.log('EFFECT SMOKE OK', first.hash);

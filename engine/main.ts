@@ -3,8 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import type { Ruleset } from '../shared/state.ts';
-import { GameHub } from './net/hub.ts';
-import { startWsServer } from './net/ws-server.ts';
+import { startLocalRoom } from './local-room.ts';
 
 interface CliOptions {
   mode: 'solo' | 'host' | 'client';
@@ -122,21 +121,17 @@ if (options.dataDir) {
   );
 }
 
-const hub = new GameHub({
+const room = await startLocalRoom({
   seed,
   ruleset: options.ruleset,
   roomCode,
   mode: options.mode === 'solo' ? 'solo' : 'host',
-});
-
-const running = await startWsServer({
   host: options.bind,
   port: Number.isInteger(options.port) ? options.port : 0,
-  hub,
 });
 
 // Shell 依赖这一行解析端口，格式不可随意更改。
-console.log(`READY ws://${options.bind}:${running.port}`);
+console.log(`READY ${room.url}`);
 console.log(`ROOM ${roomCode} SEED ${seed} RULESET ${options.ruleset}`);
 
 let closing = false;
@@ -146,7 +141,7 @@ async function shutdown(): Promise<void> {
     return;
   }
   closing = true;
-  await running.close();
+  await room.close();
   process.exit(0);
 }
 

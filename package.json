@@ -7,11 +7,17 @@
   "scripts": {
     "dev": "vite",
     "dev:engine": "node --watch engine/main.ts --mode solo --port 5174",
+    "tui": "node tui/main.ts",
     "typecheck": "tsc -p tsconfig.ui.json --noEmit && tsc -p tsconfig.engine.json --noEmit",
-    "test": "vitest run",
-    "test:watch": "vitest",
+    "map:tiles": "node scripts/map-tiles.mjs",
     "smoke:ws": "node scripts/smoke-ws.mjs",
     "smoke:game": "node scripts/smoke-game.mjs",
+    "smoke:probe": "node scripts/probe-smoke.mjs",
+    "smoke:effect": "node scripts/effect-smoke.mjs",
+    "smoke:map": "node scripts/map-smoke.mjs",
+    "smoke:spell": "node scripts/spell-smoke.mjs",
+    "smoke:spellcast": "node scripts/spellcast-smoke.mjs",
+    "smoke:campaign": "node scripts/campaign-smoke.mjs",
     "validate:pack": "node scripts/validate-pack.mjs packs/builtin/dnd_5e",
     "build": "tsc -p tsconfig.ui.json --noEmit && vite build",
     "app": "tauri dev",
@@ -36,9 +42,7 @@
     "@types/ws": "^8.18.2",
     "@vitejs/plugin-react": "^6.3.1",
     "esbuild": "^0.28.2",
-    "fast-check": "^4.11.0",
     "typescript": "^7.0.2",
-    "vite": "^8.4.2",
-    "vitest": "^5.1.2"
+    "vite": "^8.4.2"
   }
 }

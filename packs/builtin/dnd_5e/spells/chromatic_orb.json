@@ -1,0 +1,61 @@
+{
+  "kind": "spell",
+  "schemaVersion": 7,
+  "id": "dnd_5e.spell.chromatic_orb",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Chromatic Orb",
+  "description": "Hurls a sphere of energy at a target within range.",
+  "level": 1,
+  "school": "evocation",
+  "castingTime": {
+    "kind": "action",
+    "count": 1
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "a crystal focus",
+      "costGp": 0,
+      "consumed": false
+    }
+  },
+  "targeting": {
+    "kind": "unit",
+    "rangeFt": 90
+  },
+  "duration": {
+    "kind": "instant"
+  },
+  "concentration": false,
+  "ritual": false,
+  "effects": [
+    {
+      "id": "damage",
+      "actions": [
+        {
+          "op": "damage",
+          "target": {
+            "ref": "$target"
+          },
+          "parts": [
+            {
+              "damageType": "acid",
+              "amount": {
+                "base": "3d8",
+                "scaling": {
+                  "metric": "slotLevel",
+                  "perStep": "1d8"
+                }
+              }
+            }
+          ],
+          "resolution": {
+            "kind": "attack"
+          }
+        }
+      ]
+    }
+  ]
+}

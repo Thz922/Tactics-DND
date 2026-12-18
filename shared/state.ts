@@ -1,5 +1,9 @@
 import { z } from 'zod';
 
+import { AreaSnapshotSchema } from './area.ts';
+import { MapStateSchema } from './map.ts';
+import { ProbeRuntimeSchema } from './probe.ts';
+
 /**
  * 运行时状态与命令的 zod schema。
  * 类型一律由 schema 推导，避免"类型与校验两份定义"漂移。
@@ -44,6 +48,8 @@ export const ActionEconomySchema = z.object({
   bonusAction: z.boolean(),
   reaction: z.boolean(),
   movementFt: z.number().int().nonnegative(),
+  /** 2024：本回合是否已消耗过法术位（每回合至多一个）。 */
+  spellSlotUsed: z.boolean(),
 });
 export type ActionEconomy = z.infer<typeof ActionEconomySchema>;
 
@@ -68,6 +74,12 @@ export type Speed = z.infer<typeof SpeedSchema>;
 
 export const SizeSchema = z.enum(['tiny', 'small', 'medium', 'large', 'huge', 'gargantuan']);
 export type Size = z.infer<typeof SizeSchema>;
+
+export const ChallengeSchema = z.object({
+  rating: z.number().nonnegative(),
+  xp: z.number().int().nonnegative(),
+});
+export type Challenge = z.infer<typeof ChallengeSchema>;
 
 export const StatusSchema = z.enum(['active', 'dead', 'destroyed', 'inert']);
 export type Status = z.infer<typeof StatusSchema>;
@@ -176,6 +188,8 @@ export const EquippedItemSchema = z.object({
   slot: EquipmentSlotSchema,
   itemId: z.string().min(1),
   name: z.string().min(1),
+  /** 装备占用的手数（0..2），供 VSM 空闲手检测与显示。 */
+  hands: z.number().int().min(0).max(2),
   armor: ArmorProfileSchema.nullable(),
   shield: ShieldProfileSchema.nullable(),
   weapon: WeaponProfileSchema.nullable(),
@@ -226,22 +240,33 @@ export const InnateSpellcastingSchema = z.object({
 });
 export type InnateSpellcasting = z.infer<typeof InnateSpellcastingSchema>;
 
+/** 单个环位等级的持久状态；`remaining = max - used` 为派生值。 */
+export const SpellSlotLevelSchema = z.object({
+  level: z.number().int().min(1).max(9),
+  max: z.number().int().positive(),
+  used: z.number().int().nonnegative(),
+});
+export type SpellSlotLevel = z.infer<typeof SpellSlotLevelSchema>;
+
+export const SpellSlotPoolSchema = z.object({
+  id: z.string().min(1),
+  classId: z.string().min(1).nullable(),
+  recharge: z.enum(['shortRest', 'longRest', 'dawn', 'never']),
+  levels: z.array(SpellSlotLevelSchema),
+});
+export type SpellSlotPool = z.infer<typeof SpellSlotPoolSchema>;
+
+export const SpellcastingSourceSchema = z.object({
+  classId: z.string().min(1),
+  ability: AbilityKeySchema,
+  known: z.array(z.string()),
+  prepared: z.array(z.string()),
+});
+export type SpellcastingSource = z.infer<typeof SpellcastingSourceSchema>;
+
 export const ClassSpellcastingSchema = z.object({
-  sources: z.array(
-    z.object({
-      classId: z.string().min(1),
-      ability: AbilityKeySchema,
-      known: z.array(z.string()),
-      prepared: z.array(z.string()),
-      slots: z.record(
-        z.string(),
-        z.object({
-          max: z.number().int().nonnegative(),
-          used: z.number().int().nonnegative(),
-        }),
-      ),
-    }),
-  ),
+  sources: z.array(SpellcastingSourceSchema),
+  slots: z.array(SpellSlotPoolSchema),
 });
 export type ClassSpellcasting = z.infer<typeof ClassSpellcastingSchema>;
 
@@ -318,7 +343,7 @@ export type CharacterCore = z.infer<typeof CharacterCoreSchema>;
 /** 5E 物件：本版只预留类型与 schema，不实例化。 */
 export const WorldObjectCoreSchema = GameObjectCoreSchema.extend({
   tier: z.literal('worldObject'),
-  objectType: z.enum(['door', 'chest', 'wall', 'trap', 'vehicle', 'other']),
+  objectType: z.enum(['door', 'chest', 'lever', 'wall', 'trap', 'vehicle', 'other']),
   material: z.string().min(1),
   itemId: z.string().nullable(),
   objectState: z.object({
@@ -374,37 +399,6 @@ export const DerivedSheetSchema = z.object({
 });
 export type DerivedSheet = z.infer<typeof DerivedSheetSchema>;
 
-/** 借机攻击：移动落地前等待反应者决定。 */
-export const OpportunityPendingSchema = z.object({
-  kind: z.literal('OpportunityAttacks'),
-  moverId: z.string().min(1),
-  destination: PositionSchema,
-  path: z.array(PositionSchema),
-  costFt: z.number().int().nonnegative(),
-  queue: z.array(z.string()),
-  index: z.number().int().nonnegative(),
-});
-export type OpportunityPending = z.infer<typeof OpportunityPendingSchema>;
-
-export const PendingResolutionSchema = z.discriminatedUnion('kind', [
-  OpportunityPendingSchema,
-]);
-export type PendingResolution = z.infer<typeof PendingResolutionSchema>;
-
-export const GameStateSchema = z.object({
-  schemaVersion: z.literal(3),
-  ruleset: RulesetSchema,
-  seed: z.number().int(),
-  rng: RngStateSchema,
-  effectSeq: z.number().int().nonnegative(),
-  round: z.number().int().positive(),
-  order: z.array(z.string()),
-  activeIndex: z.number().int().nonnegative(),
-  units: z.array(UnitStateSchema),
-  pending: PendingResolutionSchema.nullable(),
-});
-export type GameState = z.infer<typeof GameStateSchema>;
-
 export const PromptOptionSchema = z.enum(['accept', 'decline']);
 export type PromptOption = z.infer<typeof PromptOptionSchema>;
 
@@ -418,11 +412,73 @@ export const PromptSchema = z.object({
 });
 export type Prompt = z.infer<typeof PromptSchema>;
 
+export const BattlePhaseSchema = z.enum(['initiative', 'turn', 'ended']);
+export type BattlePhase = z.infer<typeof BattlePhaseSchema>;
+
+export const BattleOutcomeSchema = z.enum(['victory', 'defeat', 'retreat']);
+export type BattleOutcome = z.infer<typeof BattleOutcomeSchema>;
+
+/**
+ * 通用挂起帧：Prompt 由规则集给出，resume 是规则集恢复结算所需的数据。
+ * 形状由通用战斗循环定义；具体 resume 字段属于对应规则集。
+ */
+export const PendingFrameSchema = z.object({
+  id: z.string().min(1),
+  kind: z.string().min(1),
+  prompt: PromptSchema,
+  resume: z.record(z.string(), z.unknown()),
+});
+export type PendingFrame = z.infer<typeof PendingFrameSchema>;
+
+export const GameStateSchema = z.object({
+  schemaVersion: z.literal(7),
+  ruleset: RulesetSchema,
+  seed: z.number().int(),
+  rng: RngStateSchema,
+  effectSeq: z.number().int().nonnegative(),
+  phase: BattlePhaseSchema,
+  outcome: BattleOutcomeSchema.nullable(),
+  round: z.number().int().positive(),
+  order: z.array(z.string()),
+  activeIndex: z.number().int().nonnegative(),
+  promptSeq: z.number().int().nonnegative(),
+  probeSeq: z.number().int().nonnegative(),
+  probes: z.array(ProbeRuntimeSchema),
+  map: MapStateSchema,
+  units: z.array(UnitStateSchema),
+  pending: z.array(PendingFrameSchema),
+});
+export type GameState = z.infer<typeof GameStateSchema>;
+
+export const SpellOptionTargetingSchema = z.object({
+  kind: z.enum(['self', 'unit', 'units', 'area']),
+  maxTargets: z.number().int().positive().nullable(),
+  rangeFt: z.number().int().nonnegative().nullable(),
+});
+export type SpellOptionTargeting = z.infer<typeof SpellOptionTargetingSchema>;
+
+/** 一条可发送的施法选项（法术 × 来源 × 环位等级）。 */
+export const SpellOptionSchema = z.object({
+  spellId: z.string().min(1),
+  name: z.string().min(1),
+  castingTime: z.enum(['action', 'bonusAction', 'reaction']),
+  sourceId: z.string().min(1).nullable(),
+  slotPoolId: z.string().min(1).nullable(),
+  slotLevel: z.number().int().min(0).max(9),
+  available: z.boolean(),
+  disabledReason: z.string().nullable(),
+  targeting: SpellOptionTargetingSchema,
+  targets: z.array(z.string()),
+  areaOrigins: z.array(PositionSchema),
+});
+export type SpellOption = z.infer<typeof SpellOptionSchema>;
+
 /** 引擎计算的合法动作投影；UI 不得自行推导规则。 */
 export const LegalActionsSchema = z.object({
   actorId: z.string().nullable(),
   moveCells: z.array(PositionSchema),
   attackTargets: z.array(z.string()),
+  spellOptions: z.array(SpellOptionSchema),
   canEndTurn: z.boolean(),
 });
 export type LegalActions = z.infer<typeof LegalActionsSchema>;
@@ -444,10 +500,37 @@ export const EndTurnCommandSchema = z.object({
   unitId: z.string().min(1),
 });
 
+export const CastSpellAreaAimSchema = z.object({
+  origin: z
+    .object({
+      x: z.number().int().nonnegative(),
+      y: z.number().int().nonnegative(),
+      z: z.number().int().positive().optional(),
+    })
+    .strict()
+    .optional(),
+  direction: z.enum(['N', 'E', 'S', 'W']).optional(),
+  axisDeg: z.number().int().min(0).max(359).optional(),
+});
+export type CastSpellAreaAim = z.infer<typeof CastSpellAreaAimSchema>;
+
+export const CastSpellCommandSchema = z.object({
+  kind: z.literal('CastSpell'),
+  unitId: z.string().min(1),
+  spellId: z.string().min(1),
+  slotLevel: z.number().int().min(0).max(9).optional(),
+  slotPoolId: z.string().min(1).optional(),
+  sourceId: z.string().min(1).optional(),
+  targets: z.array(z.string().min(1)).min(1).max(16).optional(),
+  areaAim: CastSpellAreaAimSchema.optional(),
+});
+export type CastSpellCommand = z.infer<typeof CastSpellCommandSchema>;
+
 export const CommandSchema = z.discriminatedUnion('kind', [
   MoveCommandSchema,
   AttackCommandSchema,
   EndTurnCommandSchema,
+  CastSpellCommandSchema,
 ]);
 export type Command = z.infer<typeof CommandSchema>;
 
@@ -477,6 +560,17 @@ export const AttackRolledEventSchema = z.object({
 
 export const DamageDealtEventSchema = z.object({
   kind: z.literal('DamageDealt'),
+  sourceId: z.string().min(1),
+  targetId: z.string(),
+  amount: z.number().int().nonnegative(),
+  hpAfter: z.number().int().nonnegative(),
+  critical: z.boolean(),
+  damageType: z.string().optional(),
+});
+
+export const HealingDoneEventSchema = z.object({
+  kind: z.literal('HealingDone'),
+  sourceId: z.string().min(1),
   targetId: z.string(),
   amount: z.number().int().nonnegative(),
   hpAfter: z.number().int().nonnegative(),
@@ -497,13 +591,99 @@ export const RoundStartedEventSchema = z.object({
   round: z.number().int().positive(),
 });
 
+export const EncounterStartedEventSchema = z.object({
+  kind: z.literal('EncounterStarted'),
+});
+
+export const InitiativeRolledEventSchema = z.object({
+  kind: z.literal('InitiativeRolled'),
+  rolls: z.array(
+    z.object({
+      unitId: z.string(),
+      d20: z.number().int().min(1).max(20),
+      modifier: z.number().int(),
+      total: z.number().int(),
+    }),
+  ),
+});
+
+export const RoundEndedEventSchema = z.object({
+  kind: z.literal('RoundEnded'),
+  round: z.number().int().positive(),
+});
+
+export const EncounterEndedEventSchema = z.object({
+  kind: z.literal('EncounterEnded'),
+  outcome: BattleOutcomeSchema,
+});
+
+export const ProbeSkippedEventSchema = z.object({
+  kind: z.literal('ProbeSkipped'),
+  probeId: z.string().nullable(),
+  definitionId: z.string().nullable(),
+  reason: z.string(),
+});
+
+export const EffectSkippedEventSchema = z.object({
+  kind: z.literal('EffectSkipped'),
+  effectId: z.string(),
+  ownerId: z.string().nullable(),
+  reason: z.string(),
+});
+
+export const SpellCastEventSchema = z.object({
+  kind: z.literal('SpellCast'),
+  casterId: z.string().min(1),
+  spellId: z.string().min(1),
+  baseLevel: z.number().int().min(0).max(9),
+  slotLevel: z.number().int().min(0).max(9),
+  slotPoolId: z.string().min(1).nullable(),
+  sourceId: z.string().min(1).nullable(),
+  targets: z.array(z.string()),
+  area: AreaSnapshotSchema.nullable(),
+});
+
+export const SpellAttackRolledEventSchema = z.object({
+  kind: z.literal('SpellAttackRolled'),
+  casterId: z.string().min(1),
+  spellId: z.string().min(1),
+  targetId: z.string().min(1),
+  d20: z.number().int().min(1).max(20),
+  total: z.number().int(),
+  ac: z.number().int(),
+  hit: z.boolean(),
+  critical: z.boolean(),
+});
+
+export const SavingThrowRolledEventSchema = z.object({
+  kind: z.literal('SavingThrowRolled'),
+  casterId: z.string().min(1),
+  spellId: z.string().min(1),
+  targetId: z.string().min(1),
+  ability: AbilityKeySchema,
+  d20: z.number().int().min(1).max(20),
+  total: z.number().int(),
+  dc: z.number().int(),
+  success: z.boolean(),
+});
+
 export const GameEventSchema = z.discriminatedUnion('kind', [
+  EncounterStartedEventSchema,
+  InitiativeRolledEventSchema,
   TurnStartedEventSchema,
   MovedEventSchema,
   AttackRolledEventSchema,
   DamageDealtEventSchema,
+  HealingDoneEventSchema,
   UnitDiedEventSchema,
   TurnEndedEventSchema,
   RoundStartedEventSchema,
+  RoundEndedEventSchema,
+  EncounterEndedEventSchema,
+  ProbeSkippedEventSchema,
+  EffectSkippedEventSchema,
+  SpellCastEventSchema,
+  SpellAttackRolledEventSchema,
+  SavingThrowRolledEventSchema,
 ]);
 export type GameEvent = z.infer<typeof GameEventSchema>;

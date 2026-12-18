@@ -1,6 +1,6 @@
 {
   "kind": "item",
-  "schemaVersion": 2,
+  "schemaVersion": 7,
   "id": "dnd_5e.item.potion_of_healing",
   "version": 1,
   "ruleset": "2024",

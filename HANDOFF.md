@@ -4,7 +4,7 @@
 |---|---|
 | 项目性质 | 业余独立项目，单人开发 + AI 辅助 |
 | 目标平台 | Windows EXE（Tauri 打包），后续可扩到 macOS/Linux |
-| 文档状态 | 实现中：§12.1–8 完成，§12.9 完成借机攻击（护盾/反制推迟） |
+| 文档状态 | 实现中：§12.1–8 完成，§12.9 完成借机攻击；主战斗施法子集、角色/campaign 与 TUI 内容适配已落地（专注/反应/反制推迟） |
 | 本文档作用 | 给接手的 AI/开发者提供**唯一事实来源**；与代码冲突时以本文档为准并修正代码 |
 
 > 本文档不收录任何未经审核的实现代码。所有接口以"字段与语义"描述，形状在实现期冻结；冻结后修改必须升 `PROTOCOL_VERSION` 并记入 §15。
@@ -102,10 +102,15 @@ Tauri 主进程 (Rust)
 |---|---|---|---|
 | Shell | `src-tauri/` | 窗口、sidecar 生命周期、CLI 参数、原生对话框、WebView2 数据目录隔离、打包 | 业务逻辑、内容读取 |
 | UI | `src/` | 渲染、输入→Command、影子快照、动画队列、错误提示 | 规则计算、状态修改 |
+| TUI | `tui/` | 终端运行/观测界面（协议客户端）：棋盘/单位/动作/事件日志/原始 JSON；`--plain` 流模式 | 规则计算、状态修改 |
 | 传输 | `src/transport/` | 连接/重连/超时/序号/重同步 | 协议语义 |
 | 共享契约 | `shared/` | 消息类型、内容类型、哈希与 RNG 的纯实现 | DOM、Node API、业务规则 |
 | 引擎 | `engine/` | 校验、结算、事件产出、快照+hash、内容加载、Host 监听 | 渲染、网络 UI |
-| 效果解释器 | `engine/effects/` | 解释 Effect DSL，未知原语降级 | 新增原语需同步 schema+测试 |
+| 通用战斗循环 | `engine/core/loop/` | 规则集无关的生命周期、轮/回合推进、Prompt 挂起恢复、有界事件管线 | 任何 2024/5E 规则词汇、I/O |
+| 规则集 | `engine/rulesets/dnd2024/` | 整份 2024 规则行为：先攻/经济/移动攻击/借机/合法动作/派生/结局/内置 Probe；未来 op/handler | 网络、UI、内容加载 |
+| Probe 运行 | `engine/core/probes/` | ProbeBus、runtime 注册/注销、事件派发、只读求值、上限与跳过 | 具体 2024 Probe 定义、内容 AST |
+| Effect 运行 | `engine/core/effects/` + `engine/content/effect-loader.ts` + `engine/rulesets/dnd2024/effects/` | trigger 树/ValueExpr/dice 求值；读取并校验 Effect JSON；挂载与 damage/heal/forEach 执行 | 区域几何/持续时间/物品自动挂载 |
+| 效果解释器 | `engine/effects/` | 解释 Effect DSL，未知原语降级 | 新增原语需同步 schema 与文档/TUI 观察 |
 | 具名处理器 | `engine/handlers/` | 实现少数无法数据化的法术/能力，纯函数、按 id 注册 | 读取内容文件、生成代码 |
 | 内容层 | `engine/content/` + `data/` | schema、注册表、覆盖顺序、`contentHash` | 表现层映射 |
 | 主题层 | `themes/<id>/` | 地砖/棋子/配色/粒子预设；**不参与 contentHash** | 规则数值、内容定义 |
@@ -120,7 +125,9 @@ Tauri 主进程 (Rust)
 
 唯一共享文件：`shared/protocol.ts`。UI 与引擎共同编译。**修改必须升 `PROTOCOL_VERSION` 并两侧同步，记入 §15。**
 
-> **当前实现版本：`PROTOCOL_VERSION = 4`（2026-12-12）。** 形状以 `shared/protocol.ts` 的 zod schema 为准；本节只描述语义。
+> **当前实现版本：`PROTOCOL_VERSION = 9`（2026-12-19）。** 状态 `schemaVersion = 7`、`RULES_VERSION = 7`、内容 `schemaVersion = 7`、`astVersion = 4`。形状以 `shared/protocol.ts` 的 zod schema 为准；本节只描述语义。
+> v6 起 `GameState` 增加 `probes: ProbeRuntime[]` 与 `probeSeq`（参与哈希）；`DamageDealt` 增加 `sourceId`/`critical`（可选 `damageType`）；新增 `ProbeSkipped` 事件。
+> v7 起新增 `HealingDone` 与 `EffectSkipped` 事件；v8 起 `GameState.map` 引入地图引用/物件实例，Welcome/Result/Snapshot 附带只读 `map: MapView | null` 投影（不进 hash）。Effect trigger 树、damage 分段数组、spell 与 actor/campaign schema 由内容 schemaVersion 7 / astVersion 4 表达。
 > v3 起 `Welcome` / `Result` / `Snapshot` 均携带 `pendingPrompt` 与 `legal`；`commandLog` 是 Command/Respond 的联合记录。
 > v4 起上述消息还携带 `sheets: DerivedSheet[]`：引擎从权威状态纯函数派生的最终值与加成明细，供显示层使用；不进入状态哈希。
 
@@ -207,7 +214,7 @@ Tauri 主进程 (Rust)
 
 ## 7. 内容与效果模型
 
-> **包结构与逻辑格式已定稿；生物属性分层已定（2026-12-12）。** 完整规范见 [docs/DATA_FORMAT.md](docs/DATA_FORMAT.md) §6.1。运行时采用 `GameObjectCore → EntityCore → CharacterCore`，5E 物件为预留旁支；权威状态只存构成，AC/攻击/豁免等由 `engine/core/derive/` 派生，经 `DerivedSheet` 交给显示层。unit/character/item 的内容 schema 与加载器仍待实现。
+> **包结构与逻辑格式已定稿；生物属性分层已定（2026-12-12）。** 完整规范见 [docs/DATA_FORMAT.md](docs/DATA_FORMAT.md) §6.1。运行时采用 `GameObjectCore → EntityCore → CharacterCore`，5E 物件为预留旁支；权威状态只存构成，AC/攻击/豁免等由 `engine/core/derive/` 派生，经 `DerivedSheet` 交给显示层。unit/character/item/spell/object/map/campaign 内容 schema 与加载器已实现；trigger/condition 仍待。
 
 ### 7.1 内容分层与版本
 
@@ -219,7 +226,8 @@ Tauri 主进程 (Rust)
 - **内容包元数据**：`pack.json` 含 `packFormat`、`schemaVersion`、`astVersion`、包 id、版本、优先级、依赖、`overrides`、许可声明。
 - **MOD 仅数据**：不接受脚本、URL 加载、可执行内容；文件夹或 `.zip` 导入，先 staging 全量校验，失败整包拒绝、当前注册表不变。
 - **哈希**：生效实体 `id@version` + ruleset + schema/AST 版本；不含表现资源与包描述。
-- **示例包**：`packs/builtin/dnd_5e/` 已创建（22 实体 + SVG 资产），布局见 [docs/RESOURCE_PACK.md](docs/RESOURCE_PACK.md)；正式 loader 未实现，unit/character 样例字段是 provisional。
+- **示例包**：`packs/builtin/dnd_5e/` 已创建（28 实体 + SVG 资产），布局见 [docs/RESOURCE_PACK.md](docs/RESOURCE_PACK.md)；内容由 `engine/content/` 各 loader 按 schemaVersion 7 读取。
+- **Spell 与环位**：见 [docs/SPELL_FORMAT.md](docs/SPELL_FORMAT.md)；正文入口为 VSM 结构检测与 `CastSpell`，已实现环位池、攻击/豁免、区域、升环与事件；专注/反应/持续实例仍待。
 
 ### 7.2 效果 DSL 的三层表达力（D7 + D12）
 
@@ -260,7 +268,49 @@ Tauri 主进程 (Rust)
 - 有待决提示时，`applyCommand` 一律拒绝 `PENDING_PROMPT`，`legal` 也为空。
 - 护盾术/法术反制将复用同一 pending/prompt 机制，待内容层与施法命令定稿。
 
-### 7.5 存档
+### 7.5 Probe 运行时（已实现）
+
+- 通用机制：`engine/core/probes/{contract,bus}.ts`；2024 内置定义：`engine/rulesets/dnd2024/probes/`；状态持久化在 `GameState.probes`（按 id 排序、进入哈希），由 `probeSeq` 分配 `probe:<seq>`。
+- 事件管线固定顺序：每个事件先 `dispatchProbes` 更新匹配 accumulator，再调用 `ruleset.onEvent`；Probe 只读求值（query/computed）经 `resolveProbe`，参数由调用方解析为 JSON。
+- 已实现内置：query（hp、hpPercent、isHit、isCritical、hasCondition、hasTag、isHostile、isActiveTurn、distance）、computed（abilityMod、attackBonus）、accumulator（damageTakenSince、movedSince、timesAttackedThisRound）。
+- 边界：每 owner ≤16 个 runtime、每事件求值 ≤256、accumulator JSON ≤1 KiB；未知/非法/越界产出 `ProbeSkipped` 不抛异常。
+- 尚未实现：TriggerGroup/Effect 执行、Effect/Item 附着与 owner 清理、inArea/resourceRemaining/cover/canSee、完整 ValueExpr/内容 AST 加载。规范见 [docs/TRIGGER_PROBE.md](docs/TRIGGER_PROBE.md)。
+
+### 7.6 Effect 运行时（已实现子集）
+
+- **新结构**：Effect 的 `trigger` 是 trigger probe 的 `all/any/not` 组合树（叶子 `{event, probe}` 或 `{event,left,cmp,right}`），不再有 `trigger` 枚举与独立 `condition`；`damage` 为 `parts: [{damageType, amount}]` 有序数组，`amount` 支持受控骰子表达式（如 `"1d6 + 2"`）或 ValueExpr。`shared/effect.ts` 定义 zod schema（内容 schemaVersion 7 / astVersion 4）。
+- **读取与校验**：`engine/content/effect-loader.ts` 读取 `packs/builtin/dnd_5e/effects/*.json`，校验 schema、事件词汇、Probe id、骰子表达式与引用；`engine/content/pack-content.ts` 统一装配 Effect/object/map 注册表，`engine/local-room.ts` 注入组合根。
+- **执行**：`engine/rulesets/dnd2024/effects/apply.ts` 在 `ruleset.onEvent` 扫描单位 `effects`，按 priority 降序 → definition id → owner 顺序 → 数组顺序求值 trigger，执行 `damage`（逐段 `DamageDealt` + 一次 `UnitDied`）、`heal`（`HealingDone`）、`forEach`；失败/越界产出 `EffectSkipped`，不抛异常。`attachEffect` 复用 `unit.effects`/`effectSeq`。
+- **延后**：区域 `AreaSpec`/`$area` 实际解析、持续时间/EffectInstance 生命周期、`applyCondition`/`move`/`attack`/`prompt`/`branch` 等完整动作目录、物品/装备自动挂载。
+
+### 7.7 地图与放置物件运行时（已实现子集）
+
+- **作者格式**：地图 `schemaVersion: 7`；地面/墙平面为 `{ base, overlays }`（base + ordered overlays，画家算法）；矩形 `from/to` 闭区间 + 单点 `at`，坐标为 `(x,y)`，无展平索引。墙用边界平面 `walls.horizontal`（`width × (height+1)`）与 `walls.vertical`（`(width+1) × height`）只存一次。
+- **加载**：`engine/content/map-loader.ts` 展开/校验作者平面、tileset id、物件 placement、spawn 与引用，产出 `CompiledMap`（内部 `Uint16Array`）；`engine/core/map/contract.ts` 定义 `CompiledMap`/`MapLayer`/`MapRegistry` 与 `buildMapView`。规则集通过 `createDnd2024Ruleset({ maps })` 注入注册表，不读文件。
+- **物件**：`shared/object.ts` 定义 `object` 内容与 `MapObjectState`；`engine/content/object-loader.ts` 校验/加载。地图 encounter 创建时把 placement 实例化进 `GameState.map.objects`（含 `status/hp/baseMaxHp/open/locked`）；静态 `occupiesCell/blocksEdge` 与边界坐标来自编译 placement。`GameState.map` 只存 `id/version/layerZ` 引用与动态物件。
+- **规则读取**：2024 `grid.ts` 用 `state.map` + 注入注册表替换硬编码 12×12：边界、`walkable`、cell 物件占格、墙边/关闭门阻挡、对角贴角规则、困难地形 `costFt`；`legal.ts`/`commands/move.ts` 调用同一寻路。`legal` 不含被占格/墙/门封住的格子。
+- **可选压缩**：`.tiles` formatVersion 1 = 24 字节头 + 每层 ground/horizontal/vertical 的 RLE 段（可选 gzip），负载 hash 写入 map JSON 的 `tiles` manifest；`engine/content/map-codec.ts` 纯字节编解码，`map-loader.ts`/`scripts/map-tiles.mjs` 负责文件与 zlib。解码产物与内联作者格式一致。
+- **观测**：快照带只读 `map` 投影；TUI `--plain` 输出该字段；`npm run smoke:map` 验证解码、二进制往返、物件实例、墙/门/宝箱/困难地形阻挡与确定性。示例地图 `goblin_warren` 以 12×12 覆盖格式存储，spawn 为 fighter(2,2)/rogue(2,3)/goblin(5,5)。
+- **延后**：多层移动/portal、区域触发器/`inArea`、开门/破坏/交互命令、Backpack 运行期、对象受击规则、跨层 LOS/光照；`triggers`/`portals` 字段保留但不执行。
+
+### 7.8 法术运行期、通用骰子与区域模块（已实现子集）
+
+- **通用骰子**：`engine/core/dice/{expression,roll,scaled}.ts` —— 受控骰子表达式解析/求值、`evaluateDicePool`（暴击翻倍骰子数）、`resolveScalingSteps` 与 `evaluateScaledAmount`（base → perStep×steps → bonus，全部走显式 `rng`）；Effect loader/执行与 2024 `combat.ts` 武器伤害已迁移，RNG 顺序不变。
+- **通用区域**：`shared/area.ts` 是 AreaSpec/AreaContext/AreaSnapshot 唯一定义；`engine/core/area/{contract,geometry,targets}.ts` 只做形状→格（point/sphere/cube/cone/rect/circle，确定性排序/裁剪/上限）与目标 id 映射（`isAlly` 回调、排序/去重/≤64）；`engine/rulesets/dnd2024/area.ts` 负责解析 origin/aimed/range、读取 `CompiledMap` 与 `isHostile`。
+- **法术 schema/loader**：`shared/spell.ts`（schemaVersion 7：level/school/castingTime/components/targeting/duration/effects clause/ScaledAmount/SpellAction/damage `resolution`）；`engine/content/spell-loader.ts` 读取 `spells/*.json`（缺失目录返回空 registry），校验 Effect payload 引用、材料 itemId/tags、骰子/缩放、ValueExpr 作用域；`engine/core/spells/contract.ts` 提供 `SpellRegistry`；`PackContent.spells` 在 actors 之前装配，actor-loader 校验 character 的 known/prepared。示例包含 4 个法术。
+- **目标与施法**：`spells/targeting.ts` 解析 self/unit/units/area → targets/AreaContext/AreaSnapshot/`$spell` token；`spells/{access,vsm,options}.ts` 负责来源/环位选择、VSM 结构检测与 `LegalActions.spellOptions`；`commands/cast-spell.ts` 提交动作/环位并调用 `spells/execute.ts` 顺序执行 clause、按 damage `resolution` 掷法术攻击或豁免（half）、经 `effects/mutations.ts` 落 HP/事件；`derive/spell.ts` 提供法术攻击加值/DC。
+- **状态/事件**：`CharacterCore.spellcasting` 为 sources + sorted slot pools（`used`）；`economy.spellSlotUsed` 实现 2024 每回合一个法术位；事件新增 `SpellCast`/`SpellAttackRolled`/`SavingThrowRolled`。
+- **延后**：专注/持续法术实例与到期、Counterspell/Shield 反应施法、高价值材料库存消耗、怪物先天施法、物品/卷轴施法来源、条件施加；真实 LOS/掩体、多格体型、跨层区域。
+
+### 7.9 角色内容与 Campaign（已实现子集）
+
+- **actor 内容**：`shared/item.ts`、`shared/actor.ts`（unit/character schemaVersion 7，character 含 spellcasting 模板）；`engine/content/{item-loader,actor-loader}.ts` 读取 `items/units/characters/*.json` 并校验 item/character refs、装备槽、背包深度；`engine/core/actors/contract.ts` 提供纯 Registry 类型。角色复用 unit 基础身体（`unitId`）并覆盖字段。
+- **运行时实例化**：`engine/rulesets/dnd2024/actors.ts` 将 character 实例化为 `CharacterCore`（玩家）、unit 实例化为 `EntityCore`（敌人），按 item 生成 `EquippedItem`/`ArmorProfile`/`ShieldProfile`/`WeaponProfile`/ActionRef；finesse 在实例化时选较高 Str/Dex；伤害骰由 `engine/core/dice` 解析；装备物品的 `effects` 在 campaign 开局时由 `attachEffect` 自动挂载；`hands` 记录到 `EquippedItem`；同调/背包/显式 actions/怪物先天施法仍延后。
+- **Campaign 格式**：新增 `docs/CAMPAIGN_FORMAT.md`；`shared/campaign.ts`（`kind: campaign`，schemaVersion 7）包含描述、`map{mapId,layerZ}`、`players[]`(characterId)、`enemies[]`(unitId)、`requirements{packs,downloads}`；player/enemy 是阵营与控制权而非两套生物类。spawn 支持 `spawnRef` 或显式 `{x,y}`，加载时校验地图格/物件/重复位置。
+- **读取与开局**：`engine/content/campaign-loader.ts` 读取 `campaigns/*.json` 并校验字符/怪物/地图引用、spawn、pack 精确版本与 download URL/sha256（不联网）；`engine/core/campaigns/contract.ts` 提供 `downloadRequirements()` 只读投影；`engine/scenarios/campaign-encounter.ts` 从 campaign 构造 GameState（玩家 seat-1..N、敌人 AI、地图物件、先攻），`demo-duel.ts` 改为内置 campaign `dnd_5e.campaign.goblin_warren` 驱动；本地房间默认使用该 campaign。
+- **延后**：真实下载管理器、多客户端座位映射、战役进度/章节、Backpack 运行期、显式 actions、怪物先天施法。
+
+### 7.10 存档
 
 存档 = `seed` + `commandLog` + 内容清单（`id@version`）+ 包清单（`packId@version`）+ `ruleset` + `protocolVersion` + `contentHash` + 快照 hash。
 缺任一版本字段都无法向前兼容；载入时版本或 contentHash 不符必须明确报告，不得尝试兼容。规范见 [docs/DATA_FORMAT.md](docs/DATA_FORMAT.md) §8.4。
@@ -283,6 +333,7 @@ Tauri 主进程 (Rust)
 12. 主题与表现资源不参与 `contentHash`；更换主题不得影响结算、hash 或联机兼容性。
 13. 规则代码不得依赖挂钟时间、时区、locale、文件系统、网络；`Math.random` 全局禁用。
 14. 派生值（AC/攻击/豁免/速度/最大 HP 等）不写入权威 `GameState`；`DerivedSheet` 不参与状态哈希，必须能由状态与派生函数纯重建。
+15. Probe 的运行时状态（`GameState.probes`）属于权威状态：更新顺序按 runtime id；只读 Probe 不得修改状态/取 RNG；未知或越界 Probe 只能跳过并产出 `ProbeSkipped`，不得抛异常。
 
 ---
 
@@ -299,23 +350,30 @@ Tactics-DND/
 ├─ shared/                 # ★ 契约与纯工具
 │  ├─ protocol.ts
 │  ├─ state.ts
+│  ├─ probe.ts
+│  ├─ effect.ts
+│  ├─ map.ts / object.ts
 │  ├─ ruleset.ts
 │  ├─ hash.ts
 │  └─ rng.ts
-├─ engine/                 # sidecar
-│  ├─ main.ts
-│  ├─ core/                # 纯规则（apply/grid/combat/turn/opportunity/legal…）
-│  ├─ effects/             # 计划中（DSL 解释器）
-│  ├─ handlers/            # 计划中（具名处理器）
-│  ├─ content/             # 用户主导设计（待定；现有测试可被覆盖）
-│  └─ net/                 # hub.ts + ws-server.ts
+├─ engine/                 # sidecar / 引擎
+│  ├─ main.ts              # CLI 组合根
+│  ├─ local-room.ts        # 本地房间：GameHub + WS 服务（main 与 TUI 共用）
+│  ├─ core/loop/           # ★ 规则集无关战斗全局进程（事件管线/生命周期/Prompt）
+│  ├─ core/probes/         # ★ 通用 ProbeBus/contract（注册/派发/求值/上限）
+│  ├─ core/effects/        # ★ Effect trigger/value/dice 通用求值
+│  ├─ content/             # content/effect-loader.ts（读取并校验 Effect JSON）
+│  ├─ rulesets/dnd2024/    # ★ 整份 2024 规则（含 probes/ 与 effects/）
+│  ├─ scenarios/           # 演示遭遇初始布置
+│  ├─ net/                 # hub.ts + ws-server.ts
+│  └─ effects/ handlers/ content/  # 计划中（DSL 解释器/具名处理器/内容加载）
 ├─ src-tauri/              # 外壳 + sidecar 生命周期
 ├─ packs/builtin/dnd_5e/   # 示例 resourcepack（见 docs/RESOURCE_PACK.md）
 ├─ packs/local/            # 开发期本地包（计划中）
-├─ docs/                   # DATA/EFFECT/OBJECT/MAP/TRIGGER/GAME_LOOP/INDEX/RESOURCE_PACK
+├─ docs/                   # DATA/EFFECT/SPELL/OBJECT/MAP/TRIGGER/GAME_LOOP/RULESETS/INDEX/RESOURCE_PACK
 ├─ data/srd/               # 计划中
 ├─ themes/<theme-id>/      # 计划中
-├─ tests/{rules,net,mp,fixtures}/
+├─ tui/                    # 终端 TUI：协议客户端（本地房间/--ws、交互模式、--plain）
 ├─ HANDOFF.md
 ├─ SETUP.md
 ├─ PROJECT_MAP.md
@@ -338,7 +396,7 @@ Tactics-DND/
 | `npm run dev` | Vite 起 UI（默认 5173） |
 | `npm run dev:engine` | `node --watch engine/main.ts --mode solo --port 0`，直接跑 TS（Node ≥22.18 原生类型擦除，不用 tsx） |
 | `npm run typecheck` | UI 与 engine 两套 tsconfig 分别检查 |
-| `npm run test` | Vitest |
+| `npm run tui` | 终端 TUI（本地 solo 房间 + 协议客户端）；`--plain` 逐行 JSON；`--ws` 连接已有引擎 |
 | `npm run app` | **一键启动**：Tauri + Vite + 引擎 sidecar，打开可玩窗口 |
 
 ### 10.2 Tauri
@@ -375,23 +433,26 @@ start "" "Tactical5e.exe" --data-dir B:\prof-client --mode client --connect ws:/
 
 ---
 
-## 11. 测试策略
+## 11. 测试与验证策略
 
-| 层 | 工具 | 要求 |
-|---|---|---|
-| 规则单测 | Vitest | 每个 `Effect.kind` 至少一条；每个 handler 至少一条 |
-| 借机攻击/合法动作 | Vitest | 离开触及触发、接受/拒绝、反应消耗、移动中止、`legal` 投影 |
-| 属性测试 | fast-check | 任意合法命令序列下 `0 ≤ hp ≤ maxHp`、快照可 JSON 往返 |
-| 确定性测试 | Vitest | 同 seed + 同命令序列 → 同 hash；重复执行结果逐字节一致 |
-| 回放测试 | golden replays | 改规则后旧 replay 必须仍产出同 hash；规则变更需显式更新金标并记 §15 |
-| 契约测试 | zod + 往返 | 每条消息编码/解码往返一致；`Rejected.mismatches` 结构正确 |
-| 架构测试 | 自定义 Vitest + ESLint | `engine/core` 不得 import `node:fs`/`node:net`/DOM；禁 `Math.random`/`Date.now`/`performance.now` |
-| 联机逻辑 | `InMemoryTransport` 双引擎 | 零 socket，跑进 CI；双方 hash 必须一致 |
-| 连通性 | 手工双 exe | 只验"能连上"，不自动化 |
+**测试集已按用户要求移除（2026-12-18）**：`tests/`、Vitest、fast-check、金标 fixtures 与 `scripts/gen-golden.mjs` 均已删除，不再维护自动化回归测试。
 
-**原则：逻辑联机用内存传输测，socket 只做一次人工冒烟。**
+当前验证方式：
 
-当前实现：16 个测试文件、87 条用例全绿；另有 `scripts/ui-play-smoke.mjs` 通过 WebView2 CDP 驱动真实 UI 完成"移动 → 结束回合 → 借机攻击 → 放弃"。
+| 方式 | 说明 |
+|---|---|
+| `npm run typecheck` | UI、engine、shared、tui 类型检查 |
+| `npm run validate:pack` | 示例 resourcepack 结构与引用校验 |
+| `npm run tui` | 终端 TUI 实际观察：初始快照、事件、legal、prompt、hash、派生值与原始协议 JSON；是当前主要的运行时观测手段 |
+| `npm run tui -- --plain` | 逐行 JSON 输出，可用 stdin 喂 Command/Respond/Resync，用于管道观测与手工冒烟 |
+| `npm run smoke:effect` | 读取真实 pack Effect、挂载单位并验证 trigger 组合/分段伤害/heal/EffectSkipped/确定性（`scripts/effect-smoke.mjs`） |
+| `npm run smoke:map` | 读取 pack 地图/物件，验证 base+overlays、RLE `.tiles` 往返、物件实例与墙/门/宝箱/困难地形阻挡、确定性（`scripts/map-smoke.mjs`） |
+| `npm run map:tiles -- ...` | `.tiles` encode/decode/verify 工具（`scripts/map-tiles.mjs`） |
+| `npm run smoke:probe` | 真实事件管线下的 Probe 注册/派发/求值/重置/跳过与确定性冒烟；`scripts/probe-smoke.mjs` |
+| `npm run smoke:game` / `smoke:ws` | 独立引擎的 socket 人工冒烟（需先启动 host 引擎） |
+| `scripts/ui-play-smoke.mjs` | 真实图形 UI 的 CDP 冒烟（需 Tauri） |
+
+TUI 是观测工具，不是自动化回归测试；规则/协议变更后需手工用 TUI 核对外显行为与 hash。纯函数边界（`engine/core`、`engine/rulesets` 禁 I/O/时钟、通用循环不引用规则集）仍需人工评审守住。
 
 ---
 
@@ -399,18 +460,27 @@ start "" "Tactical5e.exe" --data-dir B:\prof-client --mode client --connect ws:/
 
 **已完成（2026-12-12）**：§12.1–8，§12.9 的借机攻击。
 
-- 协议 v3：消息全集、GameState 快照、`pendingPrompt`、`legal` 动作投影、Command/Respond 联合日志
+- 协议 v8：消息全集、GameState 快照（schemaVersion 6、map 引用/物件）、`pendingPrompt`、`legal` 动作投影、Command/Respond 联合日志、`probes` 状态、只读 `map` 静态投影
 - 2024 规则内核：先攻、行动经济、8 向移动、攻击/暴击/自然 1、死亡、回合推进
+- 通用战斗进程已抽出（`engine/core/loop`），2024 规则整体迁入 `engine/rulesets/dnd2024`
+- 事件监听 Probe 已落地：`GameState.probes`、ProbeBus、2024 内置 query/computed/accumulator
+- Effect 设计与读取/执行已落地：trigger 组合树、damage 分段数组、`effect-loader`、2024 `damage/heal/forEach` 执行
+- 地图与物件：base+overlays 作者格式、边界墙平面、object loader/实例、地图注册表注入、寻路阻挡/困难地形、RLE `.tiles` 二进制与工具；`npm run smoke:map`
+- 法术读取与通用模块（2026-12-19）：`engine/core/dice/`、`engine/core/area/`、`shared/{area,spell}.ts`、`engine/content/spell-loader.ts`、`dnd2024/{area,spells/targeting}.ts`；`npm run smoke:spell`
+- 角色/物品内容读取与 campaign 开局（2026-12-19）：`shared/{item,actor,campaign}.ts`、`engine/content/{item-loader,actor-loader,campaign-loader}.ts`、`engine/rulesets/dnd2024/actors.ts`、`engine/scenarios/campaign-encounter.ts`；示例 campaign `goblin_warren`；`npm run smoke:campaign`
+- 主战斗施法（2026-12-19）：`CastSpell`/VSM/环位/法术攻击与豁免/区域/升环/`legal.spellOptions`/事件；装备物品 effects 自动挂载；示例新增法师、4 个法术、3 个哥布林与火焰长剑；TUI 支持真实地图渲染、内容详情与施法交互；`npm run smoke:spellcast`
 - 借机攻击：移动落地前的 Prompt 队列、接受/放弃、反应消耗、移动者死亡中止移动
-- 4 条金标回放（含 `opportunity-decline`）、87 条测试、双客户端 socket 冒烟
+- 双客户端 socket 冒烟；自动化测试集与金标已移除
 - 可玩 UI：12×12 棋盘、token/血条、可达/攻击高亮、事件动画队列、先攻/单位/日志面板、借机攻击弹窗
 - Tauri 一键启动：Rust 自动拉起引擎、解析 `READY`、关闭即退出、`--data-dir` 与 WebView2 数据目录隔离
+- 终端 TUI（2026-12-18）：`npm run tui` 本地房间或 `--ws` 连接；棋盘/先攻/单位/动作 Prompt/事件日志/原始 JSON；`--plain` 逐行输出
 
 **下一步**：
 - **包结构与逻辑格式已定稿**：严格 JSON + JSON AST + 显式覆盖；八类实体字段待设计。规范见 [docs/DATA_FORMAT.md](docs/DATA_FORMAT.md)
 - **示例 resourcepack 已创建**：`packs/builtin/dnd_5e/` + `npm run validate:pack`；布局见 [docs/RESOURCE_PACK.md](docs/RESOURCE_PACK.md)。这是样例，不是正式 loader；Stage 0 以它为回归 fixture。
-- **核心数据存储与逻辑由用户主导（即将开始）**：当前测试、金标与 `scenario.ts` 是临时实现，用户主导的改动可整体覆盖；覆盖时在 §15 记录范围与原因
-- §12.9 剩余：护盾术、法术反制（依赖内容层定稿与施法命令）
+- **Spell 与环位已实现子集**：[docs/SPELL_FORMAT.md](docs/SPELL_FORMAT.md) 的施法命令、环位、VSM 结构检测、攻击/豁免、区域与升环已落地；下一步为专注、持续实例、Counterspell/Shield 与材料库存。
+- **核心数据存储与逻辑由用户主导**：当前测试集已移除，`engine/scenarios/demo-duel.ts` 是临时演示实现；用户主导的改动可整体覆盖
+- §12.9 剩余：护盾术、法术反制（施法命令已存在；反应 Prompt/窗口未实现）
 - §12.10 主题包与粒子
 - 本地双开联机实测（用户稍后自行验证）；Host 模式 UI 尚未按座位禁用输入，误操作会被 Hub 拒绝
 
@@ -493,7 +563,16 @@ start "" "Tactical5e.exe" --data-dir B:\prof-client --mode client --connect ws:/
 | 2026-12-13 | 更新 `docs/OBJECT_FORMAT.md` §10.4：Effect `area` 目标（POI；point/sphere/cube/cone；cone 任意角度轴线 1° 步长 + 可调散射角；`$area`/`forEach`；持久区域 `EffectInstance.area`） | 区域此前只有枚举；需要 5E 的 POI/球/立方/锥与确定性网格判定；锥体改为欧氏距离 + 夹角约束 | `docs/OBJECT_FORMAT.md`、`docs/DATA_FORMAT.md`、`docs/TRIGGER_PROBE.md`、`docs/MAP_FORMAT.md`、`PROJECT_MAP.md`、`CLAUDE.md`；**未改代码/版本** |
 | 2026-12-13 | 新增 `docs/GAME_LOOP.md`：投先攻→轮/回合循环、计数行动经济、完整核心动作、Extra Attack/Action Surge/Haste、反应/Readied/通用 Prompt、`viewFor` 边界、命令/事件/快照同步表、UI 渐进展示 | 现有循环只有 Move/Attack/EndTurn 与借机攻击；需要完整 5E 流程与跨端数据契约 | `docs/GAME_LOOP.md`；`PROJECT_MAP.md`、`CLAUDE.md` 索引/状态；`DATA_FORMAT.md`/`OBJECT_FORMAT.md`/`TRIGGER_PROBE.md`/`MAP_FORMAT.md` 交叉链接；**未改代码/版本** |
 | 2026-12-13 | 拆分 `docs/EFFECT_FORMAT.md`（Effect 从 `OBJECT_FORMAT.md` §10 移出）并新增 `docs/INDEX.md`（文档索引、Stage 0 DATA_FORMAT → Probe → Effect → Object → Map、物品兼容契约、阶段门禁）；`OBJECT_FORMAT.md` 只保留物品与 effects 挂载 | Effect 需要独立于物品的宿主语义；工程落地需要单一入口、依赖顺序与“物品/物件/地图共用 Effect/Backpack”的兼容约束 | `docs/EFFECT_FORMAT.md`、`docs/INDEX.md`、`docs/OBJECT_FORMAT.md`、`docs/DATA_FORMAT.md`、`docs/TRIGGER_PROBE.md`、`docs/MAP_FORMAT.md`、`docs/GAME_LOOP.md`、`PROJECT_MAP.md`、`CLAUDE.md`、`README.md`；历史 §15 中的 `OBJECT_FORMAT §10` 引用现由 EFFECT_FORMAT 承载；**未改代码/版本** |
+| 2026-12-18 | 重构 Effect：trigger 改为 trigger probe 的 all/any/not 组合树（移除 trigger 枚举与 condition）；damage 改为 `{damageType, amount}` 分段数组，支持 `1d6 + 2` 受控骰子表达式；新增 `shared/effect.ts`、`engine/core/effects/*`、`engine/content/effect-loader.ts`、`engine/rulesets/dnd2024/effects/{attach,apply}.ts`；示例 pack 升 schemaVersion 3/astVersion 2；协议 v7、RULES_VERSION 5；新增 `scripts/effect-smoke.mjs` / `npm run smoke:effect` | Effect 需要表达多 trigger probe 的 AND/OR 组合与多类型/多段伤害；提供可校验读取并让 Effect 随事件生效的程序 | `shared/effect.ts`、`engine/core/effects/*`、`engine/content/effect-loader.ts`、`engine/rulesets/dnd2024/effects/*`、`engine/core/loop/*`、`engine/rulesets/dnd2024/index.ts`、`engine/local-room.ts`、`shared/state.ts`、`shared/protocol.ts`、`packs/builtin/dnd_5e/**`、`scripts/validate-pack.mjs`、`scripts/effect-smoke.mjs`、文档 |
+| 2026-12-18 | 实现事件监听 Probe 运行时：`shared/probe.ts`、`engine/core/probes/{contract,bus}.ts`、`engine/rulesets/dnd2024/probes/*`；`GameState.probes/probeSeq`（schemaVersion 5、协议 v6、RULES_VERSION 4）；事件管线先 ProbeBus 后 `onEvent`；`DamageDealt` 增加 `sourceId/critical` 与可选 `damageType`，新增 `ProbeSkipped`；TUI 显示 runtime probes；新增 `scripts/probe-smoke.mjs` / `npm run smoke:probe` | 按 TRIGGER_PROBE Stage 1 落地事件监听能力，供后续 Trigger/Effect 使用；Probe 归引擎（通用机制）与规则集（内置定义） | `shared/probe.ts`、`shared/state.ts`、`engine/core/probes/*`、`engine/core/loop/*`、`engine/rulesets/dnd2024/probes/*`、`engine/rulesets/dnd2024/{index,combat}.ts`、`tui/*`、`scripts/probe-smoke.mjs`、文档 |
+| 2026-12-18 | 新增终端 TUI 运行/观测界面（`tui/`，协议客户端；本地房间 `engine/local-room.ts` 与 `--ws`；交互模式 + `--plain` 逐行 JSON）；删除 `tests/`、`vitest.config.ts`、`scripts/gen-golden.mjs`、`vitest`/`fast-check` 依赖及测试/金标文档引用 | 无需 Tauri/Vite 即可观察引擎输出；用户要求以 TUI 观察替代 tests；测试保护随之移除，验证改为 typecheck + validate:pack + TUI 手工观察 | `tui/*`、`engine/local-room.ts`、`engine/main.ts`、`package.json`、`tsconfig.engine.json`、`README/SETUP/CLAUDE/HANDOFF/PROJECT_MAP/docs`；删除 `tests/`、`vitest.config.ts`、`scripts/gen-golden.mjs` |
+| 2026-12-18 | 抽出通用战斗循环（`engine/core/loop`）；2024 规则整体迁入 `engine/rulesets/dnd2024`；新增 `docs/RULESETS.md`；状态 schemaVersion 4（phase/outcome/promptSeq/pending 帧）、协议 v5、RULES_VERSION 3；新增生命周期事件与规则集无关循环测试 | 为 Probe/Effect 与可替换规则集建立依赖反转边界；规则执行层与协议/UI 解耦，wire 仍为 2024 形状 | `engine/core/loop/*`、`engine/rulesets/*`、`engine/scenarios/demo-duel.ts`、`engine/net/hub.ts`、`engine/main.ts`、`shared/state.ts`、`shared/protocol.ts`、`src/sequencer/eventText.ts`、测试、金标、文档 |
 | 2026-12-13 | 新增 `docs/RESOURCE_PACK.md` 与示例 resourcepack `packs/builtin/dnd_5e/`（2 units / 2 characters / 12 items / 2 objects / 3 effects / 1 map + 15 SVG 资产）；新增 `scripts/validate-pack.mjs` + `npm run validate:pack` | 用户确定所有外部内容以 resourcepack 形式加入；需要可执行的目录/资产/引用示例，为 Stage 0 loader 提供回归 fixture | 新增 `docs/RESOURCE_PACK.md`、`packs/builtin/dnd_5e/`、`scripts/validate-pack.mjs`；`docs/DATA_FORMAT.md`、`docs/INDEX.md`、`docs/OBJECT_FORMAT.md`、`docs/EFFECT_FORMAT.md`、`docs/MAP_FORMAT.md`、`docs/TRIGGER_PROBE.md`、`PROJECT_MAP.md`、`CLAUDE.md`、`README.md`、`package.json`；样例 unit/character 字段为 provisional；**未改运行时/协议/版本/金标** |
+| 2026-12-18 | 地图改为 base+有序 overlay（矩形闭区间/单点，`(x,y)` 坐标）+ 边界墙平面；新增 `shared/{map,object}.ts`、`engine/core/map/contract.ts`、`engine/content/{map-codec,map-loader,object-loader,pack-content}.ts`；RLE `.tiles` formatVersion 1（可选 gzip）+ `scripts/map-tiles.mjs`；object 实例进入 `GameState.map`；2024 规则集改为注入 `MapRegistry`，寻路读取地面/墙/门/宝箱/困难地形；地图遭遇使用 pack 地图；pack 升 schemaVersion 4；协议 v8、状态 schemaVersion 6、RULES_VERSION 6；新增 `scripts/map-smoke.mjs` / `npm run smoke:map` | 展平索引/RLE 作为作者格式难以直接改单格；地图/object 需真正进入引擎并支持可选二进制压缩 | 新增 `shared/{map,object}.ts`、`engine/core/map/contract.ts`、`engine/content/{map-codec,map-loader,object-loader,pack-content}.ts`、`scripts/map-tiles.mjs`、`scripts/map-smoke.mjs`；改 `shared/{state,protocol,ruleset,effect}.ts`、`engine/rulesets/dnd2024/{index,grid,legal,api}.ts`、`engine/rulesets/dnd2024/commands/move.ts`、`engine/scenarios/demo-duel.ts`、`engine/rulesets/index.ts`、`engine/local-room.ts`、`engine/net/hub.ts`、`tui/plain.ts`、`packs/builtin/dnd_5e/**`、`scripts/{validate-pack,effect-smoke,probe-smoke}.mjs`、`docs/MAP_FORMAT.md` 与版本/索引文档 |
+| 2026-12-19 | 实现 spell schema/loader/registry 与只读 targeting；抽取通用 `engine/core/dice/`（表达式/骰池/暴击/ScaledAmount）与 `engine/core/area/`（point/sphere/cube/cone/rect/circle 几何→目标）模块，Effect/武器伤害迁移到通用骰子，2024 增加 `area.ts` 适配器；pack 升 schemaVersion 5/astVersion 3；新增 `scripts/spell-smoke.mjs` / `npm run smoke:spell`；不新增示例法术 | 法术需要可读取校验的内容层；区域映射与投点将在法术/Effect/武器/地图多处复用；避免把规则细节写死在 spell 里 | 新增 `shared/{area,spell}.ts`、`engine/core/dice/*`、`engine/core/area/*`、`engine/core/spells/contract.ts`、`engine/content/{spell-loader,value-scope}.ts`、`engine/rulesets/dnd2024/{area,spells/targeting}.ts`、`scripts/spell-smoke.mjs`；改 `engine/core/effects/*`、`engine/rulesets/dnd2024/combat.ts`、`engine/content/{effect-loader,pack-content}.ts`、`scripts/{validate-pack,effect-smoke,map-smoke}.mjs`、`packs/builtin/dnd_5e/**`（仅 schemaVersion）、`shared/{effect,object,map}.ts`、文档 |
+| 2026-12-19 | 实现 item/unit/character loader 与 2024 角色实例化（玩家=CharacterCore、敌人=EntityCore，装备生成武器动作）；新增 `shared/campaign.ts`、`engine/core/campaigns/{contract,spawn}.ts`、`engine/content/campaign-loader.ts`、`engine/scenarios/campaign-encounter.ts`、`docs/CAMPAIGN_FORMAT.md`；内置 `campaigns/goblin_warren.json` 驱动本地房间默认开局，`demo-duel.ts` 改为 campaign 包装；pack schemaVersion 5→6，`SCENARIO_VERSION` 2→3；新增 `scripts/campaign-smoke.mjs` / `npm run smoke:campaign` | 当前角色/怪物仍硬编码；campaign 需要统一描述 player/enemy/map 与要求下载项并可从内容开局 | 新增 `shared/{item,actor,campaign}.ts`、`engine/core/actors/contract.ts`、`engine/core/campaigns/*`、`engine/content/{item-loader,actor-loader,campaign-loader}.ts`、`engine/rulesets/dnd2024/actors.ts`、`engine/scenarios/campaign-encounter.ts`、`packs/builtin/dnd_5e/campaigns/goblin_warren.json`、`scripts/campaign-smoke.mjs`；改 `engine/content/pack-content.ts`、`engine/scenarios/demo-duel.ts`、`engine/rulesets/index.ts`、`scripts/{validate-pack,map-smoke}.mjs`、`shared/{effect,object,map,spell,state}.ts`、`packs/builtin/dnd_5e/**`、`docs/*` |
+| 2026-12-19 | 主战斗施法模块：`CastSpell`、VSM 结构检测、环位池状态迁移（`CharacterCore.spellcasting` sources+slots、`used` 进 hash）、法术攻击/豁免（damage `resolution`）、区域/升环/戏法缩放、`LegalActions.spellOptions`、`SpellCast`/`SpellAttackRolled`/`SavingThrowRolled` 事件；装备物品 `effects` 自动挂载；示例内容新增 mage、4 个法术、3 个哥布林、火焰长剑；TUI 动态地图/物件/内容详情/施法交互；内容 schemaVersion 7/astVersion 4、状态 schemaVersion 7、协议 v9、RULES_VERSION 7、SCENARIO_VERSION 4；新增 `scripts/spellcast-smoke.mjs` / `npm run smoke:spellcast` | 用户要求确认并补齐主战斗施法、扩充示例敌人/武器效果/法术并让 TUI 配合当前内容 | 新增 `engine/rulesets/dnd2024/{commands/cast-spell,derive/spell,spells/{access,vsm,options,execute},effects/mutations}.ts`、`scripts/spellcast-smoke.mjs`、`packs/builtin/dnd_5e/{spells/*,characters/mage.json}`；改 `shared/{state,spell,actor,effect,protocol,ruleset}.ts`、`engine/content/{actor-loader,pack-content}.ts`、`engine/rulesets/dnd2024/{index,legal,actors,effects/apply,probes/index}.ts`、`engine/scenarios/campaign-encounter.ts`、`tui/*`、样例地图/campaign/fighter/pack、`scripts/{validate-pack,probe-smoke,effect-smoke,map-smoke,spell-smoke,campaign-smoke}.mjs`、文档 |
+| 2026-12-18 | 新增 `docs/SPELL_FORMAT.md` 设计稿：spell 顶层 schema（level/school/castingTime/components/targeting/duration/concentration/ritual/effects）；VSM 状态检测（非 TriggerNode/ProbeBus）；`effects[]` 复用 Effect payload；`ScaledAmount` 升环/戏法缩放；`$spell`/`$targets` 作用域；`SpellSlotPool` 环位池与 `CharacterCore.spellcasting` 目标结构；`CastSpell` 增补 `slotPoolId`/`sourceId` | 用户要求设计 spell（与 Effect 类似、触发条件为 VSM 状态检测）并给玩家属性加入环位系统；只输出设计稿 | 新增 `docs/SPELL_FORMAT.md`；`docs/{DATA_FORMAT,EFFECT_FORMAT,TRIGGER_PROBE,GAME_LOOP,RESOURCE_PACK,INDEX}.md`、`PROJECT_MAP.md`、`CLAUDE.md`、`HANDOFF.md`、`README.md` 交叉链接/状态更新；**未改代码/示例包/协议/版本** |
 
 ---
 

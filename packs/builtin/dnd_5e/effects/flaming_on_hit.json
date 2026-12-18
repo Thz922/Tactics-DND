@@ -1,23 +1,33 @@
 {
   "kind": "effect",
-  "schemaVersion": 2,
+  "schemaVersion": 7,
   "id": "dnd_5e.effect.flaming_on_hit",
   "version": 1,
   "ruleset": "2024",
   "name": "Flaming",
   "description": "Deals extra fire damage on a hit.",
-  "trigger": "onHit",
-  "target": "target",
+  "trigger": {
+    "op": "all",
+    "args": [
+      {
+        "event": "AttackRolled",
+        "probe": "engine.probe.isHit"
+      }
+    ]
+  },
   "priority": 0,
-  "condition": null,
   "actions": [
     {
       "op": "damage",
       "target": {
         "ref": "$target"
       },
-      "dice": "1d6",
-      "damageType": "fire"
+      "parts": [
+        {
+          "damageType": "fire",
+          "amount": "1d6"
+        }
+      ]
     }
   ],
   "duration": {

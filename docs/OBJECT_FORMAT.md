@@ -2,11 +2,11 @@
 
 | 项 | 值 |
 |---|---|
-| 状态 | **设计稿**：物品、装备属性、被动修正；Effect 见 [EFFECT_FORMAT.md](EFFECT_FORMAT.md)；运行时代码尚未实现 |
+| 状态 | **部分实现**：`shared/item.ts`、`engine/content/item-loader.ts`、2024 装备实例化与已装备物品 `effectId` 自动挂载已落地；内联 actions、同调/充能/背包运行期仍为设计稿 |
 | 范围 | 背包/装备物品：武器、护甲、盾牌、消耗品、饰品、工具、弹药、容器、宝石 |
 | 不在本文件 | Effect（见 [EFFECT_FORMAT.md](EFFECT_FORMAT.md)）；生物属性（见 [DATA_FORMAT.md](DATA_FORMAT.md) §6.1）；放置物件（门/墙/宝箱，见 [MAP_FORMAT.md](MAP_FORMAT.md)） |
-| 内容 schema | `schemaVersion: 2`；`packFormat: 1`；严格 JSON |
-| 运行时现状 | `EquippedItem` / `WeaponProfile` / `ArmorProfile` / `ShieldProfile` / `Modifier` 已存在；`EffectInstance` 见 EFFECT_FORMAT §9；触发器、持续时间、区域目标为**计划字段** |
+| 内容 schema | `schemaVersion: 7`；`packFormat: 1`；严格 JSON |
+| 运行时现状 | `EquippedItem` / `WeaponProfile` / `ArmorProfile` / `ShieldProfile` / `Modifier` 已存在；`item-loader` 读取并校验 `items/*.json`，角色/怪物实例化按装备生成 profile 与武器 ActionRef；`EffectInstance` 见 EFFECT_FORMAT §9；触发器、持续时间、区域目标为**计划字段** |
 
 本文件定义**一件物品由什么构成**，以及物品侧如何挂载 Effect。它只补充 `DATA_FORMAT.md` 的实体信封、ID、AST 与哈希规则；Effect 的完整规范以 [EFFECT_FORMAT.md](EFFECT_FORMAT.md) 为准。
 
@@ -100,7 +100,7 @@
 ```json
 {
   "kind": "item",
-  "schemaVersion": 2,
+  "schemaVersion": 7,
   "id": "core.item.longsword",
   "version": 1,
   "ruleset": "2024",
@@ -115,7 +115,7 @@
 | 字段 | 类型 | 必填 | 说明 |
 |---|---|---|---|
 | `kind` | `"item"` | 是 | 与所在目录 `items/` 一致 |
-| `schemaVersion` | 整数 | 是 | 当前 2 |
+| `schemaVersion` | 整数 | 是 | 当前 4 |
 | `id` | 字符串 | 是 | `<packId>.item.<snake_case>` |
 | `version` | 正整数 | 是 | 内容修改必须自增 |
 | `ruleset` | `"2014"` \| `"2024"` | 否 | 若存在必须等于 manifest |
@@ -269,7 +269,7 @@
 | `extradimensional` | 布尔 | 次元袋类效果 |
 | `preserves` | 布尔 | 是否保鲜（可选） |
 
-容器内容物由 [MAP_FORMAT.md](MAP_FORMAT.md) §7.3 的共享 `Backpack` 定义：`character` 与 `object` 使用同一结构（`capacity` + `entries`，entry 可嵌套容器，深度 ≤ 4）。本文件只定义容器的静态容量；运行时内容物/拾取/放入属于后续实现。
+容器内容物由 [MAP_FORMAT.md](MAP_FORMAT.md) §4.4 的共享 `Backpack` 定义：`character` 与 `object` 使用同一结构（`capacity` + `entries`，entry 可嵌套容器，深度 ≤ 4）。本文件只定义容器的静态容量；运行时内容物/拾取/放入属于后续实现。
 
 ---
 
@@ -347,7 +347,7 @@ Modifier 是**恒定数值修正**，没有触发时机、没有持续时间。�
 ```json
 {
   "kind": "item",
-  "schemaVersion": 2,
+  "schemaVersion": 7,
   "id": "core.item.longsword",
   "version": 1,
   "ruleset": "2024",
@@ -380,7 +380,7 @@ Modifier 是**恒定数值修正**，没有触发时机、没有持续时间。�
 ```json
 {
   "kind": "item",
-  "schemaVersion": 2,
+  "schemaVersion": 7,
   "id": "core.item.flaming_longsword",
   "version": 1,
   "ruleset": "2024",
@@ -408,14 +408,15 @@ Modifier 是**恒定数值修正**，没有触发时机、没有持续时间。�
     {
       "id": "flaming-on-hit",
       "name": "Flaming",
-      "trigger": "onHit",
+      "trigger": { "event": "AttackRolled", "probe": "engine.probe.isHit" },
       "target": "target",
       "actions": [
         {
           "op": "damage",
           "target": { "ref": "$target" },
-          "dice": "1d6",
-          "damageType": "fire"
+          "parts": [
+            { "damageType": "fire", "amount": "1d6" }
+          ]
         }
       ],
       "duration": { "kind": "instant" }
@@ -432,7 +433,7 @@ Modifier 是**恒定数值修正**，没有触发时机、没有持续时间。�
 ```json
 {
   "kind": "item",
-  "schemaVersion": 2,
+  "schemaVersion": 7,
   "id": "core.item.chain_mail",
   "version": 1,
   "ruleset": "2024",
@@ -462,7 +463,7 @@ Modifier 是**恒定数值修正**，没有触发时机、没有持续时间。�
 ```json
 {
   "kind": "item",
-  "schemaVersion": 2,
+  "schemaVersion": 7,
   "id": "core.item.shield",
   "version": 1,
   "ruleset": "2024",
@@ -486,7 +487,7 @@ Modifier 是**恒定数值修正**，没有触发时机、没有持续时间。�
 ```json
 {
   "kind": "item",
-  "schemaVersion": 2,
+  "schemaVersion": 7,
   "id": "core.item.ring_of_protection",
   "version": 1,
   "ruleset": "2024",
@@ -526,7 +527,7 @@ Modifier 是**恒定数值修正**，没有触发时机、没有持续时间。�
 ```json
 {
   "kind": "item",
-  "schemaVersion": 2,
+  "schemaVersion": 7,
   "id": "core.item.potion_of_healing",
   "version": 1,
   "ruleset": "2024",
@@ -540,14 +541,13 @@ Modifier 是**恒定数值修正**，没有触发时机、没有持续时间。�
     {
       "id": "heal",
       "name": "Heal",
-      "trigger": "onUse",
+      "trigger": { "event": "ItemUsed" },
       "target": "self",
       "actions": [
         {
           "op": "heal",
           "target": { "ref": "$self" },
-          "dice": "2d4",
-          "bonus": 2
+          "amount": "2d4 + 2"
         }
       ],
       "duration": { "kind": "instant" }
@@ -563,7 +563,7 @@ Modifier 是**恒定数值修正**，没有触发时机、没有持续时间。�
 ```json
 {
   "kind": "item",
-  "schemaVersion": 2,
+  "schemaVersion": 7,
   "id": "core.item.blue_quartz",
   "version": 1,
   "ruleset": "2024",
@@ -584,7 +584,7 @@ Modifier 是**恒定数值修正**，没有触发时机、没有持续时间。�
 ```json
 {
   "kind": "item",
-  "schemaVersion": 2,
+  "schemaVersion": 7,
   "id": "core.item.necklace_of_fireballs",
   "version": 1,
   "ruleset": "2024",
@@ -599,7 +599,7 @@ Modifier 是**恒定数值修正**，没有触发时机、没有持续时间。�
     {
       "id": "fireball-bead",
       "name": "Fireball Bead",
-      "trigger": "onUse",
+      "trigger": { "event": "ItemUsed" },
       "target": "area",
       "area": {
         "shape": "sphere",
@@ -619,8 +619,9 @@ Modifier 是**恒定数值修正**，没有触发时机、没有持续时间。�
             {
               "op": "damage",
               "target": { "ref": "$unit" },
-              "dice": "8d6",
-              "damageType": "fire"
+              "parts": [
+                { "damageType": "fire", "amount": "8d6" }
+              ]
             }
           ]
         }
@@ -734,7 +735,7 @@ Modifier 是**恒定数值修正**，没有触发时机、没有持续时间。�
 
 版本：
 
-- 当前内容 `schemaVersion: 2`。
+- 当前内容 `schemaVersion: 7`。
 - 本轮**不修改代码、不升 schemaVersion/PROTOCOL_VERSION**；本文件只是格式设计。
 - 实现 Effect/区域字段时的版本计划见 [EFFECT_FORMAT.md](EFFECT_FORMAT.md) §10；本轮不改。
 - 后续实现若新增必填字段或改变语义，必须升 `schemaVersion` 并更新本文件。
@@ -753,7 +754,7 @@ Modifier 是**恒定数值修正**，没有触发时机、没有持续时间。�
 | 灵巧取优（finesse） | 字段预留 | 运行时派生需取 Str/Dex 较高者 |
 | 同调（attunement）运行时 | 推迟 | `EquippedItem.attuned` 计划字段 |
 | 物品充能（charges）运行时 | 推迟 | 当前只有 `ActionRef.uses` |
-| 容器内物品管理 | 已设计 | 共享 `Backpack`（[MAP_FORMAT.md](MAP_FORMAT.md) §7.3）；拾取/放入/装备切换后续实现 |
+| 容器内物品管理 | 已设计 | 共享 `Backpack`（[MAP_FORMAT.md](MAP_FORMAT.md) §4.4）；拾取/放入/装备切换后续实现 |
 
 > Effect/区域相关的推迟项（持续时间 tick、`EffectExpired`、line/cylinder/emanation、corner POI、3D/LOS、区域事件等）见 [EFFECT_FORMAT.md](EFFECT_FORMAT.md) §12；本文只保留物品侧推迟项。
 
@@ -766,7 +767,7 @@ Modifier 是**恒定数值修正**，没有触发时机、没有持续时间。�
 - 派生管线与 `Modifier` 叠加：[engine/core/derive/](../engine/core/derive/)。
 - Effect 的完整规范（触发器、持续时间、目标/区域、叠加、EffectInstance）：[EFFECT_FORMAT.md](EFFECT_FORMAT.md)。
 - Trigger/Probe：[TRIGGER_PROBE.md](TRIGGER_PROBE.md)。
-- 放置物件、地图触发器、Backpack：[MAP_FORMAT.md](MAP_FORMAT.md) §7、§8。
+- 放置物件、地图触发器、Backpack：[MAP_FORMAT.md](MAP_FORMAT.md) §4、§5。
 - 文档索引与落地顺序：[INDEX.md](INDEX.md)。
 - 资源包文件分布、资产键与示例包：[RESOURCE_PACK.md](RESOURCE_PACK.md)。
-- 物品效果挂载是本文件的设计；实现时需要扩展 `EffectInstance`、事件集与回合推进逻辑（见 EFFECT_FORMAT）。
+- 已装备物品的 `effectId` 挂载已由 `engine/scenarios/campaign-encounter.ts` 调用 `attachEffect` 实现；内联 actions、同调/充能/背包与消耗仍待，事件/回合推进见 EFFECT_FORMAT。

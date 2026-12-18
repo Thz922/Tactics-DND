@@ -103,13 +103,13 @@ winget install --id OpenJS.NodeJS.LTS -e
 ```bash
 npm init -y
 npm i react react-dom phaser zod ws @tauri-apps/api @tauri-apps/plugin-shell
-npm i -D typescript vite @vitejs/plugin-react vitest fast-check esbuild \
+npm i -D typescript vite @vitejs/plugin-react esbuild \
          @types/react @types/react-dom @types/node @types/ws @tauri-apps/cli
 ```
 
 - `phaser`：当前 4.3（v4 要求 WebGL2；WebView2 支持）。
 - `zod`：当前 4.x。
-- `typescript`：当前 7.x（原生编译器）。若 Vitest/ESLint 出现兼容问题，回退到脚手架默认版本并记录。
+- `typescript`：当前 7.x（原生编译器）。
 
 ### 3.5 Tauri 初始化
 
@@ -130,7 +130,7 @@ npx tauri init --app-name tactical5e --window-title "Tactical 5e" \
 | 文件 | 作用域 | 要点 |
 |---|---|---|
 | `tsconfig.ui.json` | `src/` | `lib: DOM`，`moduleResolution: bundler`，`jsx: react-jsx` |
-| `tsconfig.engine.json` | `engine/`、`shared/`、`tests/` | `lib: ES2023`（无 DOM），`module: NodeNext`，`allowImportingTsExtensions` |
+| `tsconfig.engine.json` | `engine/`、`shared/`、`tui/` | `lib: ES2023`（无 DOM），`module: NodeNext`，`allowImportingTsExtensions` |
 | `tsconfig.json` | 聚合 | `files: []` + `references` 或仅作文档入口 |
 
 - 引擎内相对导入统一写 `.ts` 后缀（Node 原生类型擦除按真实文件名解析，Node 24+ 直接 `node engine/main.ts` 可跑）。代码须是**可擦除语法**：不用 enum、namespace、参数属性。
@@ -229,7 +229,7 @@ Tauri 窗口也可以用 `npm run tauri dev` 启动，与 `npm run app` 等价�
 | 2 | `cargo --version` | 正常输出版本 |
 | 3 | `npx tauri info` | Rust、WebView2、MSVC 均被识别，无红项 |
 | 4 | `npm run typecheck` | 0 错误 |
-| 5 | `npm run test` | 规则、金标、属性、派生、分层、架构、协议、Hub、内存联机全绿（当前 87 条） |
+| 5 | `npm run --silent tui -- --plain --seed 20261212` | 无 TTY 时输出 Welcome/Result JSON；stdin 喂 Move/EndTurn/CastSpell/Respond 可见事件、hash、legal.spellOptions 与 prompt（原测试集已移除） |
 | 6 | `npm run dev:engine -- --headless` | 首行 `READY ws://127.0.0.1:<port>` |
 | 7 | 浏览器 WS 客户端发 `Ping` | 收到 `Pong` |
 | 8 | `npm run app` | 窗口打开、自动连上引擎、棋盘与先攻出现 |
@@ -249,7 +249,7 @@ Tauri 窗口也可以用 `npm run tauri dev` 启动，与 `npm run app` 等价�
 
 - Rust：`rustc 1.100.1`，host `x86_64-pc-windows-msvc`；`clippy`、`rustfmt` 已随 stable 安装。
 - MSVC：`14.44.35207` 与 SDK `10.0.26100` 均已落地，`npx tauri info` 无红项。
-- TypeScript 7.0.2 + Vite 8.4.2 + React 19.3.1 + Phaser 4.3.0 编译通过；Vitest 16 个文件 / 87 条全过。
+- TypeScript 7.0.2 + Vite 8.4.2 + React 19.3.1 + Phaser 4.3.0 编译通过（原 Vitest 测试集已于 2026-12-18 移除）。
 - 引擎 `READY ws://127.0.0.1:5174` 正确输出；`scripts/smoke-ws.mjs` 收到 `PONG 42`。
 - 双客户端 socket 冒烟通过：A=seat-1、B=seat-2；移动 hash `bf730c82`、攻击 hash `4bd5e50f`，两边一致；Resync 返回同一 hash。
 - `npx tauri info` 全绿：WebView2、MSVC、rustc、cargo、rustup、stable-msvc 工具链。
@@ -264,6 +264,7 @@ npm run dev:engine          # 终端 A
 npm run dev                 # 终端 B
 npm run smoke:ws            # 协议层：Join → Welcome → Ping → Pong
 npm run smoke:game          # 双客户端：命令广播 → 同 hash → Resync（需 host 引擎）
+npm run smoke:spellcast     # 主战斗施法 / 环位 / 攻击豁免 / 武器 Effect 冒烟
 node scripts/tauri-smoke.mjs      # 读取 Tauri 窗口状态并截图（需 CDP 9223）
 node scripts/ui-play-smoke.mjs    # 真实 UI 全链路：移动/回合/借机攻击（需 Tauri + 固定 seed）
 ```

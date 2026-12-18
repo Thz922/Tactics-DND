@@ -1,4 +1,5 @@
 import { hashState } from '../../shared/hash.ts';
+import type { MapView } from '../../shared/map.ts';
 import {
   PROTOCOL_VERSION,
   type ClientMessageBody,
@@ -9,19 +10,34 @@ import {
   type ServerMessageBody,
 } from '../../shared/protocol.ts';
 import { contentHash } from '../../shared/ruleset.ts';
-import type { Command, GameState, Ruleset, UnitState } from '../../shared/state.ts';
-import { applyCommand, respondCommand, type CommandResult } from '../core/apply.ts';
-import { derivedSheets } from '../core/derive/index.ts';
-import { findUnit } from '../core/grid.ts';
-import { legalActions } from '../core/legal.ts';
-import { currentPrompt } from '../core/opportunity.ts';
-import { createEncounter } from '../core/scenario.ts';
+import type {
+  Command,
+  GameEvent,
+  GameState,
+  LegalActions,
+  Prompt,
+  Ruleset,
+  UnitState,
+} from '../../shared/state.ts';
+import type { BattleEngine, BattleResult } from '../core/loop/engine.ts';
+
+export type GameEngine = BattleEngine<
+  GameState,
+  Command,
+  GameEvent,
+  LegalActions,
+  Prompt,
+  Record<string, unknown>
+>;
 
 export interface HubOptions {
   seed: number;
   ruleset: Ruleset;
   roomCode: string;
   mode: 'solo' | 'host';
+  engine: GameEngine;
+  createEncounter: (seed: number, ruleset: Ruleset) => GameState;
+  mapView?: (state: GameState) => MapView | null;
 }
 
 interface Peer {
@@ -45,6 +61,8 @@ export class GameHub {
   private readonly ruleset: Ruleset;
   private readonly roomCode: string;
   private readonly mode: 'solo' | 'host';
+  private readonly engine: GameEngine;
+  private readonly mapViewProvider: ((state: GameState) => MapView | null) | undefined;
   private readonly peers = new Map<string, Peer>();
   private readonly commandLog: CommandLogEntry[] = [];
   private readonly results = new Map<string, ResultPayload>();
@@ -54,7 +72,9 @@ export class GameHub {
     this.ruleset = options.ruleset;
     this.roomCode = options.roomCode;
     this.mode = options.mode;
-    this.state = createEncounter(options.seed, options.ruleset);
+    this.engine = options.engine;
+    this.mapViewProvider = options.mapView;
+    this.state = options.createEncounter(options.seed, options.ruleset);
     this.stateHash = hashState(this.state);
   }
 
@@ -106,14 +126,15 @@ export class GameHub {
         protocolVersion: PROTOCOL_VERSION,
         seatId,
         snapshot: this.state,
+        map: this.currentMapView(),
         seed: this.seed,
         commandLog: [...this.commandLog],
         contentHash: contentHash(this.ruleset),
         roomCode: this.roomCode,
         ruleset: this.ruleset,
-        pendingPrompt: currentPrompt(this.state),
-        legal: legalActions(this.state),
-        sheets: derivedSheets(this.state),
+        pendingPrompt: this.engine.prompt(this.state),
+        legal: this.engine.legal(this.state),
+        sheets: this.engine.sheets(this.state) as ResultPayload['sheets'],
       },
     });
 
@@ -140,9 +161,10 @@ export class GameHub {
           payload: {
             snapshot: this.state,
             snapshotHash: this.stateHash,
-            pendingPrompt: currentPrompt(this.state),
-            legal: legalActions(this.state),
-            sheets: derivedSheets(this.state),
+            map: this.currentMapView(),
+            pendingPrompt: this.engine.prompt(this.state),
+            legal: this.engine.legal(this.state),
+            sheets: this.engine.sheets(this.state) as ResultPayload['sheets'],
           },
         });
         break;
@@ -167,7 +189,7 @@ export class GameHub {
       return;
     }
 
-    const unit = findUnit(this.state, command.unitId);
+    const unit = this.state.units.find((candidate) => candidate.id === command.unitId);
     if (!unit || !this.canControl(peer, unit)) {
       const payload = this.rejectedResult(commandId, 'NOT_YOUR_UNIT');
       this.results.set(commandId, payload);
@@ -175,7 +197,7 @@ export class GameHub {
       return;
     }
 
-    const result = applyCommand(this.state, command, this.state.rng);
+    const result = this.engine.applyCommand(this.state, command);
     if (result.accepted) {
       this.state = result.state;
       this.stateHash = result.hash;
@@ -193,7 +215,7 @@ export class GameHub {
   }
 
   private handleRespond(peer: Peer, promptId: string, optionId: string): void {
-    const prompt = currentPrompt(this.state);
+    const prompt = this.engine.prompt(this.state);
     const commandId = `respond:${promptId}`;
 
     if (!prompt) {
@@ -205,7 +227,7 @@ export class GameHub {
       return;
     }
 
-    const result = respondCommand(this.state, promptId, optionId, this.state.rng);
+    const result = this.engine.respond(this.state, promptId, optionId);
     if (!result.accepted) {
       peer.send({ kind: 'Result', payload: this.resultPayload(commandId, result) });
       return;
@@ -219,17 +241,18 @@ export class GameHub {
     this.broadcast({ kind: 'Result', payload });
   }
 
-  private resultPayload(commandId: string, result: CommandResult): ResultPayload {
+  private resultPayload(commandId: string, result: BattleResult<GameState, GameEvent, Prompt>): ResultPayload {
     if (result.accepted) {
       return {
         commandId,
         accepted: true,
         snapshot: result.state,
         snapshotHash: result.hash,
+        map: this.currentMapView(),
         events: result.events,
         pendingPrompt: result.pendingPrompt,
-        legal: legalActions(result.state),
-        sheets: derivedSheets(result.state),
+        legal: this.engine.legal(result.state),
+        sheets: this.engine.sheets(result.state) as ResultPayload['sheets'],
       };
     }
 
@@ -242,11 +265,16 @@ export class GameHub {
       accepted: false,
       reason,
       snapshotHash: this.stateHash,
+      map: this.currentMapView(),
       events: [],
-      pendingPrompt: currentPrompt(this.state),
-      legal: legalActions(this.state),
-      sheets: derivedSheets(this.state),
+      pendingPrompt: this.engine.prompt(this.state),
+      legal: this.engine.legal(this.state),
+      sheets: this.engine.sheets(this.state) as ResultPayload['sheets'],
     };
+  }
+
+  private currentMapView(): MapView | null {
+    return this.mapViewProvider ? this.mapViewProvider(this.state) : null;
   }
 
   private canControl(peer: Peer, unit: UnitState): boolean {

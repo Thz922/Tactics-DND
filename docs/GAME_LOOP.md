@@ -2,11 +2,11 @@
 
 | 项 | 值 |
 |---|---|
-| 状态 | **设计稿**：核心战斗循环、动作经济、反应/提示、协议同步；运行时代码尚未实现 |
+| 状态 | **设计稿 + 最小实现**：通用循环（生命周期/轮转/Prompt 挂起恢复/结局）已落地；计数经济、完整动作目录与同步表仍为设计 |
 | 范围 | 投先攻 → 战斗轮/回合 → 动作/移动/附赠/反应/额外动作 → 战斗结束；命令、事件、快照、提示与 UI 数据 |
 | 不在本文件 | 内容 schema（见 [DATA_FORMAT.md](DATA_FORMAT.md)、[OBJECT_FORMAT.md](OBJECT_FORMAT.md)、[EFFECT_FORMAT.md](EFFECT_FORMAT.md)）；地图格式（见 [MAP_FORMAT.md](MAP_FORMAT.md)）；Trigger/Probe 细节（见 [TRIGGER_PROBE.md](TRIGGER_PROBE.md)）；AI 与寻路算法 |
-| 运行时现状 | 已有先攻、布尔行动经济、`Move/Attack/EndTurn`、借机攻击；完整动作目录、反应、施法、Ready 未实现 |
-| 版本 | 本轮只写文档；实现时状态 `schemaVersion` 3→4、`PROTOCOL_VERSION` 4→5（计划） |
+| 运行时现状 | 通用战斗循环、2024 规则集、`Move/Attack/EndTurn/CastSpell`、借机攻击与施法子集（环位/VSM/攻击/豁免/区域/升环）已实现；完整动作目录、Ready、专注、Counterspell/Shield 未实现 |
+| 版本 | 当前：内容 `schemaVersion` 7 / `astVersion` 4、状态 `schemaVersion` 7、`PROTOCOL_VERSION` 9、`RULES_VERSION` 7、`SCENARIO_VERSION` 4 |
 
 本文定义**一场战斗从投先攻到结束的流程线**，以及每一步在引擎、协议与 UI 之间传递什么数据。它补充 [HANDOFF.md](../HANDOFF.md) §5/§7/§8 的契约，不重复定义内容格式、地图格式或 Trigger/Probe 语法。
 
@@ -102,11 +102,14 @@
 
 ### 2.5 施法约束
 
-- 施法时间：1 动作、1 附赠动作、1 反应、更长（本轮只覆盖战斗内可结算的三种）。
-- **附赠动作施法限制（2024）**：如果本回合用附赠动作施放了一个法术，则本回合只能用动作施放**施法时间为 1 动作的戏法**；不能再用动作施放有环法术。
-- 法术位/升环：由 `CastSpell` 命令携带 `slotLevel`；引擎扣法术位；0 环不扣。
+> 法术内容 schema、VSM 施法门槛、升环缩放与环位系统见 [SPELL_FORMAT.md](SPELL_FORMAT.md)；本节只列循环侧约束。
+
+- 施法时间：当前运行期支持 1 动作与 1 附赠动作（`instant` 持续时间）；反应法术与持续法术会返回明确拒绝原因。
+- **每回合法术位（2024）**：`economy.spellSlotUsed` 记录本回合是否已消耗法术位；有环法术消耗后本回合不能再施放有环法术，戏法不受影响；回合开始重置。
+- 法术位/升环：由 `CastSpell` 命令携带 `slotLevel`/`slotPoolId`；引擎按 [SPELL_FORMAT.md](SPELL_FORMAT.md) §7–§8 选池扣减；0 环不扣；角色共享池与 Pact Magic 独立池见 SPELL_FORMAT §8。
+- VSM：施法校验期间对言语/姿势/材料做只读状态检测（[SPELL_FORMAT.md](SPELL_FORMAT.md) §4），不是事件 Trigger。
 - 专注：需要专注的法术创建/替换专注；受伤时 CON 豁免；失败或 0 HP 时结束。
-- 目标/区域：单体、多个目标、区域（见 [EFFECT_FORMAT.md](EFFECT_FORMAT.md) §5）。
+- 目标/区域：单体、多个目标、区域（见 [EFFECT_FORMAT.md](EFFECT_FORMAT.md) §5；spell targeting 见 [SPELL_FORMAT.md](SPELL_FORMAT.md) §5）。
 - 法术反制（Counterspell）在施法结算前打开反应 Prompt；护盾术（Shield）在命中后、伤害前打开。
 
 ### 2.6 状态、死亡与专注
@@ -357,6 +360,7 @@ type Command =
   | { kind: "Move"; unitId: string; to: Position }
   | { kind: "Attack"; unitId: string; targetId: string; actionId?: string }
   | { kind: "CastSpell"; unitId: string; spellId: string; slotLevel?: number;
+      slotPoolId?: string; sourceId?: string;
       targets?: string[];
       areaAim?: { origin?: Cell; direction?: "N" | "E" | "S" | "W"; axisDeg?: number } }
   | { kind: "Dash"; unitId: string }
@@ -374,7 +378,7 @@ type Command =
 
 - 所有命令带 `unitId`；引擎校验 `unitId === activeUnitId` 与 `status === "active"`。
 - `Attack` 的 `actionId` 选择武器/动作；当前实现只用第一个武器，实现时补。
-- `CastSpell` 的 `slotLevel` 用于升环；0 环/戏法可省略。
+- `CastSpell` 的 `slotLevel` 用于升环；0 环/戏法可省略；`slotPoolId`/`sourceId` 及环位选择规则见 [SPELL_FORMAT.md](SPELL_FORMAT.md) §7.1。
 - `areaAim` 对应 [EFFECT_FORMAT.md](EFFECT_FORMAT.md) §5 的 `selected`/`aimed`：cube 给 `direction`（四正向），cone 给 `axisDeg`（0–359）。
 - `Respond` 是独立协议消息，不是 `Command`；但它和命令一样进入命令日志。
 - `Position` 当前是 `{x,y}`；`Cell` 是 `{x,y,z}`（`Position.z` 为计划字段，见 [MAP_FORMAT.md](MAP_FORMAT.md) §10）。
@@ -697,7 +701,7 @@ type GameState = {
 - `phase/outcome` 驱动 UI 与结束判定；`order` 是权威顺序；`initiative` 是展示/回放数据。
 - `initiative` 键排序；`usedThisTurn/usedThisRound` 排序；`readied` 按 id 排序；`units` 保持稳定顺序。
 - `ActionEconomy` 改为计数（§5）；`pending`/`Prompt` 泛化（§7）。
-- 这些是**计划字段**；本轮不实现，当前 `schemaVersion: 3`。
+- 这些是**计划字段**；本轮不实现（当前状态 schemaVersion 7）。
 
 ### 10.2 派生/视图层
 
@@ -814,7 +818,7 @@ type GameState = {
 | 动作 | Move/Attack/EndTurn | 完整核心动作 + CastSpell | P1–P3 |
 | 附赠/额外 | `bonusAction` 未消费；无 Extra Attack | BonusAction、Extra Attack、Action Surge/Haste | P2 |
 | 反应 | 借机攻击写死 `Prompt.kind` | 通用 Prompt/Respond、Shield/Counterspell、Readied | P3 |
-| 施法 | 无 | CastSpell、法术位、专注、区域 | P3 |
+| 施法 | CastSpell、法术位、VSM、区域、攻击/豁免已实现 | 专注、Counterspell/Shield 反应窗口 | P3 部分 |
 | 合法性 | `moveCells/attackTargets/canEndTurn` | `actions/bonusActions/reactions/moveCells` + 禁用原因 | P1 |
 | UI | 基础先攻/单位面板、点击 | 先攻揭示、悬停卡、动作栏、通用 Prompt、路径/区域预览 | P1–P4 |
 | 协议 | 全量快照、基础 Prompt | `snapshotHash` 校验、通用 Respond、`viewFor` 边界 | P1–P3 |
@@ -823,7 +827,7 @@ type GameState = {
 
 1. **P1**：计数经济、`Command`/`LegalActions` 扩展、先攻点数、初始事件、核心动作（Dash/Disengage/Dodge/Help/Hide/Search/UseObject）。
 2. **P2**：附赠动作、Extra Attack、Action Surge/Haste、Ready + `usedThis*`。
-3. **P3**：CastSpell、法术位/专注、通用 Prompt/Respond、Shield/Counterspell、Readied 触发。
+3. **P3**：CastSpell/法术位/区域/攻击与豁免已实现子集；专注、通用 Prompt/Respond、Shield/Counterspell、Readied 仍待。
 4. **P4**：UI 先攻揭示/悬停卡/动作栏/路径与区域预览、条件/死亡豁免、无障碍。
 
 每阶段：升版本、补测试/金标、更新 HANDOFF §15 与 PROJECT_MAP。
@@ -855,7 +859,7 @@ type GameState = {
 | 飞行 / 游泳 / 攀爬 / 骑乘 | 推迟 | 速度模式已建模，复杂规则后续 |
 | 擒抱 / 推撞的完整规则 | 推迟 | Attack 变体预留；具体条件/移动后续 |
 | 物件交互细节 | 推迟 | `UseObject`/`Interact` 命令预留；WorldObject 未实例化 |
-| 法术成分 / 材料 / 升环细节 | 推迟 | 由内容/法术 schema 定义 |
+| 法术成分 / 材料 / 升环 | 已实现子集 | VSM 结构检测、环位、`CastSpell`、攻击/豁免、`ScaledAmount` 见 [SPELL_FORMAT.md](SPELL_FORMAT.md)；专注/材料库存/反应法术仍待 |
 | 专长 / 多职业 / 特性授予 | 推迟 | `ActionGrant`/`Restriction` 预留 |
 | AI 对手 / 自动反应策略 | 推迟 | host 策略入口；引擎不内置 AI |
 | 网络延迟补偿 / 客户端预测 | 推迟 | 当前 host 权威、无预测 |
@@ -871,5 +875,6 @@ type GameState = {
 - Effect/区域：[EFFECT_FORMAT.md](EFFECT_FORMAT.md) §5。
 - 地图/放置物件/移动/区域/portal：[MAP_FORMAT.md](MAP_FORMAT.md) §7–§9。
 - Trigger/Probe、Ready/反应条件：[TRIGGER_PROBE.md](TRIGGER_PROBE.md)。
+- Spell schema、VSM 门槛与环位：[SPELL_FORMAT.md](SPELL_FORMAT.md)。
 - 架构契约/不变量/协议：[HANDOFF.md](../HANDOFF.md) §5、§7、§8。
 - 目录与状态：[PROJECT_MAP.md](../PROJECT_MAP.md)。

@@ -1,5 +1,16 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
-import { extname, join, relative } from 'node:path';
+import { dirname, extname, join, relative } from 'node:path';
+import { gunzipSync } from 'node:zlib';
+import { decodeTileFile } from '../engine/content/map-codec.ts';
+import { checkValueScope } from '../engine/content/value-scope.ts';
+import {
+  diceCountOfTerms,
+  parseDiceExpression,
+} from '../engine/core/dice/index.ts';
+import { SpellDefinitionSchema } from '../shared/spell.ts';
+import { UnitDefinitionSchema, CharacterDefinitionSchema } from '../shared/actor.ts';
+import { ItemDefinitionSchema } from '../shared/item.ts';
+import { CampaignDefinitionSchema } from '../shared/campaign.ts';
 
 /**
  * Sample resource-pack sanity checker.
@@ -27,6 +38,7 @@ const KINDS = {
   maps: 'map',
   effects: 'effect',
   triggers: 'trigger',
+  campaigns: 'campaign',
 };
 
 const MANIFEST_FIELDS = new Set([
@@ -58,6 +70,7 @@ const ASSET_DIRS = {
 
 const ASSET_EXTS = ['.svg', '.png', '.webp'];
 
+const SPELL_ROOTS = new Set(['self', 'source', 'target', 'targets', 'area', 'args', 'spell']);
 const errors = [];
 const warnings = [];
 const counts = Object.fromEntries(Object.values(KINDS).map((kind) => [kind, 0]));
@@ -147,54 +160,88 @@ function checkBackpack(backpack, file, path) {
   });
 }
 
-function decodeGrid(encoded, size, file, path) {
-  if (!isPlainObject(encoded)) {
-    addError('INVALID_GRID', 'grid field must be an object', file, path);
-    return null;
-  }
-  const { encoding, data } = encoded;
-  if (encoding === 'array') {
-    if (!Array.isArray(data) || data.length !== size) {
-      addError('RLE_LENGTH_MISMATCH', `array length must be ${size}`, file, `${path}.data`);
-      return null;
-    }
-    return data;
-  }
-  if (encoding === 'rle') {
-    if (!Array.isArray(data)) {
-      addError('INVALID_GRID', 'rle data must be an array', file, `${path}.data`);
-      return null;
-    }
-    const result = [];
-    data.forEach((pair, index) => {
-      if (!Array.isArray(pair) || pair.length !== 2) {
-        addError('INVALID_GRID', 'rle segment must be [value, count]', file, `${path}.data[${index}]`);
-        return;
-      }
-      const [value, count] = pair;
-      if (!Number.isInteger(value) || !Number.isInteger(count) || value < 0 || count <= 0) {
-        addError('INVALID_GRID', 'rle value must be a non-negative integer and count a positive integer', file, `${path}.data[${index}]`);
-        return;
-      }
-      for (let i = 0; i < count; i += 1) result.push(value);
-    });
-    if (result.length !== size) {
-      addError('RLE_LENGTH_MISMATCH', `rle expands to ${result.length}, expected ${size}`, file, `${path}.data`);
-      return null;
-    }
-    return result;
-  }
-  addError('INVALID_GRID', 'encoding must be "array" or "rle"', file, `${path}.encoding`);
-  return null;
+function isCoord(value) {
+  return (
+    Array.isArray(value) &&
+    value.length === 2 &&
+    Number.isInteger(value[0]) &&
+    Number.isInteger(value[1])
+  );
 }
 
-function checkTileIndex(values, limit, file, path) {
-  if (!values) return;
-  values.forEach((value, index) => {
-    if (!Number.isInteger(value) || value < 0 || value >= limit) {
-      addError('INVALID_TILE_INDEX', `tile index ${value} out of range 0..${limit - 1}`, file, `${path}[${index}]`);
+/** base + 有序 overlay（矩形/单点）→ 行主序 tile 索引数组。 */
+function paintPlane(plane, cols, rows, ids, valueKey, file, path, codePrefix) {
+  if (!isPlainObject(plane)) {
+    addError(`${codePrefix}_INVALID`, 'plane must be an object', file, path);
+    return null;
+  }
+  const data = new Int32Array(cols * rows);
+  const base = ids.get(plane.base);
+  if (base === undefined) {
+    addError(`${codePrefix}_INVALID`, `unknown base tile: ${plane.base}`, file, `${path}.base`);
+    data.fill(0);
+  } else {
+    data.fill(base);
+  }
+  if (!Array.isArray(plane.overlays)) {
+    addError(`${codePrefix}_INVALID`, 'overlays must be an array', file, `${path}.overlays`);
+    return data;
+  }
+  plane.overlays.forEach((overlay, index) => {
+    const overlayPath = `${path}.overlays[${index}]`;
+    if (!isPlainObject(overlay)) {
+      addError(`${codePrefix}_INVALID`, 'overlay must be an object', file, overlayPath);
+      return;
+    }
+    let x1;
+    let y1;
+    let x2;
+    let y2;
+    if ('at' in overlay) {
+      if (!isCoord(overlay.at)) {
+        addError(`${codePrefix}_INVALID`, 'at must be [x, y]', file, `${overlayPath}.at`);
+        return;
+      }
+      [x1, y1] = overlay.at;
+      x2 = x1;
+      y2 = y1;
+    } else if ('from' in overlay && 'to' in overlay) {
+      if (!isCoord(overlay.from) || !isCoord(overlay.to)) {
+        addError(`${codePrefix}_INVALID`, 'from/to must be [x, y]', file, overlayPath);
+        return;
+      }
+      [x1, y1] = overlay.from;
+      [x2, y2] = overlay.to;
+      if (x1 > x2 || y1 > y2) {
+        addError(`${codePrefix}_INVALID`, 'rect from must be <= to', file, overlayPath);
+        return;
+      }
+    } else {
+      addError(`${codePrefix}_INVALID`, 'overlay needs at or from/to', file, overlayPath);
+      return;
+    }
+    const tileId = overlay[valueKey];
+    const tileIndex = typeof tileId === 'string' ? ids.get(tileId) : undefined;
+    if (tileIndex === undefined) {
+      addError(`${codePrefix}_INVALID`, `unknown tile: ${String(tileId)}`, file, `${overlayPath}.${valueKey}`);
+      return;
+    }
+    if (x1 < 0 || y1 < 0 || x2 >= cols || y2 >= rows) {
+      addError(`${codePrefix}_OUT_OF_BOUNDS`, 'overlay coordinates out of bounds', file, overlayPath);
+      return;
+    }
+    for (let y = y1; y <= y2; y += 1) {
+      data.fill(tileIndex, y * cols + x1, y * cols + x2 + 1);
     }
   });
+  return data;
+}
+
+function canonicalEdge(x, y, edge) {
+  if (edge === 'N') return `h:${x}:${y}`;
+  if (edge === 'S') return `h:${x}:${y + 1}`;
+  if (edge === 'W') return `v:${x}:${y}`;
+  return `v:${x + 1}:${y}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -307,6 +354,8 @@ for (const [dirName, kind] of Object.entries(KINDS)) {
 
 for (const { entity, file, kind } of entities.values()) {
   if (kind === 'unit' || kind === 'character') {
+    if (kind === 'unit') reportZod(UnitDefinitionSchema, entity, file, 'INVALID_UNIT');
+    if (kind === 'character') reportZod(CharacterDefinitionSchema, entity, file, 'INVALID_CHARACTER');
     if (kind === 'character') {
       checkRef('unit', entity.unitId, file, 'unitId');
     }
@@ -318,9 +367,36 @@ for (const { entity, file, kind } of entities.values()) {
       addError('INVALID_SCHEMA', 'equipment must be an array', file, 'equipment');
     }
     if (entity.backpack) checkBackpack(entity.backpack, file, 'backpack');
+    if (kind === 'character' && isPlainObject(entity.spellcasting)) {
+      const sources = Array.isArray(entity.spellcasting.sources) ? entity.spellcasting.sources : [];
+      const classIds = new Set();
+      sources.forEach((source, sourceIndex) => {
+        if (isPlainObject(source)) {
+          classIds.add(source.classId);
+          (Array.isArray(source.known) ? source.known : []).forEach((spellId, index) =>
+            checkRef('spell', spellId, file, `spellcasting.sources[${sourceIndex}].known[${index}]`),
+          );
+          (Array.isArray(source.prepared) ? source.prepared : []).forEach((spellId, index) =>
+            checkRef('spell', spellId, file, `spellcasting.sources[${sourceIndex}].prepared[${index}]`),
+          );
+        }
+      });
+      const poolIds = new Set();
+      (Array.isArray(entity.spellcasting.slots) ? entity.spellcasting.slots : []).forEach((pool, poolIndex) => {
+        if (!isPlainObject(pool)) return;
+        if (poolIds.has(pool.id)) {
+          addError('INVALID_CHARACTER', `duplicate spell slot pool ${pool.id}`, file, `spellcasting.slots[${poolIndex}].id`);
+        }
+        poolIds.add(pool.id);
+        if (pool.classId !== null && !classIds.has(pool.classId)) {
+          addError('INVALID_CHARACTER', `unknown spellcasting source ${pool.classId}`, file, `spellcasting.slots[${poolIndex}].classId`);
+        }
+      });
+    }
   }
 
   if (kind === 'item') {
+    reportZod(ItemDefinitionSchema, entity, file, 'INVALID_ITEM');
     if (Array.isArray(entity.effects)) {
       entity.effects.forEach((effect, index) => {
         if (isPlainObject(effect) && typeof effect.effectId === 'string') {
@@ -345,28 +421,59 @@ for (const { entity, file, kind } of entities.values()) {
   }
 
   if (kind === 'effect') {
-    const actions = Array.isArray(entity.actions) ? entity.actions : [];
-    walkActions(actions, (action, path) => {
-      if (action?.op === 'useEffect' && action.effectId) {
-        checkRef('effect', action.effectId, file, `${path}.effectId`);
-      }
-    });
+    validateEffectEntity(entity, file);
+  }
+
+  if (kind === 'spell') {
+    validateSpellEntity(entity, file);
+  }
+
+  if (kind === 'campaign') {
+    validateCampaignEntity(entity, file);
   }
 
   if (kind === 'map') {
     const width = entity.grid?.width;
     const height = entity.grid?.height;
-    const size = Number.isInteger(width) && Number.isInteger(height) ? width * height : null;
-    if (!size) {
-      addError('MAP_DIMENSIONS', 'grid.width and grid.height must be integers', file, 'grid');
+    const dimsOk =
+      Number.isInteger(width) &&
+      Number.isInteger(height) &&
+      width > 0 &&
+      height > 0 &&
+      width <= 256 &&
+      height <= 256;
+    if (!dimsOk) {
+      addError('MAP_DIMENSIONS', 'grid.width and grid.height must be integers 1..256', file, 'grid');
     }
     const groundTiles = entity.tilesets?.ground;
     const wallTiles = entity.tilesets?.walls;
+    const groundIds = new Map();
+    const wallIds = new Map();
     if (!Array.isArray(groundTiles) || groundTiles.length === 0) {
       addError('INVALID_TILESET', 'tilesets.ground must be a non-empty array', file, 'tilesets.ground');
+    } else {
+      groundTiles.forEach((tile, index) => {
+        if (typeof tile?.id !== 'string' || tile.id.length === 0) {
+          addError('INVALID_TILESET', 'ground tile id is required', file, `tilesets.ground[${index}].id`);
+        } else if (groundIds.has(tile.id)) {
+          addError('INVALID_TILESET', `duplicate ground tile id: ${tile.id}`, file, `tilesets.ground[${index}].id`);
+        } else {
+          groundIds.set(tile.id, index);
+        }
+      });
     }
     if (!Array.isArray(wallTiles) || wallTiles.length === 0) {
       addError('INVALID_TILESET', 'tilesets.walls must be a non-empty array', file, 'tilesets.walls');
+    } else {
+      wallTiles.forEach((tile, index) => {
+        if (typeof tile?.id !== 'string' || tile.id.length === 0) {
+          addError('INVALID_TILESET', 'wall tile id is required', file, `tilesets.walls[${index}].id`);
+        } else if (wallIds.has(tile.id)) {
+          addError('INVALID_TILESET', `duplicate wall tile id: ${tile.id}`, file, `tilesets.walls[${index}].id`);
+        } else {
+          wallIds.set(tile.id, index);
+        }
+      });
     }
     if (Array.isArray(wallTiles) && wallTiles[0]?.id !== 'none') {
       addWarning('INVALID_TILESET', 'tilesets.walls[0] is conventionally "none"', file, 'tilesets.walls[0].id');
@@ -374,82 +481,163 @@ for (const { entity, file, kind } of entities.values()) {
 
     const layers = Array.isArray(entity.layers) ? entity.layers : [];
     if (layers.length === 0) addError('INVALID_MAP', 'layers must be non-empty', file, 'layers');
+    const external = isPlainObject(entity.tiles);
+    let decodedTiles = null;
+    if (external) {
+      const tiles = entity.tiles;
+      if (
+        typeof tiles.file !== 'string' ||
+        !/^[A-Za-z0-9_.-]+\.tiles$/.test(tiles.file) ||
+        tiles.formatVersion !== 1 ||
+        !['none', 'gzip'].includes(tiles.compression) ||
+        typeof tiles.hash !== 'string' ||
+        !/^[0-9a-f]{8}$/.test(tiles.hash)
+      ) {
+        addError('TILES_MANIFEST_INVALID', 'invalid tiles reference', file, 'tiles');
+      } else {
+        const tileFile = join(dirname(file), tiles.file);
+        if (!existsSync(tileFile)) {
+          addError('TILES_FILE_MISSING', `tile file not found: ${tiles.file}`, file, 'tiles.file');
+        } else {
+          try {
+            const decoded = decodeTileFile(readFileSync(tileFile), (bytes) => gunzipSync(bytes));
+            if (
+              !dimsOk ||
+              decoded.width !== width ||
+              decoded.height !== height ||
+              decoded.tileFt !== entity.grid?.tileFt ||
+              decoded.groundTypeCount !== groundTiles.length ||
+              decoded.wallTypeCount !== wallTiles.length ||
+              decoded.layers.length !== layers.length
+            ) {
+              addError('TILES_HEADER_INVALID', 'tile header does not match map metadata', file, 'tiles');
+            }
+            if (decoded.compression !== tiles.compression) {
+              addError('TILES_HEADER_INVALID', 'compression does not match manifest', file, 'tiles.compression');
+            }
+            if (decoded.hash !== tiles.hash) {
+              addError('TILES_HASH_MISMATCH', `hash mismatch: file ${decoded.hash}, manifest ${tiles.hash}`, file, 'tiles.hash');
+            }
+            decodedTiles = decoded;
+          } catch (error) {
+            addError('TILES_FILE_INVALID', error instanceof Error ? error.message : String(error), file, 'tiles.file');
+          }
+        }
+      }
+    }
+
     const zSeen = new Set();
+    const placementIds = new Set();
     layers.forEach((layer, layerIndex) => {
       const layerPath = `layers[${layerIndex}]`;
       if (zSeen.has(layer.z)) addError('INVALID_MAP', `duplicate layer z: ${layer.z}`, file, `${layerPath}.z`);
       zSeen.add(layer.z);
 
-      const ground = size
-        ? decodeGrid(layer.ground, size, file, `${layerPath}.ground`)
-        : null;
-      if (ground && Array.isArray(groundTiles)) checkTileIndex(ground, groundTiles.length, file, `${layerPath}.ground`);
-
-      const wallGrids = {};
-      for (const direction of ['N', 'E', 'S', 'W']) {
-        const grid = size
-          ? decodeGrid(layer.walls?.[direction], size, file, `${layerPath}.walls.${direction}`)
-          : null;
-        if (grid && Array.isArray(wallTiles)) checkTileIndex(grid, wallTiles.length, file, `${layerPath}.walls.${direction}`);
-        wallGrids[direction] = grid;
-      }
-
-      if (size && wallGrids.N && wallGrids.S) {
-        for (let y = 1; y < height; y += 1) {
-          for (let x = 0; x < width; x += 1) {
-            const index = y * width + x;
-            if (wallGrids.N[index] !== wallGrids.S[(y - 1) * width + x]) {
-              addError('WALL_EDGE_MISMATCH', `N(${x},${y}) !== S(${x},${y - 1})`, file, `${layerPath}.walls`);
-            }
-          }
+      let ground = null;
+      let horizontalWalls = null;
+      let verticalWalls = null;
+      if (external) {
+        if (layer.ground !== undefined || layer.walls !== undefined) {
+          addError('TILES_SOURCE_CONFLICT', 'layer must not inline ground/walls when tiles is used', file, layerPath);
+        }
+        const decodedLayer = decodedTiles?.layers?.find((candidate) => candidate.z === layer.z);
+        if (decodedLayer) {
+          ground = decodedLayer.ground;
+          horizontalWalls = decodedLayer.horizontal;
+          verticalWalls = decodedLayer.vertical;
+        }
+      } else if (dimsOk) {
+        if (!isPlainObject(layer.ground)) {
+          addError('INVALID_GRID', 'layer.ground is required', file, `${layerPath}.ground`);
+        } else {
+          ground = paintPlane(layer.ground, width, height, groundIds, 'tile', file, `${layerPath}.ground`, 'GROUND');
+        }
+        if (!isPlainObject(layer.walls)) {
+          addError('INVALID_GRID', 'layer.walls is required', file, `${layerPath}.walls`);
+        } else {
+          horizontalWalls = paintPlane(
+            layer.walls.horizontal,
+            width,
+            height + 1,
+            wallIds,
+            'wall',
+            file,
+            `${layerPath}.walls.horizontal`,
+            'WALL',
+          );
+          verticalWalls = paintPlane(
+            layer.walls.vertical,
+            width + 1,
+            height,
+            wallIds,
+            'wall',
+            file,
+            `${layerPath}.walls.vertical`,
+            'WALL',
+          );
         }
       }
-      if (size && wallGrids.E && wallGrids.W) {
-        for (let y = 0; y < height; y += 1) {
-          for (let x = 0; x < width - 1; x += 1) {
-            const index = y * width + x;
-            if (wallGrids.E[index] !== wallGrids.W[y * width + x + 1]) {
-              addError('WALL_EDGE_MISMATCH', `E(${x},${y}) !== W(${x + 1},${y})`, file, `${layerPath}.walls`);
-            }
-          }
-        }
-      }
 
-      const objectCells = new Set();
+      const occupiedCells = new Set();
+      const occupiedEdges = new Set();
       const objects = Array.isArray(layer.objects) ? layer.objects : [];
       objects.forEach((object, objectIndex) => {
         const objectPath = `${layerPath}.objects[${objectIndex}]`;
-        if (!Number.isInteger(object.x) || !Number.isInteger(object.y) || object.x < 0 || object.y < 0 || object.x >= width || object.y >= height) {
+        if (placementIds.has(object.id)) {
+          addError('DUPLICATE_PLACEMENT_ID', `duplicate placement id: ${object.id}`, file, `${objectPath}.id`);
+        }
+        placementIds.add(object.id);
+        const inBounds =
+          dimsOk &&
+          Number.isInteger(object.x) &&
+          Number.isInteger(object.y) &&
+          object.x >= 0 &&
+          object.y >= 0 &&
+          object.x < width &&
+          object.y < height;
+        if (!inBounds) {
           addError('OBJECT_PLACEMENT_INVALID', 'object placement is out of bounds', file, objectPath);
-        } else if (!object.edge) {
-          objectCells.add(`${object.x},${object.y}`);
+          return;
         }
         if (object.edge && !['N', 'E', 'S', 'W'].includes(object.edge)) {
           addError('OBJECT_PLACEMENT_INVALID', 'edge must be N/E/S/W', file, `${objectPath}.edge`);
         }
-        if (object.objectId) {
-          checkRef('object', object.objectId, file, `${objectPath}.objectId`);
-          const content = byKind.object.get(object.objectId)?.entity;
-          if (content) {
-            if (object.edge && content.occupiesCell) {
-              addError('OBJECT_PLACEMENT_CONFLICT', 'edge placement cannot use an occupiesCell object', file, objectPath);
-            }
-            if (!object.edge && content.blocksEdge && !content.occupiesCell) {
-              addError('OBJECT_PLACEMENT_CONFLICT', 'cell placement cannot use an edge-only object', file, objectPath);
-            }
-          }
-        } else {
+        if (typeof object.objectId !== 'string') {
           addError('OBJECT_PLACEMENT_INVALID', 'objectId is required', file, objectPath);
+          return;
+        }
+        checkRef('object', object.objectId, file, `${objectPath}.objectId`);
+        const content = byKind.object.get(object.objectId)?.entity;
+        if (content) {
+          if (object.edge) {
+            if (!content.blocksEdge || content.occupiesCell) {
+              addError('OBJECT_PLACEMENT_CONFLICT', 'edge placement requires blocksEdge object', file, objectPath);
+            }
+            const key = canonicalEdge(object.x, object.y, object.edge);
+            if (occupiedEdges.has(key)) {
+              addError('OBJECT_PLACEMENT_CONFLICT', `duplicate object on edge ${key}`, file, objectPath);
+            }
+            occupiedEdges.add(key);
+          } else {
+            if (!content.occupiesCell || content.blocksEdge) {
+              addError('OBJECT_PLACEMENT_CONFLICT', 'cell placement requires occupiesCell object', file, objectPath);
+            }
+            const key = `${object.x},${object.y}`;
+            if (occupiedCells.has(key)) {
+              addError('OBJECT_PLACEMENT_CONFLICT', `duplicate object on cell ${key}`, file, objectPath);
+            }
+            occupiedCells.add(key);
+          }
         }
       });
 
       const spawns = Array.isArray(layer.spawns) ? layer.spawns : [];
       spawns.forEach((spawn, spawnIndex) => {
         const spawnPath = `${layerPath}.spawns[${spawnIndex}]`;
-        if (!Number.isInteger(spawn.x) || !Number.isInteger(spawn.y) || spawn.x < 0 || spawn.y < 0 || spawn.x >= width || spawn.y >= height) {
+        if (!dimsOk || !Number.isInteger(spawn.x) || !Number.isInteger(spawn.y) || spawn.x < 0 || spawn.y < 0 || spawn.x >= width || spawn.y >= height) {
           addError('SPAWN_INVALID', 'spawn is out of bounds', file, spawnPath);
         } else {
-          if (objectCells.has(`${spawn.x},${spawn.y}`)) {
+          if (occupiedCells.has(`${spawn.x},${spawn.y}`)) {
             addError('SPAWN_INVALID', 'spawn cell is occupied by a cell object', file, spawnPath);
           }
           if (ground && Array.isArray(groundTiles)) {
@@ -475,6 +663,244 @@ for (const { entity, file, kind } of entities.values()) {
       });
     });
   }
+}
+
+function reportZod(schema, entity, file, code) {
+  const parsed = schema.safeParse(entity);
+  if (!parsed.success) {
+    for (const issue of parsed.error.issues) {
+      const location = issue.path.length > 0 ? issue.path.join('.') : '<root>';
+      addError(code, issue.message, file, location);
+    }
+    return null;
+  }
+  return parsed.data;
+}
+
+function validateCampaignEntity(entity, file) {
+  const campaign = reportZod(CampaignDefinitionSchema, entity, file, 'INVALID_CAMPAIGN');
+  if (!campaign) return;
+  const mapEntry = byKind.map.get(campaign.map.mapId);
+  if (!mapEntry) {
+    addError('MISSING_REFERENCE', `unknown map ${campaign.map.mapId}`, file, 'map.mapId');
+  } else {
+    const layers = Array.isArray(mapEntry.entity.layers) ? mapEntry.entity.layers : [];
+    const layer = layers.find((entry) => entry.z === campaign.map.layerZ);
+    if (!layer) {
+      addError('INVALID_CAMPAIGN', `map layer z=${campaign.map.layerZ} not found`, file, 'map.layerZ');
+    } else {
+      const spawns = Array.isArray(layer.spawns) ? layer.spawns : [];
+      const ids = new Set();
+      const cells = new Set();
+      const checkActor = (actor, path, kind) => {
+        if (ids.has(actor.id)) addError('INVALID_CAMPAIGN', `duplicate actor id ${actor.id}`, file, `${path}.id`);
+        ids.add(actor.id);
+        if (kind === 'player') checkRef('character', actor.characterId, file, `${path}.characterId`);
+        else checkRef('unit', actor.unitId, file, `${path}.unitId`);
+        let x;
+        let y;
+        if ('spawnRef' in actor.spawn) {
+          const matches = spawns.filter((spawn) => spawn.ref === actor.spawn.spawnRef);
+          if (matches.length !== 1) {
+            addError('INVALID_CAMPAIGN', `spawnRef must match exactly one map spawn: ${actor.spawn.spawnRef}`, file, `${path}.spawn.spawnRef`);
+            return;
+          }
+          x = matches[0].x;
+          y = matches[0].y;
+        } else {
+          x = actor.spawn.x;
+          y = actor.spawn.y;
+        }
+        const width = mapEntry.entity.grid?.width;
+        const height = mapEntry.entity.grid?.height;
+        if (Number.isInteger(width) && Number.isInteger(height) && (x < 0 || y < 0 || x >= width || y >= height)) {
+          addError('INVALID_CAMPAIGN', 'actor spawn out of bounds', file, `${path}.spawn`);
+          return;
+        }
+        const key = `${x},${y}`;
+        if (cells.has(key)) addError('INVALID_CAMPAIGN', `duplicate actor position ${key}`, file, `${path}.spawn`);
+        cells.add(key);
+      };
+      campaign.players.forEach((actor, index) => checkActor(actor, `players[${index}]`, 'player'));
+      campaign.enemies.forEach((actor, index) => checkActor(actor, `enemies[${index}]`, 'enemy'));
+    }
+  }
+  const downloadIds = new Set();
+  campaign.requirements.downloads.forEach((download, index) => {
+    if (downloadIds.has(download.id)) {
+      addError('INVALID_CAMPAIGN', `duplicate download id ${download.id}`, file, `requirements.downloads[${index}].id`);
+    }
+    downloadIds.add(download.id);
+  });
+}
+
+function validateSpellEntity(entity, file) {
+  const parsed = SpellDefinitionSchema.safeParse(entity);
+  if (!parsed.success) {
+    for (const issue of parsed.error.issues) {
+      const location = issue.path.length > 0 ? issue.path.join('.') : '<root>';
+      addError('INVALID_SPELL', issue.message, file, location);
+    }
+    return;
+  }
+  const spell = parsed.data;
+  if (spell.ruleset !== undefined && spell.ruleset !== '2024') {
+    addError('INVALID_SPELL', `unsupported ruleset ${spell.ruleset}`, file, 'ruleset');
+  }
+  const material = spell.components.material;
+  if (material?.itemId) checkRef('item', material.itemId, file, 'components.material.itemId');
+  const clauseIds = new Set();
+
+  const checkExpr = (expr, path, vars) => {
+    const scopeErrors = [];
+    checkValueScope(expr, path, scopeErrors, SPELL_ROOTS, vars);
+    for (const message of scopeErrors) addError('INVALID_SPELL_SCOPE', message, file, path);
+  };
+
+  const checkAmount = (amount, path, vars) => {
+    if (typeof amount === 'string') {
+      const dice = parseDiceExpression(amount);
+      if (!dice.ok) addError('INVALID_SCALING', `invalid dice expression: ${dice.reason}`, file, path);
+      return;
+    }
+    if (amount && typeof amount === 'object' && 'base' in amount) {
+      const base = parseDiceExpression(amount.base);
+      if (!base.ok) addError('INVALID_SCALING', `invalid base dice: ${base.reason}`, file, `${path}.base`);
+      const baseDice = base.ok ? diceCountOfTerms(base.terms) : 0;
+      if (amount.bonus !== undefined) checkExpr(amount.bonus, `${path}.bonus`, vars);
+      if (!amount.scaling) return;
+      if (amount.scaling.metric === 'slotLevel') {
+        if (spell.level < 1) addError('INVALID_SCALING', 'slotLevel scaling requires level >= 1', file, `${path}.scaling`);
+        const step = parseDiceExpression(amount.scaling.perStep);
+        if (!step.ok) addError('INVALID_SCALING', `invalid perStep dice: ${step.reason}`, file, `${path}.scaling.perStep`);
+        const maxSteps = Math.max(0, 9 - spell.level);
+        if (baseDice + (step.ok ? diceCountOfTerms(step.terms) : 0) * maxSteps > 400) {
+          addError('INVALID_SCALING', 'scaled dice exceed limit', file, path);
+        }
+      } else {
+        if (spell.level !== 0) addError('INVALID_SCALING', 'characterLevel scaling requires a cantrip', file, `${path}.scaling`);
+        let previous = 0;
+        amount.scaling.thresholds.forEach((threshold, index) => {
+          if (threshold <= previous) addError('INVALID_SCALING', 'thresholds must be strictly increasing', file, `${path}.scaling.thresholds[${index}]`);
+          previous = threshold;
+        });
+        const step = parseDiceExpression(amount.scaling.perStep);
+        if (!step.ok) addError('INVALID_SCALING', `invalid perStep dice: ${step.reason}`, file, `${path}.scaling.perStep`);
+      }
+      return;
+    }
+    checkExpr(amount, path, vars);
+  };
+
+  const checkActions = (actions, path, vars) => {
+    actions.forEach((action, index) => {
+      const actionPath = `${path}[${index}]`;
+      if (action.op === 'damage') {
+        checkExpr(action.target, `${actionPath}.target`, vars);
+        action.parts.forEach((part, partIndex) =>
+          checkAmount(part.amount, `${actionPath}.parts[${partIndex}].amount`, vars),
+        );
+      } else if (action.op === 'heal') {
+        checkExpr(action.target, `${actionPath}.target`, vars);
+        checkAmount(action.amount, `${actionPath}.amount`, vars);
+      } else if (action.op === 'forEach') {
+        const over = action.over;
+        const okOver =
+          over && typeof over === 'object' && 'ref' in over &&
+          (over.ref === '$area.units' || over.ref === '$targets');
+        if (!okOver) addError('INVALID_SPELL', 'spell forEach over must be $area.units or $targets', file, `${actionPath}.over`);
+        checkExpr(over, `${actionPath}.over`, vars);
+        if (vars.has(action.as)) addError('INVALID_SPELL', `loop variable $${action.as} already bound`, file, `${actionPath}.as`);
+        const next = new Set(vars);
+        next.add(action.as);
+        checkActions(action.actions, `${actionPath}.actions`, next);
+      }
+    });
+  };
+
+  spell.effects.forEach((clause, index) => {
+    const path = `effects[${index}]`;
+    if (clauseIds.has(clause.id)) addError('INVALID_SPELL', `duplicate clause id ${clause.id}`, file, `${path}.id`);
+    clauseIds.add(clause.id);
+    if (clause.condition !== undefined) checkExpr(clause.condition, `${path}.condition`, new Set());
+    if (clause.actions) checkActions(clause.actions, `${path}.actions`, new Set());
+    if (clause.effectId) checkRef('effect', clause.effectId, file, `${path}.effectId`);
+  });
+}
+
+function validateTriggerNode(node, file, path) {
+  if (!isPlainObject(node)) {
+    addError('INVALID_TRIGGER', 'trigger node must be an object', file, path);
+    return;
+  }
+  if ('event' in node) {
+    const events = Array.isArray(node.event) ? node.event : [node.event];
+    if (events.length === 0 || events.some((event) => typeof event !== 'string' || event.length === 0)) {
+      addError('INVALID_TRIGGER', 'trigger leaf event must be a non-empty string or array', file, `${path}.event`);
+    }
+    return;
+  }
+  if (node.op === 'all' || node.op === 'any') {
+    if (!Array.isArray(node.args) || node.args.length === 0) {
+      addError('INVALID_TRIGGER', `trigger ${node.op} requires non-empty args`, file, `${path}.args`);
+      return;
+    }
+    node.args.forEach((child, index) => validateTriggerNode(child, file, `${path}.args[${index}]`));
+    return;
+  }
+  if (node.op === 'not') {
+    validateTriggerNode(node.arg, file, `${path}.arg`);
+    return;
+  }
+  addError('INVALID_TRIGGER', 'trigger node must be a leaf or all/any/not group', file, path);
+}
+
+function validateAmountExpr(amount, file, path) {
+  if (typeof amount === 'string' && amount.trim().length > 0) return;
+  if (isPlainObject(amount)) return;
+  addError('INVALID_AMOUNT_EXPR', 'amount must be a dice expression string or value expression object', file, path);
+}
+
+function validateEffectEntity(entity, file) {
+  validateTriggerNode(entity.trigger, file, 'trigger');
+  if (!Array.isArray(entity.actions) || entity.actions.length === 0) {
+    addError('INVALID_SCHEMA', 'effect actions must be a non-empty array', file, 'actions');
+    return;
+  }
+  walkActions(entity.actions, (action, path) => {
+    if (!isPlainObject(action) || typeof action.op !== 'string') {
+      addError('INVALID_SCHEMA', 'action must be an object with op', file, path);
+      return;
+    }
+    if (action.op === 'damage') {
+      if (!Array.isArray(action.parts) || action.parts.length === 0) {
+        addError('INVALID_SCHEMA', 'damage requires non-empty parts array', file, `${path}.parts`);
+      } else {
+        action.parts.forEach((part, index) => {
+          if (!isPlainObject(part) || typeof part.damageType !== 'string' || part.damageType.length === 0) {
+            addError('INVALID_SCHEMA', 'damage part requires damageType', file, `${path}.parts[${index}].damageType`);
+          }
+          validateAmountExpr(part?.amount, file, `${path}.parts[${index}].amount`);
+        });
+      }
+      return;
+    }
+    if (action.op === 'heal') {
+      validateAmountExpr(action.amount, file, `${path}.amount`);
+      return;
+    }
+    if (action.op === 'forEach') {
+      if (typeof action.as !== 'string' || !Array.isArray(action.actions) || !Number.isInteger(action.max)) {
+        addError('INVALID_SCHEMA', 'forEach requires over/as/max/actions', file, path);
+      }
+      return;
+    }
+    if (action.op === 'useEffect' && action.effectId) {
+      checkRef('effect', action.effectId, file, `${path}.effectId`);
+      return;
+    }
+    addError('UNSUPPORTED_ACTION', `unsupported effect action op ${action.op}`, file, `${path}.op`);
+  });
 }
 
 function walkActions(actions, visit, path = 'actions') {

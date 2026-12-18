@@ -1,0 +1,156 @@
+import type { Control, GameState, Ruleset, UnitState } from '../../shared/state.ts';
+import { isCreature } from '../../shared/state.ts';
+import { createBattleEngine } from '../core/loop/engine.ts';
+import {
+  instantiateObject,
+  layerOf,
+} from '../core/map/contract.ts';
+import { resolveCampaignSpawn } from '../core/campaigns/spawn.ts';
+import type { PackContent } from '../content/pack-content.ts';
+import {
+  instantiateCharacter,
+  instantiateUnit,
+} from '../rulesets/dnd2024/actors.ts';
+import { attachEffect } from '../rulesets/dnd2024/effects/attach.ts';
+import { createDnd2024Ruleset } from '../rulesets/dnd2024/index.ts';
+
+/** 从 campaign 内容创建初始 GameState 并执行遭遇启动（先攻/生命周期）。 */
+export function createEncounterFromCampaign(
+  seed: number,
+  ruleset: Ruleset,
+  content: PackContent,
+  campaignId: string,
+): GameState {
+  if (ruleset !== '2024') {
+    throw new Error(`RULESET_NOT_IMPLEMENTED: ${ruleset}`);
+  }
+  const campaign = content.campaigns.get(campaignId);
+  if (!campaign) {
+    throw new Error(`CAMPAIGN_NOT_FOUND:${campaignId}`);
+  }
+  if (campaign.ruleset !== undefined && campaign.ruleset !== ruleset) {
+    throw new Error(`CAMPAIGN_RULESET_MISMATCH:${campaign.id}`);
+  }
+  const map = content.maps.get(campaign.map.mapId);
+  if (!map) {
+    throw new Error(`MAP_NOT_FOUND:${campaign.map.mapId}`);
+  }
+  const layer = layerOf(map, campaign.map.layerZ);
+  if (!layer) {
+    throw new Error(`MAP_LAYER_NOT_FOUND:${campaign.map.mapId}@${campaign.map.layerZ}`);
+  }
+
+  const units: UnitState[] = [];
+  campaign.players.forEach((actor, index) => {
+    const character = content.characters.get(actor.characterId);
+    if (!character) {
+      throw new Error(`CHARACTER_NOT_FOUND:${actor.characterId}`);
+    }
+    const spawn = resolveCampaignSpawn(actor.spawn, map, layer);
+    if (!spawn.ok) {
+      throw new Error(`INVALID_SPAWN:${actor.id}:${spawn.reason}`);
+    }
+    const control: Control = {
+      seatId: `seat-${index + 1}`,
+      controller: 'player',
+    };
+    units.push(
+      instantiateCharacter(
+        character,
+        {
+          id: actor.id,
+          faction: actor.faction ?? 'party',
+          control,
+          position: { x: spawn.x, y: spawn.y },
+        },
+        content,
+      ),
+    );
+  });
+  campaign.enemies.forEach((actor) => {
+    const unit = content.units.get(actor.unitId);
+    if (!unit) {
+      throw new Error(`UNIT_NOT_FOUND:${actor.unitId}`);
+    }
+    const spawn = resolveCampaignSpawn(actor.spawn, map, layer);
+    if (!spawn.ok) {
+      throw new Error(`INVALID_SPAWN:${actor.id}:${spawn.reason}`);
+    }
+    const control: Control = { seatId: null, controller: 'ai' };
+    units.push(
+      instantiateUnit(
+        unit,
+        {
+          id: actor.id,
+          faction: actor.faction ?? 'enemy',
+          control,
+          position: { x: spawn.x, y: spawn.y },
+        },
+        content,
+      ),
+    );
+  });
+  const objects = layer.placements
+    .map(instantiateObject)
+    .sort((a, b) => a.id.localeCompare(b.id));
+
+  let base: GameState = {
+    schemaVersion: 7,
+    ruleset,
+    seed,
+    rng: { seed, counter: 0 },
+    effectSeq: 0,
+    phase: 'initiative',
+    outcome: null,
+    round: 1,
+    order: [],
+    activeIndex: 0,
+    promptSeq: 0,
+    probeSeq: 0,
+    probes: [],
+    map: {
+      id: map.definition.id,
+      version: map.definition.version,
+      layerZ: campaign.map.layerZ,
+      objects,
+    },
+    units,
+    pending: [],
+  };
+  for (const unit of base.units) {
+    if (!isCreature(unit)) {
+      continue;
+    }
+    for (const equipped of unit.equipment) {
+      const item = content.items.get(equipped.itemId);
+      for (const entry of item?.effects ?? []) {
+        if (!('effectId' in entry)) {
+          continue;
+        }
+        const attached = attachEffect(
+          base,
+          content.effects,
+          entry.effectId,
+          unit.id,
+          item?.id ?? null,
+        );
+        if (!attached.ok) {
+          throw new Error(`ITEM_EFFECT_ATTACH_FAILED:${unit.id}:${attached.reason}`);
+        }
+        base = attached.state;
+      }
+    }
+  }
+
+  const engine = createBattleEngine(
+    createDnd2024Ruleset({
+      maps: content.maps,
+      spells: content.spells,
+      effects: content.effects,
+    }),
+    {
+      effects: content.effects,
+    },
+  );
+  return engine.start(base).state;
+}

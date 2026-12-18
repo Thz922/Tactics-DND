@@ -1,0 +1,213 @@
+import type { RngState } from '../../../../shared/rng.ts';
+import type {
+  CreatureState,
+  GameEvent,
+  GameState,
+  Position,
+  Prompt,
+  UnitState,
+} from '../../../../shared/state.ts';
+import { isCreature } from '../../../../shared/state.ts';
+import type {
+  PendingFrame,
+  RulesOutcome,
+  Suspension,
+} from '../../../core/loop/contract.ts';
+import { resolveAttack } from '../combat.ts';
+import { weaponAction } from '../derive/index.ts';
+import { distanceFt, findUnit } from '../grid.ts';
+import { isHostile } from '../identity.ts';
+
+/**
+ * 借机攻击挂起数据。全部是纯 JSON：通用循环退出/重放后仍可恢复。
+ * 真正写入状态时位于 PendingFrame.resume，并由通用层分配 prompt id。
+ */
+export type OpportunityData = {
+  moverId: string;
+  destination: Position;
+  path: Position[];
+  costFt: number;
+  queue: string[];
+  index: number;
+};
+
+function replaceUnits(state: GameState, replacements: UnitState[]): GameState {
+  const byId = new Map(replacements.map((unit) => [unit.id, unit]));
+  return {
+    ...state,
+    units: state.units.map((unit) => byId.get(unit.id) ?? unit),
+  };
+}
+
+function initiativeIndex(state: GameState, unitId: string): number {
+  const index = state.order.indexOf(unitId);
+  return index === -1 ? Number.MAX_SAFE_INTEGER : index;
+}
+
+/**
+ * 借机攻击反应者：敌对、存活、反应未用、有座位可回应、近战武器，
+ * 且移动开始时在触及内、路径中途离开触及。按先攻顺序稳定排序。
+ */
+export function collectOpportunityReactors(
+  state: GameState,
+  mover: CreatureState,
+  path: Position[],
+): CreatureState[] {
+  return state.units
+    .filter(
+      (unit): unit is CreatureState =>
+        isCreature(unit) &&
+        unit.status === 'active' &&
+        unit.id !== mover.id &&
+        unit.control.seatId !== null &&
+        isHostile(unit, mover) &&
+        unit.economy.reaction &&
+        weaponAction(unit)?.attack?.kind === 'melee',
+    )
+    .filter((unit) => {
+      const rangeFt = weaponAction(unit)?.attack?.rangeFt ?? 5;
+      return (
+        distanceFt(unit.position, mover.position) <= rangeFt &&
+        path.some((step) => distanceFt(unit.position, step) > rangeFt)
+      );
+    })
+    .sort((a, b) => initiativeIndex(state, a.id) - initiativeIndex(state, b.id));
+}
+
+function promptFor(state: GameState, data: OpportunityData): Omit<Prompt, 'id'> | null {
+  const reactorId = data.queue[data.index];
+  if (reactorId === undefined) {
+    return null;
+  }
+  const reactor = findUnit(state, reactorId);
+  if (!reactor || !isCreature(reactor) || reactor.control.seatId === null) {
+    return null;
+  }
+  return {
+    kind: 'OpportunityAttack',
+    seat: reactor.control.seatId,
+    reactorId,
+    targetId: data.moverId,
+    options: ['accept', 'decline'],
+  };
+}
+
+/** 构造"移动停下、先问反应者"的挂起请求；无反应者时返回 null。 */
+export function opportunitySuspension(
+  state: GameState,
+  mover: CreatureState,
+  destination: Position,
+  path: Position[],
+  costFt: number,
+  reactors: CreatureState[],
+): Suspension<Record<string, unknown>, Prompt> | null {
+  const data: OpportunityData = {
+    moverId: mover.id,
+    destination,
+    path,
+    costFt,
+    queue: reactors.map((reactor) => reactor.id),
+    index: 0,
+  };
+  const prompt = promptFor(state, data);
+  if (!prompt) {
+    return null;
+  }
+  return { kind: 'OpportunityAttacks', prompt, resume: data };
+}
+
+function completeMove(
+  state: GameState,
+  data: OpportunityData,
+  rng: RngState,
+): { state: GameState; events: GameEvent[] } {
+  const mover = findUnit(state, data.moverId);
+  if (!mover || mover.status !== 'active' || !isCreature(mover)) {
+    return { state: { ...state, rng }, events: [] };
+  }
+
+  const moved: CreatureState = {
+    ...mover,
+    position: { ...data.destination },
+    economy: {
+      ...mover.economy,
+      movementFt: Math.max(0, mover.economy.movementFt - data.costFt),
+    },
+  };
+
+  return {
+    state: replaceUnits({ ...state, rng }, [moved]),
+    events: [{ kind: 'Moved', unitId: mover.id, path: data.path, costFt: data.costFt }],
+  };
+}
+
+/**
+ * 回答借机攻击 Prompt：接受才消耗反应；队列继续则重新挂起下一个反应者；
+ * 队列结束才落地移动；移动者在队列中死亡则中止移动。
+ */
+export function respondToOpportunity(
+  state: GameState,
+  frame: PendingFrame<Record<string, unknown>, Prompt>,
+  optionId: string,
+): RulesOutcome<GameState, GameEvent, Prompt, Record<string, unknown>> {
+  const fail = (reason: string) => ({ accepted: false as const, reason });
+  const data = frame.resume as unknown as OpportunityData;
+
+  if (optionId !== 'accept' && optionId !== 'decline') {
+    return fail('INVALID_OPTION');
+  }
+
+  const reactorId = data.queue[data.index];
+  if (reactorId === undefined) {
+    return fail('INVALID_PROMPT');
+  }
+  const reactor = findUnit(state, reactorId);
+  const mover = findUnit(state, data.moverId);
+  if (!reactor || !isCreature(reactor) || !mover) {
+    return fail('INVALID_PROMPT');
+  }
+
+  let nextState = state;
+  let nextRng = state.rng;
+  const events: GameEvent[] = [];
+
+  if (optionId === 'accept') {
+    const spent: CreatureState = {
+      ...reactor,
+      economy: { ...reactor.economy, reaction: false },
+    };
+    const resolution = resolveAttack(spent, mover, nextRng);
+    nextRng = resolution.rng;
+    events.push(...resolution.events);
+    nextState = replaceUnits(nextState, [spent, resolution.target]);
+
+    if (resolution.target.status !== 'active') {
+      return {
+        accepted: true,
+        state: { ...nextState, rng: nextRng },
+        events,
+      };
+    }
+  }
+
+  const nextIndex = data.index + 1;
+  if (nextIndex < data.queue.length) {
+    const nextData: OpportunityData = { ...data, index: nextIndex };
+    const prompt = promptFor(nextState, nextData);
+    if (prompt) {
+      return {
+        accepted: true,
+        state: { ...nextState, rng: nextRng },
+        events,
+        suspend: { kind: 'OpportunityAttacks', prompt, resume: nextData },
+      };
+    }
+  }
+
+  const finished = completeMove(nextState, data, nextRng);
+  return {
+    accepted: true,
+    state: finished.state,
+    events: [...events, ...finished.events],
+  };
+}

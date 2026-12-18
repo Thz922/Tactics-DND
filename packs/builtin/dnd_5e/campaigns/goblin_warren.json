@@ -1,0 +1,68 @@
+{
+  "kind": "campaign",
+  "schemaVersion": 7,
+  "id": "dnd_5e.campaign.goblin_warren",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Goblin Warren",
+  "description": "A sample one-shot campaign: a fighter and a mage explore a goblin lair guarded by three goblins.",
+  "map": {
+    "mapId": "dnd_5e.map.goblin_warren",
+    "layerZ": 1
+  },
+  "players": [
+    {
+      "id": "pc.hero",
+      "characterId": "dnd_5e.character.fighter",
+      "spawn": {
+        "spawnRef": "dnd_5e.character.fighter"
+      },
+      "faction": "party"
+    },
+    {
+      "id": "pc.mage",
+      "characterId": "dnd_5e.character.mage",
+      "spawn": {
+        "spawnRef": "dnd_5e.character.mage"
+      },
+      "faction": "party"
+    }
+  ],
+  "enemies": [
+    {
+      "id": "npc.goblin",
+      "unitId": "dnd_5e.unit.goblin",
+      "spawn": {
+        "spawnRef": "dnd_5e.unit.goblin"
+      },
+      "faction": "enemy"
+    },
+    {
+      "id": "npc.goblin_2",
+      "unitId": "dnd_5e.unit.goblin",
+      "spawn": {
+        "x": 9,
+        "y": 2
+      },
+      "faction": "enemy"
+    },
+    {
+      "id": "npc.goblin_3",
+      "unitId": "dnd_5e.unit.goblin",
+      "spawn": {
+        "x": 9,
+        "y": 3
+      },
+      "faction": "enemy"
+    }
+  ],
+  "requirements": {
+    "packs": [],
+    "downloads": []
+  },
+  "tags": [
+    "sample",
+    "spellcasting",
+    "weapon-effects"
+  ]
+}

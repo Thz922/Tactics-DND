@@ -1,0 +1,62 @@
+{
+  "kind": "spell",
+  "schemaVersion": 7,
+  "id": "dnd_5e.spell.fire_bolt",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Fire Bolt",
+  "description": "A mote of fire streaks toward a target within range.",
+  "level": 0,
+  "school": "evocation",
+  "castingTime": {
+    "kind": "action",
+    "count": 1
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": null
+  },
+  "targeting": {
+    "kind": "unit",
+    "rangeFt": 120
+  },
+  "duration": {
+    "kind": "instant"
+  },
+  "concentration": false,
+  "ritual": false,
+  "effects": [
+    {
+      "id": "damage",
+      "actions": [
+        {
+          "op": "damage",
+          "target": {
+            "ref": "$target"
+          },
+          "parts": [
+            {
+              "damageType": "fire",
+              "amount": {
+                "base": "1d10",
+                "scaling": {
+                  "metric": "characterLevel",
+                  "thresholds": [
+                    5,
+                    11,
+                    17
+                  ],
+                  "perStep": "1d10"
+                }
+              }
+            }
+          ],
+          "resolution": {
+            "kind": "attack"
+          }
+        }
+      ]
+    }
+  ]
+}

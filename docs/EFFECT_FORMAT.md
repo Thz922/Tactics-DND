@@ -2,11 +2,11 @@
 
 | 项 | 值 |
 |---|---|
-| 状态 | **设计稿**：Effect、触发器、持续时间、目标/区域、叠加、EffectInstance；运行时代码尚未实现 |
+| 状态 | **部分实现**：trigger 组合树、damage 分段数组、Effect loader 与 damage/heal/forEach 执行已落地；区域/持续时间/EffectInstance 生命周期仍为设计稿 |
 | 范围 | **宿主无关**的 Effect 规范；物品、放置物件、地图、法术、单位都可挂载 |
 | 不在本文件 | 物品 traits/装备槽（见 [OBJECT_FORMAT.md](OBJECT_FORMAT.md)）；Trigger/Probe 语法（见 [TRIGGER_PROBE.md](TRIGGER_PROBE.md)）；AST op（见 [DATA_FORMAT.md](DATA_FORMAT.md)）；地图 placement（见 [MAP_FORMAT.md](MAP_FORMAT.md)）；回合时序（见 [GAME_LOOP.md](GAME_LOOP.md)） |
-| 内容 schema | `schemaVersion: 2`（当前）；实现时按 DATA_FORMAT 升版 |
-| 运行时现状 | `EffectInstance` 仅有 `id/effectId/sourceId/modifiers`；触发器、持续时间、目标/区域为**计划字段** |
+| 内容 schema | `schemaVersion: 7`（当前示例包）；`astVersion: 4` |
+| 运行时现状 | `shared/effect.ts` schema、`engine/core/effects/{trigger,value}.ts`、`engine/core/dice/`、`engine/core/area/`、`engine/content/effect-loader.ts`、`engine/rulesets/dnd2024/effects/{attach,apply,mutations}.ts` 已实现；已挂载 Effect 随事件执行 `damage`/`heal`/`forEach`；已装备物品的 `effectId` 自动挂载已接入 campaign 开局；区域/持续时间/内联 actions 仍待 |
 
 本文定义“**在某个时机发生什么**”。Effect 不绑定物品：物品的 `effects[]`、放置物件的 `interactions`、地图触发器、法术与单位特性都使用同一套 Effect/Trigger/Probe 语义。
 
@@ -28,8 +28,8 @@ Effect 的宿主：
 |---|---|---|
 | 物品 | `item.effects[]` | [OBJECT_FORMAT.md](OBJECT_FORMAT.md) §10 |
 | 放置物件 | `object.interactions[].effectId` / 物件效果 | [MAP_FORMAT.md](MAP_FORMAT.md) §7 |
-| 地图 | 区域触发器 / `triggerId` | [MAP_FORMAT.md](MAP_FORMAT.md) §8 |
-| 法术/单位 | `effectId` 引用 | [DATA_FORMAT.md](DATA_FORMAT.md) §6 |
+| 地图 | 区域触发器 / `triggerId` | [MAP_FORMAT.md](MAP_FORMAT.md) §5 |
+| 法术/单位 | 法术的 `effects[]` 内联或 `{ effectId }` 引用（只复用 payload；见 [SPELL_FORMAT.md](SPELL_FORMAT.md) §6） | [SPELL_FORMAT.md](SPELL_FORMAT.md) |
 
 约束：
 
@@ -43,20 +43,29 @@ Effect 的宿主：
 
 ```json
 {
-  "id": "flaming-on-hit",
+  "kind": "effect",
+  "schemaVersion": 7,
+  "id": "dnd_5e.effect.flaming_on_hit",
+  "version": 1,
+  "ruleset": "2024",
   "name": "Flaming",
-  "trigger": "onHit",
-  "target": "target",
-  "priority": 0,
-  "condition": null,
+  "description": "Deals extra fire damage on a hit.",
+  "trigger": {
+    "op": "all",
+    "args": [
+      { "event": "AttackRolled", "probe": "engine.probe.isHit" }
+    ]
+  },
   "actions": [
     {
       "op": "damage",
       "target": { "ref": "$target" },
-      "dice": "1d6",
-      "damageType": "fire"
+      "parts": [
+        { "damageType": "fire", "amount": "1d6 + 2" }
+      ]
     }
   ],
+  "priority": 0,
   "duration": { "kind": "instant" },
   "stacking": { "mode": "ignore", "key": null, "maxStacks": 1 },
   "uses": null
@@ -65,45 +74,84 @@ Effect 的宿主：
 
 | 字段 | 类型 | 必填 | 说明 |
 |---|---|---|---|
-| `id` | 字符串 | 是 | 宿主内唯一；或引用可复用 Effect 时写完整 id |
-| `name` | 字符串 | 否 | 展示名 |
-| `trigger` | 枚举 | 是 | 见 §3 |
-| `target` | 枚举 | 是 | 见 §5 |
-| `area` | 对象 \| null | `target: "area"` 时必填 | 区域目标；见 §5 |
+| `id` | 字符串 | 是 | 完整内容 id（`<packId>.effect.<snake_case>`） |
+| `name` / `description` | 字符串 | 是/否 | 展示信息 |
+| `trigger` | TriggerNode | 是 | 单个组合树：多个 trigger probe 的 `all/any/not` 组合；见 §3 与 TRIGGER_PROBE §3 |
+| `actions` | Action[] | 是 | 按数组顺序执行；`damage` 使用分段数组，见 §2.1 |
 | `priority` | 整数 | 否 | 同事件内排序；默认 0，降序 |
-| `condition` | AST 条件 \| null | 否 | 复用 `DATA_FORMAT.md` §7.2；为 null 表示总是触发 |
-| `actions` | AST op 数组 | 是 | 复用 `DATA_FORMAT.md` §7.3 |
-| `duration` | 对象 | 是 | 见 §4；`instant` 表示立即结算、不建实例 |
-| `stacking` | 对象 | 否 | 见 §6 |
-| `uses` | 对象 \| null | 否 | Effect 级 `{ max, recharge }`；见 §8；物品级 uses 在 OBJECT_FORMAT §10.2 |
-| `consume` | 对象 | 否 | `{ resource: "reaction" }` 等，走 `prompt` 的 consume 语义 |
+| `target` / `area` | 字符串 / 对象 | 否 | 区域效果预留；非区域动作的每个 action 自带 `target` |
+| `duration` / `stacking` / `uses` | 对象 | 否 | 结构与生命周期后续阶段；当前只执行 `instant` 效果 |
+| `schemaVersion` | 整数 | 是 | 当前 4（随 pack 统一递增）；旧 `trigger` 枚举与独立 `condition` 已移除 |
+
+> **设计变更（2026-12-18）**：Effect 不再有 `trigger: "onHit"` 枚举和独立 `condition`。触发条件统一为 `trigger` 树；需要额外条件时在树中增加 probe/比较叶子。Effect 订阅的事件由叶子 `event` 并集自动推导。
+
+### 2.1 动作：damage 分段数组
+
+```json
+{
+  "op": "damage",
+  "target": { "ref": "$target" },
+  "parts": [
+    { "damageType": "slashing", "amount": "1d8 + 3" },
+    { "damageType": "fire", "amount": "1d6 + 2" }
+  ]
+}
+```
+
+| 字段 | 说明 |
+|---|---|
+| `parts` | 有序非空数组（上限 16）；每段独立 `{ damageType, amount }` |
+| `amount` | **AmountExpr**：受控骰子表达式字符串（如 `"1d6 + 2"`、`"2d4 + 2"`、`"1d8 + 1d6 - 1"`）或只读 ValueExpr（整数、`ref`、`probe`、整数算术） |
+| `target` | ValueExpr，解析为一个单位 id |
+
+- 字符串表达式由受控解析器解析为 `NdM`/整数项与 `+/- `，不使用 `eval`；按项、按骰子顺序使用共享 `rng`；单表达式最多 16 项、单骰最多 100 个、总骰子最多 200、面数 2..1000。
+- 分段按顺序应用：每段产生一个 `DamageDealt`（带 `damageType`、`amount`、`hpAfter`、`sourceId`、`critical`），目标 HP 归零后只产生一次 `UnitDied`；伤害段数量/数值非法在加载期拒绝，运行期错误转为 `EffectSkipped`。
+- `heal` 使用相同 `AmountExpr`（如 `"2d4 + 2"`），产生 `HealingDone`。
+- `forEach` 保留 `{ over, as, max, actions }`，可遍历已解析的数组（变量用 `$<as>` 引用）；`$area` 等未实现上下文会产出 `EffectSkipped`。
+
+**当前实现范围（Probe/Effect 阶段）**：`damage`、`heal`、`forEach` 与 trigger/ValueExpr/AmountExpr/dice 已实现；区域几何、`applyCondition`、`move`、`attack`、`rollSave`、`modifyResource`、`branch`、`prompt`、`handler`、`emitEvent`、持续时间/叠加与物品内联 actions 仍延后；装备物品 `effectId` 自动挂载已接入。加载器见 `engine/content/effect-loader.ts`。
 
 ---
 
 ## 3. Trigger 语义
 
-> 本节的 `trigger` 枚举是 **Effect 侧的语义标签**；真正的触发条件、AND/OR 组合、变量与事件监听（Probe）见 [TRIGGER_PROBE.md](TRIGGER_PROBE.md)。标签到事件 kind 的映射见 TRIGGER_PROBE §6.1。
+> Trigger 是**一个组合树**，叶子是 trigger probe；不再使用顶部 `events` 门与 `condition` 字段。完整条件语法与 Probe 求值见 [TRIGGER_PROBE.md](TRIGGER_PROBE.md) §3–§5。
 
-| `trigger` | 时机 | 典型用途 |
-|---|---|---|
-| `passive` | 宿主生效期间持续 | 非数值的持续行为；**数值加值优先用 Modifier** |
-| `onEquip` | 物品装备完成后 | 绑定、唤醒、获得临时资源 |
-| `onUnequip` | 物品卸下前 | 解除绑定、移除持续效果 |
-| `onUse` | 主动使用物品/物件 | 药水、卷轴、法杖、杠杆 |
-| `onHit` | 宿主命中目标后 | 火焰剑、毒刃 |
-| `onHitBy` | 宿主被命中后 | 护甲反伤、护盾格挡 |
-| `onTurnStart` | 宿主回合开始 | 持续治疗、资源回复 |
-| `onTurnEnd` | 宿主回合结束 | 持续伤害、倒计时 |
-| `onRoundStart` | 新一轮开始 | 全局光环 |
-| `onRoundEnd` | 本轮结束 | 回合数计时 |
-| `onDamageTaken` | 宿主受到伤害后 | 减伤、反击 |
-| `onOpen` / `onDestroyed` | 物件被打开/摧毁 | 门、宝箱、可破坏物（见 MAP_FORMAT §7.1） |
+### 3.1 树节点
 
-触发顺序（与 `DATA_FORMAT.md` §7.6 一致）：`priority` 降序 → trigger id 字典序 → effects 数组顺序。所有随机走引擎 `rng`。
+```json
+{
+  "trigger": {
+    "op": "all",
+    "args": [
+      { "event": "AttackRolled", "probe": "engine.probe.isHit" },
+      {
+        "event": "AttackRolled",
+        "left": {
+          "probe": {
+            "id": "engine.probe.hpPercent",
+            "args": { "unit": { "ref": "$target" } }
+          }
+        },
+        "cmp": "lte",
+        "right": 50
+      }
+    ]
+  }
+}
+```
 
-- 物品/物件/地图可以使用同一套 trigger 标签；实际订阅由 `Trigger.events` 表达。
-- `onEquip`/`onUnequip` 是物品侧语义；物件/地图用 `onOpen`/`onUse`/`AreaEntered` 等事件。
-- 触发器不匹配时叶子为 false；不要用 `not` 包裹不同事件的叶子（见 TRIGGER_PROBE §3.2）。
+- **组合节点**：`{ "op": "all" | "any", "args": [TriggerNode...] }`、`{ "op": "not", "arg": TriggerNode }`。支持任意层嵌套（加载期限制深度 ≤8、节点 ≤64）。
+- **叶子（trigger probe）**：必须带 `event`（事件 kind 或数组），并可选：
+  - `probe: ProbeRef`：布尔 Probe 为真；`ProbeRef` 可以是 id 字符串或 `{ id, args }`（args 值为 ValueExpr）；
+  - `left` + `cmp`（`eq/neq/lt/lte/gt/gte`）+ `right`：对 ValueExpr 做比较；
+  - 只有 `event`：事件匹配即真（用于 `ItemUsed` 等纯事件触发）。
+- **同一事件上下文**：树在某个事件上求值；叶子 `event` 不匹配 → false。跨事件 AND（如“本轮受过火焰伤害且当前半血”）用 accumulator Probe 表达（见 TRIGGER_PROBE §3.2）。
+- **事件订阅**：每个 Effect 订阅的事件集合 = 所有叶子 `event` 的并集，loader 自动推导；运行时不匹配的事件直接跳过。
+- **求值只读**：`ValueExpr` 与 Probe 只读、不取 RNG；骰子只允许出现在 damage/heal 的 `amount`（AmountExpr）中。
+- **触发顺序**：同事件内 `priority` 降序 → definition id 字典序 → 所属单位顺序 → effects 数组顺序。单个 Effect 每次事件最多执行一次。
+- `not` 的使用约束沿用 TRIGGER_PROBE：只在同一事件的条件下使用，避免叶子事件不匹配被反转为 true。
+- 旧的 trigger 语义标签（`onHit`/`onUse` 等）不再作为 Effect 字段；在 TRIGGER_PROBE §6.1 的映射表指导下写成对应 `event` 叶子（例如 `onHit` → `AttackRolled` + `engine.probe.isHit`）。
 
 ---
 
@@ -132,6 +180,8 @@ Effect 的宿主：
 
 ## 5. 目标与区域
 
+> **实现边界（2026-12-19）**：区域数据 schema 在 `shared/area.ts`，形状→格子的纯几何在 `engine/core/area/`，2024 地图/阵营适配器在 `engine/rulesets/dnd2024/area.ts`；Effect `$area` 动作执行尚未接入，但法术 targeting 与后续地图触发器共用同一几何实现。
+
 | `target` | 含义 |
 |---|---|
 | `self` | Effect 的来源：物品为持有者；物件为交互者/拥有者；法术为施法者；地图级为 `null` |
@@ -149,11 +199,11 @@ AST 内的 `{ "ref": "$self" }` / `$target` / `$source` 与上表配合；物品
 
 ### 5.1 两种区域与挂载规则
 
-- **放置区域**：`MAP_FORMAT.md` §8.1 的 `rect` / `circle`，使用绝对地图坐标；地图触发器与持久地形使用。
+- **放置区域**：`MAP_FORMAT.md` §5 的 `rect` / `circle`，使用绝对地图坐标；地图触发器与持久地形使用。
 - **效果区域**：本节 `point` / `sphere` / `cube` / `cone`，相对 POI；由 Effect 在运行时解析。
 - 二者共享“格中心 POI + 格足迹”约定；`point` ≡ 1×1 `rect`。
 - `Effect.target === "area"` ⇔ `Effect.area` 必须存在；其他 target 时 `area` 禁止出现；action 级不允许 `area`。
-- `Effect.condition` 在区域解析前求值，**不得引用 `$area`**；条件里可用 `inArea` Probe（见 `TRIGGER_PROBE.md` §4、§5.5）。
+- `trigger` 树在事件上下文求值，**不得引用 `$area`**；条件里可用 `inArea` Probe（见 `TRIGGER_PROBE.md` §4、§5.5）。
 - 区域只属于 Effect；`spell` / `trigger` 需要区域时，通过其 Effect 表达。
 
 ### 5.2 `AreaSpec`
@@ -336,8 +386,9 @@ type AreaContext = {
     {
       "op": "damage",
       "target": { "ref": "$unit" },
-      "dice": "8d6",
-      "damageType": "fire"
+      "parts": [
+        { "damageType": "fire", "amount": "8d6" }
+      ]
     }
   ]
 }
@@ -388,7 +439,7 @@ type EffectArea = { anchor: AreaAnchor; spec: AreaSnapshot };
 
 ### 5.12 与地图触发器、`inArea`、`AreaEntered/Left` 的关系
 
-- 放置区域（`rect`/`circle`）与效果区域共用“格中心 POI + 格足迹”约定；地图触发的 `rect`/`circle` 见 `MAP_FORMAT.md` §8.1。
+- 放置区域（`rect`/`circle`）与效果区域共用“格中心 POI + 格足迹”约定；地图触发的 `rect`/`circle` 见 `MAP_FORMAT.md` §5。
 - `engine.probe.inArea` 的 `area` 参数扩展为三类 `AreaQuery`：
 
 ```json
@@ -458,7 +509,7 @@ type EffectArea = { anchor: AreaAnchor; spec: AreaSnapshot };
 ```json
 {
   "id": "psychic-sting",
-  "trigger": "onUse",
+  "trigger": { "event": "ItemUsed" },
   "target": "area",
   "area": {
     "shape": "point",
@@ -475,8 +526,9 @@ type EffectArea = { anchor: AreaAnchor; spec: AreaSnapshot };
         {
           "op": "damage",
           "target": { "ref": "$unit" },
-          "dice": "1d8",
-          "damageType": "psychic"
+          "parts": [
+            { "damageType": "psychic", "amount": "1d8" }
+          ]
         }
       ]
     }
@@ -490,7 +542,7 @@ type EffectArea = { anchor: AreaAnchor; spec: AreaSnapshot };
 ```json
 {
   "id": "fireball-bead",
-  "trigger": "onUse",
+  "trigger": { "event": "ItemUsed" },
   "target": "area",
   "area": {
     "shape": "sphere",
@@ -510,8 +562,9 @@ type EffectArea = { anchor: AreaAnchor; spec: AreaSnapshot };
         {
           "op": "damage",
           "target": { "ref": "$unit" },
-          "dice": "8d6",
-          "damageType": "fire"
+          "parts": [
+            { "damageType": "fire", "amount": "8d6" }
+          ]
         }
       ]
     }
@@ -525,7 +578,7 @@ type EffectArea = { anchor: AreaAnchor; spec: AreaSnapshot };
 ```json
 {
   "id": "thunderwave",
-  "trigger": "onUse",
+  "trigger": { "event": "ItemUsed" },
   "target": "area",
   "area": {
     "shape": "cube",
@@ -544,8 +597,9 @@ type EffectArea = { anchor: AreaAnchor; spec: AreaSnapshot };
         {
           "op": "damage",
           "target": { "ref": "$unit" },
-          "dice": "2d8",
-          "damageType": "thunder"
+          "parts": [
+            { "damageType": "thunder", "amount": "2d8" }
+          ]
         }
       ]
     }
@@ -559,7 +613,7 @@ type EffectArea = { anchor: AreaAnchor; spec: AreaSnapshot };
 ```json
 {
   "id": "burning-hands",
-  "trigger": "onUse",
+  "trigger": { "event": "ItemUsed" },
   "target": "area",
   "area": {
     "shape": "cone",
@@ -580,8 +634,9 @@ type EffectArea = { anchor: AreaAnchor; spec: AreaSnapshot };
         {
           "op": "damage",
           "target": { "ref": "$unit" },
-          "dice": "3d6",
-          "damageType": "fire"
+          "parts": [
+            { "damageType": "fire", "amount": "3d6" }
+          ]
         }
       ]
     }
@@ -634,8 +689,9 @@ type EffectArea = { anchor: AreaAnchor; spec: AreaSnapshot };
 - **内联**：宿主的 `effects[]` 直接写完整定义，适合宿主专属行为。
 - **引用**：宿主的 `effects[]` 写 `{ "effectId": "core.effect.flask_of_fire" }`，引用 `DATA_FORMAT.md` 的 `effect` 内容实体；可附带少量 `overrides`（如 `duration`、`uses`）。
 - 物品/物件/地图都可以使用同一条 `effectId`；不要复制 Effect 定义。
+- **法术的 `effects[]`**：spell clause 可内联 `actions` 或写 `{ effectId }`；引用时只复用该 Effect 的 `actions` payload，**不启用其 `trigger`**，目标/区域/持续/叠加以 spell 为准，见 [SPELL_FORMAT.md](SPELL_FORMAT.md) §6。spell 的施法入口是 VSM 状态检测而非事件 trigger。
 - 校验：每个 effect 条目必须有 `effectId` 或 `actions` 之一，不能两者都为空；引用必须解析到 `kind: "effect"`。
-- 物品的 `effects[]` 挂载说明见 [OBJECT_FORMAT.md](OBJECT_FORMAT.md) §10；物件的 `interactions`/`effectId` 见 [MAP_FORMAT.md](MAP_FORMAT.md) §7.1。
+- 物品的 `effects[]` 挂载说明见 [OBJECT_FORMAT.md](OBJECT_FORMAT.md) §10；物件的 `interactions`/`effectId` 见 [MAP_FORMAT.md](MAP_FORMAT.md) §4.1。
 
 ---
 
@@ -716,9 +772,9 @@ type EffectArea = { anchor: AreaAnchor; spec: AreaSnapshot };
 
 版本：
 
-- 当前内容 `schemaVersion: 2`。
+- 当前内容 `schemaVersion: 7`、`astVersion: 4`。
 - 本轮不修改代码、不升 `schemaVersion`/`PROTOCOL_VERSION`；本文件只是格式设计。
-- 实现区域字段时，内容 `schemaVersion` 2→3、`astVersion` 1→2；本轮不改。
+- 区域/持续时间字段尚未落地；后续扩展时按需继续升版本。
 - 物品自身的校验见 [OBJECT_FORMAT.md](OBJECT_FORMAT.md) §14；物品级 uses 见 [OBJECT_FORMAT.md](OBJECT_FORMAT.md) §10.2。
 
 ---
@@ -756,7 +812,8 @@ type EffectArea = { anchor: AreaAnchor; spec: AreaSnapshot };
 - AST op、值引用、条件、事件、哈希、AST 边界：[DATA_FORMAT.md](DATA_FORMAT.md) §7、§8。
 - TriggerGroup/Probe/事件载荷：[TRIGGER_PROBE.md](TRIGGER_PROBE.md)。
 - 物品 traits/modifiers/装备/容器：[OBJECT_FORMAT.md](OBJECT_FORMAT.md)。
-- 放置物件、地图触发器、Backpack：[MAP_FORMAT.md](MAP_FORMAT.md) §7、§8。
+- 放置物件、地图触发器、Backpack：[MAP_FORMAT.md](MAP_FORMAT.md) §4、§5。
 - 回合/动作/反应时序：[GAME_LOOP.md](GAME_LOOP.md)。
 - 文档索引与落地顺序：[INDEX.md](INDEX.md)。
 - 资源包文件分布、资产键与示例包：[RESOURCE_PACK.md](RESOURCE_PACK.md)。
+- Spell、VSM 施法门槛与环位：[SPELL_FORMAT.md](SPELL_FORMAT.md)。

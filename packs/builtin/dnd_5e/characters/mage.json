@@ -1,0 +1,121 @@
+{
+  "kind": "character",
+  "schemaVersion": 7,
+  "id": "dnd_5e.character.mage",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Mage",
+  "description": "Level 5 wizard template built on the human base body; carries sample spells for combat testing.",
+  "unitId": "dnd_5e.unit.human",
+  "speciesId": "human",
+  "backgroundId": "sage",
+  "classes": [
+    {
+      "classId": "wizard",
+      "subclassId": null,
+      "level": 5
+    }
+  ],
+  "feats": [],
+  "expertise": [],
+  "abilities": {
+    "str": 8,
+    "dex": 14,
+    "con": 14,
+    "int": 16,
+    "wis": 12,
+    "cha": 10
+  },
+  "baseMaxHp": 27,
+  "speed": {
+    "walk": 30,
+    "fly": 0,
+    "swim": 0,
+    "climb": 0,
+    "burrow": 0,
+    "hover": false
+  },
+  "tags": [
+    "human"
+  ],
+  "saveProficiencies": [
+    "int",
+    "wis"
+  ],
+  "skillProficiencies": [
+    {
+      "skill": "arcana",
+      "proficient": true,
+      "expertise": false
+    },
+    {
+      "skill": "investigation",
+      "proficient": true,
+      "expertise": false
+    }
+  ],
+  "armorProficiencies": [],
+  "weaponProficiencies": [
+    "simple"
+  ],
+  "equipment": [
+    {
+      "slot": "ring1",
+      "itemId": "dnd_5e.item.ring_of_protection"
+    }
+  ],
+  "backpack": {
+    "capacity": {
+      "slots": 20,
+      "maxWeightLb": 300
+    },
+    "entries": [
+      {
+        "itemId": "dnd_5e.item.potion_of_healing",
+        "quantity": 1
+      }
+    ]
+  },
+  "spellcasting": {
+    "sources": [
+      {
+        "classId": "wizard",
+        "ability": "int",
+        "known": [
+          "dnd_5e.spell.fire_bolt",
+          "dnd_5e.spell.chromatic_orb",
+          "dnd_5e.spell.cure_wounds",
+          "dnd_5e.spell.fireball"
+        ],
+        "prepared": [
+          "dnd_5e.spell.fire_bolt",
+          "dnd_5e.spell.chromatic_orb",
+          "dnd_5e.spell.cure_wounds",
+          "dnd_5e.spell.fireball"
+        ]
+      }
+    ],
+    "slots": [
+      {
+        "id": "class.wizard",
+        "classId": "wizard",
+        "recharge": "longRest",
+        "levels": [
+          {
+            "level": 1,
+            "max": 4
+          },
+          {
+            "level": 2,
+            "max": 3
+          },
+          {
+            "level": 3,
+            "max": 2
+          }
+        ]
+      }
+    ]
+  },
+  "resources": []
+}

@@ -1,0 +1,179 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import {
+  loadCharacterRegistryFromDirectory,
+  loadUnitRegistryFromDirectory,
+} from './actor-loader.ts';
+import { loadCampaignRegistryFromDirectory } from './campaign-loader.ts';
+import { loadEffectRegistryFromDirectory, type LoadEffectsOptions } from './effect-loader.ts';
+import { loadItemRegistryFromDirectory } from './item-loader.ts';
+import { loadMapRegistryFromDirectory } from './map-loader.ts';
+import {
+  createObjectRegistry,
+  loadObjectDefinitionsFromDirectory,
+  ObjectLoadError,
+} from './object-loader.ts';
+import { loadSpellRegistryFromDirectory } from './spell-loader.ts';
+import type {
+  CharacterRegistry,
+  ItemRegistry,
+  UnitRegistry,
+} from '../core/actors/contract.ts';
+import type { CampaignRegistry } from '../core/campaigns/contract.ts';
+import type { EffectRegistry } from '../core/effects/contract.ts';
+import type { MapRegistry } from '../core/map/contract.ts';
+import type { SpellRegistry } from '../core/spells/contract.ts';
+import type { ObjectDefinition } from '../../shared/object.ts';
+import type { ObjectRegistry } from './object-loader.ts';
+
+export interface PackContent {
+  effects: EffectRegistry;
+  items: ItemRegistry;
+  units: UnitRegistry;
+  characters: CharacterRegistry;
+  spells: SpellRegistry;
+  objects: ObjectRegistry;
+  maps: MapRegistry;
+  campaigns: CampaignRegistry;
+}
+
+export interface LoadPackContentOptions extends LoadEffectsOptions {
+  /** 已安装资源包 id → version；缺省只含当前 pack。 */
+  installedPacks?: ReadonlyMap<string, string>;
+}
+
+export const BUILTIN_PACK_DIR = fileURLToPath(
+  new URL('../../packs/builtin/dnd_5e', import.meta.url),
+);
+
+function readPackIdentity(packDirectory: string): {
+  id: string | null;
+  version: string | null;
+} {
+  try {
+    const raw = JSON.parse(readFileSync(join(packDirectory, 'pack.json'), 'utf8')) as {
+      id?: unknown;
+      version?: unknown;
+    };
+    return {
+      id: typeof raw.id === 'string' ? raw.id : null,
+      version: typeof raw.version === 'string' ? raw.version : null,
+    };
+  } catch {
+    return { id: null, version: null };
+  }
+}
+
+function checkBackpackItemRefs(
+  definition: ObjectDefinition,
+  itemIds: ReadonlySet<string>,
+  effectIds: ReadonlySet<string>,
+  errors: string[],
+): void {
+  const visit = (
+    backpack: NonNullable<ObjectDefinition['backpack']>,
+    path: string,
+  ): void => {
+    backpack.entries.forEach((entry, index) => {
+      if (!itemIds.has(entry.itemId)) {
+        errors.push(`${path}.entries[${index}].itemId: unknown item ${entry.itemId}`);
+      }
+      if (entry.container) {
+        visit(entry.container, `${path}.entries[${index}].container`);
+      }
+    });
+  };
+  if (definition.backpack) {
+    visit(definition.backpack, `${definition.id}.backpack`);
+  }
+  (definition.interactions ?? []).forEach((interaction, index) => {
+    if (!effectIds.has(interaction.effectId)) {
+      errors.push(
+        `${definition.id}.interactions[${index}].effectId: unknown effect ${interaction.effectId}`,
+      );
+    }
+  });
+}
+
+/**
+ * 读取一个内容包的 Effect/物品/角色/法术/物件/地图/campaign，并做跨实体引用校验。
+ * 读文件只发生在 engine/content；规则集与核心循环只接收注册表。
+ */
+export function loadPackContent(
+  packDirectory: string,
+  options: LoadPackContentOptions = {},
+): PackContent {
+  const effects = loadEffectRegistryFromDirectory(
+    join(packDirectory, 'effects'),
+    options,
+  );
+  const items = loadItemRegistryFromDirectory(join(packDirectory, 'items'), {
+    effects,
+  });
+  const itemIds = new Set(items.ids());
+  const itemTags = new Map<string, Set<string>>();
+  for (const id of items.ids()) {
+    const item = items.get(id);
+    itemTags.set(id, new Set(item?.tags ?? []));
+  }
+
+  const spells = loadSpellRegistryFromDirectory(join(packDirectory, 'spells'), {
+    effects,
+    itemIds,
+    itemTags,
+  });
+
+  const units = loadUnitRegistryFromDirectory(join(packDirectory, 'units'), {
+    items,
+    spells,
+  });
+  const characters = loadCharacterRegistryFromDirectory(
+    join(packDirectory, 'characters'),
+    { items, spells },
+    units,
+  );
+
+  const objectDefinitions = loadObjectDefinitionsFromDirectory(
+    join(packDirectory, 'objects'),
+  );
+  const effectIds = new Set(effects.ids());
+  const errors: string[] = [];
+  for (const definition of objectDefinitions) {
+    checkBackpackItemRefs(definition, itemIds, effectIds, errors);
+  }
+  if (errors.length > 0) {
+    throw new ObjectLoadError(errors);
+  }
+  const objects = createObjectRegistry(objectDefinitions);
+
+  const refs = new Set<string>([...units.ids(), ...characters.ids()]);
+  const maps = loadMapRegistryFromDirectory(join(packDirectory, 'maps'), {
+    objects,
+    refs,
+  });
+
+  const identity = readPackIdentity(packDirectory);
+  const installedPacks = new Map<string, string>(options.installedPacks ?? []);
+  if (identity.id && identity.version) {
+    installedPacks.set(identity.id, identity.version);
+  }
+  const campaigns = loadCampaignRegistryFromDirectory(
+    join(packDirectory, 'campaigns'),
+    {
+      maps,
+      units,
+      characters,
+      installedPacks,
+    },
+  );
+
+  return { effects, items, units, characters, spells, objects, maps, campaigns };
+}
+
+export function loadBuiltinContent(
+  options: LoadPackContentOptions = {},
+): PackContent {
+  return loadPackContent(BUILTIN_PACK_DIR, options);
+}

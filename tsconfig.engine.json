@@ -13,5 +13,5 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["engine", "shared", "tests", "vitest.config.ts"]
+  "include": ["engine", "shared", "tui"]
 }

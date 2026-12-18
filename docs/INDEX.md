@@ -18,14 +18,16 @@
 ## 1. 这份文档怎么用
 
 - **新读者**：按 §3 的阅读顺序读；先读 HANDOFF 的契约，再读具体格式。
-- **引擎实现者**：按 §4 的 Stage 0–4 推进；每阶段先读源文档，再写 schema/loader/解释器/测试。
-- **内容作者（物品）**：先读 [EFFECT_FORMAT.md](EFFECT_FORMAT.md)，再读 [OBJECT_FORMAT.md](OBJECT_FORMAT.md)，最后看 [MAP_FORMAT.md](MAP_FORMAT.md) §7.1/§7.3。
+- **引擎实现者**：按 §4 的 Stage 0–4 推进；每阶段先读源文档，再写 schema/loader/解释器，并用 TUI 观察行为。
+- **内容作者（物品）**：先读 [EFFECT_FORMAT.md](EFFECT_FORMAT.md)，再读 [OBJECT_FORMAT.md](OBJECT_FORMAT.md)，最后看 [MAP_FORMAT.md](MAP_FORMAT.md) §4.1/§4.4。
+- **法术作者**：先读 [EFFECT_FORMAT.md](EFFECT_FORMAT.md) 与 [SPELL_FORMAT.md](SPELL_FORMAT.md)，再核对 [GAME_LOOP.md](GAME_LOOP.md) §2.5 的施法约束。
+- **战役作者**：先读 [CAMPAIGN_FORMAT.md](CAMPAIGN_FORMAT.md)，再读 [DATA_FORMAT.md](DATA_FORMAT.md)、[MAP_FORMAT.md](MAP_FORMAT.md) 与角色/怪物内容格式。
 - **地图作者**：先读 [DATA_FORMAT.md](DATA_FORMAT.md) 与 [EFFECT_FORMAT.md](EFFECT_FORMAT.md) §5，再读 [OBJECT_FORMAT.md](OBJECT_FORMAT.md) 与 [MAP_FORMAT.md](MAP_FORMAT.md)。
 - **UI**：读 [GAME_LOOP.md](GAME_LOOP.md) §9/§10 与 `shared/protocol.ts`；UI 不推导规则。
 
 规则：
 
-- **schema 只在一处定义**；其他文档链接，不复制。Effect 只在 [EFFECT_FORMAT.md](EFFECT_FORMAT.md)；Backpack 只在 [MAP_FORMAT.md](MAP_FORMAT.md) §7.3；区域几何只在 [EFFECT_FORMAT.md](EFFECT_FORMAT.md) §5。
+- **schema 只在一处定义**；其他文档链接，不复制。Effect 只在 [EFFECT_FORMAT.md](EFFECT_FORMAT.md)；Backpack 只在 [MAP_FORMAT.md](MAP_FORMAT.md) §4.4；区域几何只在 [EFFECT_FORMAT.md](EFFECT_FORMAT.md) §5。
 - 文档冲突时以 [HANDOFF.md](../HANDOFF.md) 为准；修改文档时同步 [PROJECT_MAP.md](../PROJECT_MAP.md)、本索引与 HANDOFF §15。
 
 ---
@@ -36,14 +38,17 @@
 |---|---|---|---|
 | [INDEX.md](INDEX.md) | 本文件：入口、顺序、门禁 | 导航 | 先读；实现前查阶段 |
 | [HANDOFF.md](../HANDOFF.md) | 架构决策、跨端契约、不变量 | 唯一事实来源 | §5 协议、§7 内容/规则、§8 不变量；任何实现前 |
-| [DATA_FORMAT.md](DATA_FORMAT.md) | 包结构、实体种类、ID/信封、JSON AST、loader/hash | 部分定稿；loader 未实现 | §4–§8、§11；Stage 0 |
+| [DATA_FORMAT.md](DATA_FORMAT.md) | 包结构、实体种类、ID/信封、JSON AST、loader/hash | 部分定稿；effect/spell/map/object loader 已落地 | §4–§8、§11；Stage 0 |
 | [RESOURCE_PACK.md](RESOURCE_PACK.md) | 资源包文件分布、元素组织、资产命名、示例包、作者流程 | 布局指南；示例包已创建 | §2–§7；包作者/Stage 0 |
-| [TRIGGER_PROBE.md](TRIGGER_PROBE.md) | Trigger 树、条件语法、Probe、事件接口 | 设计稿 | §2–§11；Stage 1 |
-| [EFFECT_FORMAT.md](EFFECT_FORMAT.md) | Effect、触发、持续、目标/区域、叠加、EffectInstance | 设计稿 | §1–§10；Stage 2 |
-| [OBJECT_FORMAT.md](OBJECT_FORMAT.md) | 物品、装备槽、traits、modifiers、物品侧 effects 挂载 | 设计稿；profiles 已存在 | §1–§10；Stage 3 |
-| [MAP_FORMAT.md](MAP_FORMAT.md) | 分层地图、tile、放置物件、Backpack、区域触发器、portal | 设计稿；代码硬编码 12×12 | §2–§13；Stage 3/4 |
-| [GAME_LOOP.md](GAME_LOOP.md) | 核心循环、动作经济、反应/Prompt、同步契约 | 设计稿；最小循环已实现 | §3–§10；横切 |
-| [PROJECT_MAP.md](../PROJECT_MAP.md) | 目录、数据流、测试与脚本 | 维护中 | 找代码/测试落点 |
+| [TRIGGER_PROBE.md](TRIGGER_PROBE.md) | Trigger 树、条件语法、Probe、事件接口 | 部分实现（Probe 运行时已落地） | §2–§11；Stage 1 |
+| [EFFECT_FORMAT.md](EFFECT_FORMAT.md) | Effect、触发、持续、目标/区域、叠加、EffectInstance | 部分实现（trigger 树/damage 分段/基础动作） | §1–§10；Stage 2 |
+| [OBJECT_FORMAT.md](OBJECT_FORMAT.md) | 物品、装备槽、traits、modifiers、物品侧 effects 挂载；放置物件见 MAP_FORMAT | 设计稿；profiles 与 object loader 已存在 | §1–§10；Stage 3 |
+| [MAP_FORMAT.md](MAP_FORMAT.md) | base+overlays 地图、边界墙、放置物件、RLE `.tiles`、Backpack/触发器/portal | 部分实现（地图/物件/阻挡/二进制已落地） | §1–§7；Stage 3/4 |
+| [SPELL_FORMAT.md](SPELL_FORMAT.md) | spell 内容、VSM、targeting、effects、ScaledAmount、环位池、CastSpell | 已实现子集（CastSpell/环位/攻击/豁免/区域；专注与反应未实现） | §1–§10；Stage 2/3 |
+| [CAMPAIGN_FORMAT.md](CAMPAIGN_FORMAT.md) | campaign 清单：玩家/敌人/地图/requirements/下载项与开局映射 | 已实现子集（loader/registry/开局） | §1–§9；Stage 4/开局 |
+| [GAME_LOOP.md](GAME_LOOP.md) | 核心循环、动作经济、反应/Prompt、同步契约 | 设计稿；通用循环/生命周期已实现 | §3–§10；横切 |
+| [RULESETS.md](RULESETS.md) | 规则集边界、通用战斗进程契约、新增规则集 | 已落地最小子集 | 实现规则/接入 Probe/Effect 前 |
+| [PROJECT_MAP.md](../PROJECT_MAP.md) | 目录、数据流、观测与脚本 | 维护中 | 找代码/观测落点 |
 | [CLAUDE.md](../CLAUDE.md) | Claude Code 项目摘要与硬规则 | 维护中 | 每次会话 |
 | [SETUP.md](../SETUP.md) | 环境、镜像、验证清单、常见坑 | 可用 | 首次搭环境 |
 | [README.md](../README.md) | 项目门面/快速开始 | 可用 | 对外介绍 |
@@ -60,15 +65,18 @@
 4. [RESOURCE_PACK.md](RESOURCE_PACK.md) §2–§6（包布局与示例）
 5. [TRIGGER_PROBE.md](TRIGGER_PROBE.md) §2–§7
 6. [EFFECT_FORMAT.md](EFFECT_FORMAT.md) §1–§10
-7. [OBJECT_FORMAT.md](OBJECT_FORMAT.md) §1–§10
-8. [MAP_FORMAT.md](MAP_FORMAT.md) §2–§13
-9. [GAME_LOOP.md](GAME_LOOP.md) §3–§10
+7. [SPELL_FORMAT.md](SPELL_FORMAT.md) §1–§8
+8. [OBJECT_FORMAT.md](OBJECT_FORMAT.md) §1–§10
+9. [MAP_FORMAT.md](MAP_FORMAT.md) §1–§7
+10. [GAME_LOOP.md](GAME_LOOP.md) §3–§10
+11. [RULESETS.md](RULESETS.md)
 
 ### 3.2 按角色
 
 | 角色 | 读什么 | 重点 |
 |---|---|---|
 | 资源包作者 | RESOURCE_PACK → DATA_FORMAT §4–§5 → 各 kind 文档 | 目录/资产键/manifest/ID/覆盖；先看示例包 |
+| 法术作者 | EFFECT_FORMAT → SPELL_FORMAT → GAME_LOOP §2.5 | VSM 组件、targeting、effects[] 组合、升环缩放、环位 |
 | 物品作者 | EFFECT_FORMAT → OBJECT_FORMAT → MAP_FORMAT §7.1/§7.3 | effects[] 挂载、traits/modifiers、容器/Backpack |
 | 物件/地图作者 | DATA_FORMAT → EFFECT_FORMAT §5 → OBJECT_FORMAT → MAP_FORMAT | object kind、placement、区域触发器、Backpack |
 | 引擎 | HANDOFF §5/§7/§8 → DATA_FORMAT → Stage 1–4 文档 → GAME_LOOP | 纯函数、schema/loader、状态/协议、确定性 |
@@ -95,18 +103,18 @@
 | Stage | 名称 | 源文档 | 目标 | 出口标准 |
 |---|---|---|---|---|
 | 0 | 内容基底 | [DATA_FORMAT.md](DATA_FORMAT.md) §4–§8、§11；[RESOURCE_PACK.md](RESOURCE_PACK.md) §2–§6 | manifest/信封/ID/AST/loader/registry/hash；以 `packs/builtin/dnd_5e/` 为 fixture | 内容可加载、校验、哈希；无玩法 |
-| 1 | Probe | [TRIGGER_PROBE.md](TRIGGER_PROBE.md) §2–§11；DATA_FORMAT §7.4 | 事件、TriggerGroup、Probe（query/computed/accumulator）、内置 Probe、事件载荷 | 条件/事件可确定性求值；单测 |
+| 1 | Probe | [TRIGGER_PROBE.md](TRIGGER_PROBE.md) §2–§11；DATA_FORMAT §7.4 | Probe（query/computed/accumulator）运行时/Bus、内置 Probe、事件载荷 | ProbeBus 已落地；`npm run smoke:probe` 验证；TriggerGroup/Effect 仍待 Stage 2 |
 | 2 | Effect | [EFFECT_FORMAT.md](EFFECT_FORMAT.md)；DATA_FORMAT §7.3；TRIGGER_PROBE | Effect schema、持续时间、叠加、目标/区域、`EffectInstance`、AST 解释器 | onHit/onUse 效果可结算；区域可用；单测 |
-| 3 | Object | [OBJECT_FORMAT.md](OBJECT_FORMAT.md)；[MAP_FORMAT.md](MAP_FORMAT.md) §7.1/§7.3 | 物品 traits/modifiers/装备/容器/Backpack + 放置物件内容（object kind/Backpack） | 物品兼容 gate；item/object 共享 Effect/Backpack |
-| 4 | Map | [MAP_FORMAT.md](MAP_FORMAT.md) §2–§6、§7.2、§8–§13 | 层/地面/墙/placement/区域触发器/MapState/portal/寻路 | 地图加载并放置 object；区域可用 |
-| 横切 | GAME_LOOP | [GAME_LOOP.md](GAME_LOOP.md)；HANDOFF §5/§7 | 先攻/回合/Command/legal/Prompt/动作/反应 | 回合/动作/反应测试；金标 |
+| 3 | Object | [OBJECT_FORMAT.md](OBJECT_FORMAT.md)；[MAP_FORMAT.md](MAP_FORMAT.md) §4.1/§4.4 | 物品 traits/modifiers/装备/容器/Backpack + 放置物件内容（object kind/Backpack） | 物品兼容 gate；item/object 共享 Effect/Backpack |
+| 4 | Map | [MAP_FORMAT.md](MAP_FORMAT.md) §1–§7 | 层/地面/墙/placement/区域触发器/MapState/portal/寻路 | 地图加载并放置 object；区域可用 |
+| 横切 | GAME_LOOP | [GAME_LOOP.md](GAME_LOOP.md)；HANDOFF §5/§7 | 先攻/回合/Command/legal/Prompt/动作/反应 | 回合/动作/反应可在 TUI 观察到；类型检查通过 |
 
 ### 4.3 并行/后置
 
 以下不在物品兼容的关键路径上，可并行或后置：
 
 - `unit`/`character` 内容 schema（运行时分层已实现；内容加载器后续）。
-- `spell`/`condition` 内部属性（Effect/Trigger 已用 ID 引用；内容 schema 后续）。
+- `condition` 内部属性（内容 schema 后续）；`spell` 内容与施法子集已实现（见 [SPELL_FORMAT.md](SPELL_FORMAT.md)）。
 - 主题/资源、隐藏信息/战争迷雾、AI、网络延迟补偿、`.tiles` 编解码、地图编辑器。
 - 掩体/LOS、困难地形、飞行/骑乘等复杂规则。
 
@@ -132,10 +140,11 @@ INDEX（入口）
 |---|---|---|
 | 内容信封/ID/AST | [DATA_FORMAT.md](DATA_FORMAT.md) §5、§7 | 所有 kind |
 | Trigger/Probe | [TRIGGER_PROBE.md](TRIGGER_PROBE.md) | Effect/Object/Map |
-| Effect/AreaSpec/EffectInstance | [EFFECT_FORMAT.md](EFFECT_FORMAT.md) | Item/Object/Map/GAME_LOOP |
-| Backpack/BackpackEntry | [MAP_FORMAT.md](MAP_FORMAT.md) §7.3 | Item 容器 / Object |
+| Effect/AreaSpec/EffectInstance | [EFFECT_FORMAT.md](EFFECT_FORMAT.md) | Item/Object/Map/Spell/GAME_LOOP |
+| Spell/VSM/ScaledAmount/SpellSlotPool | [SPELL_FORMAT.md](SPELL_FORMAT.md) | Character 内容 / Spell loader / GAME_LOOP / UI |
+| Backpack/BackpackEntry | [MAP_FORMAT.md](MAP_FORMAT.md) §4.4 | Item 容器 / Object |
 | `DerivedSheet` | DATA_FORMAT/HANDOFF | UI/协议 |
-| 地图 placement/区域触发器 | [MAP_FORMAT.md](MAP_FORMAT.md) §7.2/§8 | Map/UI |
+| 地图 placement/区域触发器 | [MAP_FORMAT.md](MAP_FORMAT.md) §4.2/§8 | Map/UI |
 
 > `Backpack` 的规范位置在 MAP_FORMAT §7.3，但它属于 **Stage 3 Object** 的前置 schema：Object 阶段先实现/消费，Map 阶段只负责 placement。不要另写一份物品 Backpack。
 
@@ -182,17 +191,17 @@ INDEX（入口）
 | Stage | 建议代码落点（现有/计划） | 交付物 | 通过标准 | 版本门槛 |
 |---|---|---|---|---|
 | 0 基底 | `shared/content/{manifest,envelope,ast}.ts`；`engine/content/{loader,registry,hash}.ts` | manifest/信封/ID/AST/loader/hash | 内容加载/校验/哈希；错误报告；无玩法 | 内容 `schemaVersion`/`astVersion` 基线 |
-| 1 Probe | `shared/state.ts` 事件；`engine/effects`/probes（计划） | TriggerGroup、Probe 三型、内置 Probe、事件载荷 | 条件/accumulator 确定性；单测；事件字段足够 | 内容/ast；必要时 state |
+| 1 Probe | `shared/probe.ts`；`engine/core/probes/`；`engine/rulesets/dnd2024/probes/` | Probe 三型（query/computed/accumulator）、ProbeBus、内置 Probe、事件载荷 | accumulator 确定性；`npm run smoke:probe`；TUI 观察 | state（probes/probeSeq）；protocol |
 | 2 Effect | `shared/content/kinds/effect.ts`；`engine/effects/interpreter.ts`；`shared/state.ts` `EffectInstance` | Effect schema、持续、叠加、目标/区域、解释器 | onHit/onUse/区域；`EffectInstance`；Prompt；单测 | content/ast；state；protocol |
 | 3 Object | `shared/content/kinds/{item,object}.ts`；`shared/state.ts` Backpack/`WorldObjectCore`；`engine/core/equipment.ts` | item/object 内容、装备、容器/Backpack | 物品兼容 gate；item/object 共享 Effect/Backpack | content；state；protocol |
 | 4 Map | `shared/content/kinds/map.ts`；`engine/content/map-loader.ts`；`engine/core/{map,grid}.ts`；`MapState` | 层/tile/墙/placement/区域/portal | 地图加载；object 放置；区域触发；单测 | content；state（MapState/Position.z）；protocol；`.tiles` |
-| 横切 GAME_LOOP | `engine/core/{turn,apply,legal,opportunity}.ts`；`shared/state.ts`；`shared/protocol.ts`；UI | Command/legal/Prompt/动作/反应 | 回合/动作/反应测试；金标；UI 输入锁 | state；protocol |
+| 横切 GAME_LOOP | `engine/core/loop/`、`engine/rulesets/dnd2024/`；`shared/state.ts`；`shared/protocol.ts`；UI/TUI | Command/legal/Prompt/动作/反应 | TUI 观察回合/动作/反应；UI 输入锁 | state；protocol |
 
 DoD（每阶段）：
 
 - 文档已更新（本 INDEX、PROJECT_MAP、HANDOFF §15）。
 - zod schema + 加载期校验 + 引用完整性。
-- 单测/属性测试/（适用时）金标；`npm run typecheck && npm run test`。
+- `npm run typecheck`；用 `npm run tui`（或 `--plain`）实际观察该阶段的事件、快照与合法动作（测试集已按用户要求移除）。
 - **无重复 schema/引擎**：Effect 只在 EFFECT_FORMAT；Backpack 只在 MAP_FORMAT §7.3；区域几何只在 EFFECT_FORMAT §5。
 - 版本按阶段统一升；不跨阶段顺手改 `PROTOCOL_VERSION`/`schemaVersion`。
 
@@ -203,32 +212,36 @@ DoD（每阶段）：
 **已实现**
 
 - 运行时属性分层：`GameObjectCore → EntityCore → CharacterCore`（WorldObject 预留）、`engine/core/derive/`、`DerivedSheet`。
-- 最小战斗循环：先攻、布尔行动经济、Move/Attack/EndTurn、借机攻击；协议 v4、状态 schemaVersion 3。
+- 战斗循环：先攻、布尔行动经济、Move/Attack/EndTurn/CastSpell、借机攻击与施法子集；协议 v9、状态 schemaVersion 7、RULES_VERSION 7。
+- 事件监听 Probe 运行时：`shared/probe.ts`、`engine/core/probes/`、2024 内置 query/computed/accumulator 定义。
+- Effect trigger 组合树与 damage 分数组、loader（`engine/content/effect-loader.ts`）与 2024 执行器（`engine/rulesets/dnd2024/effects/`）；`npm run smoke:effect`。
+- 地图 base+overlays 作者格式、边界墙平面、object loader/实例、规则集地图读取与寻路阻挡、RLE `.tiles` 二进制编解码与 `scripts/map-tiles.mjs`；`npm run smoke:map`。
+- 法术 schema/loader/registry、`CastSpell`、环位/VSM/legal spellOptions、法术攻击/豁免、区域/升环；通用 `engine/core/dice/` 与 `engine/core/area/`；`npm run smoke:spell`、`npm run smoke:spellcast`。
+- item/unit/character 内容 loader 与 2024 角色实例化（玩家=character、敌人=unit）；`campaigns/*.json` campaign loader、requirements 读取与 campaign 开局（本地房间默认），`npm run smoke:campaign`。
+- 通用战斗进程与 2024 规则集隔离：`engine/core/loop` + `engine/rulesets/dnd2024`（见 RULESETS.md）。
 - 可玩 UI/Tauri/联机冒烟。
-- **示例 resourcepack**：`packs/builtin/dnd_5e/`（22 实体 + 15 资产引用）+ `npm run validate:pack`；布局见 [RESOURCE_PACK.md](RESOURCE_PACK.md)。
+- **示例 resourcepack**：`packs/builtin/dnd_5e/`（28 实体 + 15 资产引用，schemaVersion 7 / astVersion 4）+ `npm run validate:pack`；含示例法师、4 个法术、3 个哥布林、火焰长剑 Effect；布局见 [RESOURCE_PACK.md](RESOURCE_PACK.md)。
 
 **未实现**
 
-- 内容 schema/加载器、AST 解释器、Probe/Effect 运行时。
-- 物品内容 schema、放置物件实例化、地图加载/MapState/寻路。
+- 法术专注/持续时间、Counterspell/Shield 反应窗口、材料库存与先天施法（[SPELL_FORMAT.md](SPELL_FORMAT.md)）。
+- 完整内容包加载器/物品与角色内容 loader、Trigger 触发式内容、Effect 区域/持续时间。
+- 多层地图移动/portal、区域触发器、门/宝箱交互与 Backpack 运行期、对象受击破坏。
 - 完整 GAME_LOOP（计数经济、附赠/额外动作、施法、反应/Ready、通用 Prompt）。
 - 隐藏信息、AI、主题、发布版 SEA 打包。
 
 **建议下一步**
 
-1. **Stage 0**：manifest/信封/ID/AST/loader/registry/hash。
-2. **Stage 1**：TriggerGroup/Probe/事件载荷；先冻结“何时/是否触发”。
-3. **Stage 2**：Effect schema/解释器/EffectInstance/区域；用最小物品验证 onHit/onUse。
-4. **Stage 3**：item/object/Backpack；跑物品兼容 fixtures。
-5. **Stage 4**：map placement/区域/MapState；最后接完整循环。
-
-不建议先做 Map 或先做完整物品：会迫使 Effect/Backpack/触发器返工。
+1. **Stage 0**：正式 pack/registry/overrides 加载器；unit/character/item 内容 loader 接入现有战斗。
+2. **Stage 2 余项**：Effect 区域/持续时间、完整动作目录；装备物品 Effect 自动挂载已实现。
+3. **Stage 3 余项**：门/宝箱交互命令、对象受击破坏、Backpack 运行期。
+4. **Stage 4 余项**：多层移动/portal、区域触发器、完整 GAME_LOOP 与 UI 按地图投影渲染。
 
 ---
 
 ## 9. 文档纪律
 
-- **单一来源**：Effect 只在 [EFFECT_FORMAT.md](EFFECT_FORMAT.md)；物品 traits 只在 [OBJECT_FORMAT.md](OBJECT_FORMAT.md)；Backpack 只在 [MAP_FORMAT.md](MAP_FORMAT.md) §7.3；区域几何只在 [EFFECT_FORMAT.md](EFFECT_FORMAT.md) §5。
+- **单一来源**：Effect 只在 [EFFECT_FORMAT.md](EFFECT_FORMAT.md)；Spell 与环位只在 [SPELL_FORMAT.md](SPELL_FORMAT.md)；物品 traits 只在 [OBJECT_FORMAT.md](OBJECT_FORMAT.md)；Backpack 只在 [MAP_FORMAT.md](MAP_FORMAT.md) §4.4；区域几何只在 [EFFECT_FORMAT.md](EFFECT_FORMAT.md) §5。
 - **链接不复制**：其他文档用链接与短摘要，不复制长表格/schema。
 - **变更同步**：文档新增/移动/职责变化 → 同一次更新本 INDEX、[PROJECT_MAP.md](../PROJECT_MAP.md)、交叉链接、HANDOFF §15。
 - **历史记录**：HANDOFF §15 的旧 `OBJECT_FORMAT §10` 行保留为历史；当前 Effect 规范以 EFFECT_FORMAT 为准。
@@ -240,6 +253,7 @@ DoD（每阶段）：
 
 - 契约/不变量：[HANDOFF.md](../HANDOFF.md) §5、§7、§8。
 - 资源包布局/示例：[RESOURCE_PACK.md](RESOURCE_PACK.md)。
+- Spell 与环位：[SPELL_FORMAT.md](SPELL_FORMAT.md)。
 - 目录/状态：[PROJECT_MAP.md](../PROJECT_MAP.md)。
 - 项目门面：[README.md](../README.md)。
 - 环境：[SETUP.md](../SETUP.md)。

@@ -1,15 +1,16 @@
 {
   "kind": "effect",
-  "schemaVersion": 2,
+  "schemaVersion": 7,
   "id": "dnd_5e.effect.fireball_bead",
   "version": 1,
   "ruleset": "2024",
   "name": "Fireball Bead",
   "description": "Detonates in a 20-foot-radius sphere for 8d6 fire damage.",
-  "trigger": "onUse",
+  "trigger": {
+    "event": "ItemUsed"
+  },
   "target": "area",
   "priority": 0,
-  "condition": null,
   "area": {
     "shape": "sphere",
     "origin": {
@@ -37,8 +38,12 @@
           "target": {
             "ref": "$unit"
           },
-          "dice": "8d6",
-          "damageType": "fire"
+          "parts": [
+            {
+              "damageType": "fire",
+              "amount": "8d6"
+            }
+          ]
         }
       ]
     }

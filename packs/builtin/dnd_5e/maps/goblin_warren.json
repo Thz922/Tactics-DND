@@ -1,6 +1,6 @@
 {
   "kind": "map",
-  "schemaVersion": 2,
+  "schemaVersion": 7,
   "id": "dnd_5e.map.goblin_warren",
   "version": 1,
   "ruleset": "2024",
@@ -70,145 +70,118 @@
       "heightFt": 12,
       "elevationFt": 0,
       "ground": {
-        "encoding": "rle",
-        "data": [
-          [
-            2,
-            13
-          ],
-          [
-            0,
-            10
-          ],
-          [
-            2,
-            2
-          ],
-          [
-            0,
-            10
-          ],
-          [
-            2,
-            2
-          ],
-          [
-            0,
-            10
-          ],
-          [
-            2,
-            2
-          ],
-          [
-            0,
-            10
-          ],
-          [
-            2,
-            2
-          ],
-          [
-            0,
-            10
-          ],
-          [
-            2,
-            2
-          ],
-          [
-            0,
-            10
-          ],
-          [
-            2,
-            2
-          ],
-          [
-            0,
-            4
-          ],
-          [
-            1,
-            2
-          ],
-          [
-            0,
-            4
-          ],
-          [
-            2,
-            2
-          ],
-          [
-            0,
-            4
-          ],
-          [
-            1,
-            2
-          ],
-          [
-            0,
-            4
-          ],
-          [
-            2,
-            2
-          ],
-          [
-            0,
-            10
-          ],
-          [
-            2,
-            2
-          ],
-          [
-            0,
-            10
-          ],
-          [
-            2,
-            13
-          ]
+        "base": "stone",
+        "overlays": [
+          {
+            "from": [
+              0,
+              0
+            ],
+            "to": [
+              11,
+              0
+            ],
+            "tile": "wall"
+          },
+          {
+            "from": [
+              0,
+              11
+            ],
+            "to": [
+              11,
+              11
+            ],
+            "tile": "wall"
+          },
+          {
+            "from": [
+              0,
+              1
+            ],
+            "to": [
+              0,
+              10
+            ],
+            "tile": "wall"
+          },
+          {
+            "from": [
+              11,
+              1
+            ],
+            "to": [
+              11,
+              10
+            ],
+            "tile": "wall"
+          },
+          {
+            "from": [
+              5,
+              7
+            ],
+            "to": [
+              6,
+              8
+            ],
+            "tile": "rubble"
+          }
         ]
       },
       "walls": {
-        "N": {
-          "encoding": "rle",
-          "data": [
-            [
-              0,
-              144
-            ]
+        "horizontal": {
+          "base": "none",
+          "overlays": [
+            {
+              "from": [
+                0,
+                0
+              ],
+              "to": [
+                11,
+                0
+              ],
+              "wall": "stone_full"
+            },
+            {
+              "from": [
+                0,
+                12
+              ],
+              "to": [
+                11,
+                12
+              ],
+              "wall": "stone_full"
+            }
           ]
         },
-        "E": {
-          "encoding": "rle",
-          "data": [
-            [
-              0,
-              144
-            ]
-          ]
-        },
-        "S": {
-          "encoding": "rle",
-          "data": [
-            [
-              0,
-              144
-            ]
-          ]
-        },
-        "W": {
-          "encoding": "rle",
-          "data": [
-            [
-              0,
-              144
-            ]
+        "vertical": {
+          "base": "none",
+          "overlays": [
+            {
+              "from": [
+                0,
+                0
+              ],
+              "to": [
+                0,
+                11
+              ],
+              "wall": "stone_full"
+            },
+            {
+              "from": [
+                12,
+                0
+              ],
+              "to": [
+                12,
+                11
+              ],
+              "wall": "stone_full"
+            }
           ]
         }
       },
@@ -242,8 +215,13 @@
           "ref": "dnd_5e.character.rogue"
         },
         {
-          "x": 9,
-          "y": 9,
+          "x": 2,
+          "y": 4,
+          "ref": "dnd_5e.character.mage"
+        },
+        {
+          "x": 5,
+          "y": 5,
           "ref": "dnd_5e.unit.goblin"
         }
       ]
