@@ -140,16 +140,24 @@ export function applyCastSpell(
     units: state.units.map((unit) => (unit.id === actor.id ? spent : unit)),
   };
 
+  const areaContext = targetingResult.targeting.area;
   const castEvent: GameEvent = {
     kind: 'SpellCast',
     casterId: actor.id,
     spellId: spell.id,
+    spellName: spell.name,
     baseLevel: spell.level,
     slotLevel: slotSelection.slotLevel,
     slotPoolId: slotSelection.slotPoolId,
     sourceId: sourceSelection.source.classId,
     targets: [...targetingResult.targeting.targets],
     area: targetingResult.targeting.areaSnapshot,
+    areaOrigin: areaContext
+      ? { x: areaContext.origin.x, y: areaContext.origin.y }
+      : null,
+    areaCells: areaContext
+      ? areaContext.cells.map((cell) => ({ x: cell.x, y: cell.y }))
+      : [],
   };
   const executed = executeSpellEffects({
     state: committed,
@@ -158,6 +166,7 @@ export function applyCastSpell(
     sourceId: sourceSelection.source.classId,
     ability,
     slotLevel: slotSelection.slotLevel,
+    upcast: spell.level === 0 ? 0 : slotSelection.slotLevel - spell.level,
     casterLevel,
     abilityMod,
     targeting: targetingResult.targeting,

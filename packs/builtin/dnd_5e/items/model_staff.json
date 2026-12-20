@@ -1,0 +1,45 @@
+{
+  "kind": "item",
+  "schemaVersion": 8,
+  "id": "dnd_5e.item.model_staff",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Model Staff",
+  "description": "A mock staff carried for the exercise. Deals 1 bludgeoning damage.",
+  "category": "weapon",
+  "rarity": "common",
+  "cost": {
+    "amount": 0,
+    "unit": "gp"
+  },
+  "weight": 3,
+  "tags": [
+    "weapon",
+    "simple",
+    "melee",
+    "training"
+  ],
+  "equip": {
+    "slots": [
+      "mainHand"
+    ],
+    "hands": 1
+  },
+  "weapon": {
+    "kind": "melee",
+    "category": "simple",
+    "ability": "str",
+    "damage": {
+      "dice": "1d1",
+      "type": "bludgeoning"
+    },
+    "rangeFt": 5,
+    "magicBonus": 0,
+    "properties": []
+  },
+  "armor": null,
+  "shield": null,
+  "modifiers": [],
+  "effects": [],
+  "uses": null
+}

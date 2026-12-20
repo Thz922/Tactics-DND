@@ -1,0 +1,91 @@
+{
+  "kind": "character",
+  "schemaVersion": 8,
+  "id": "dnd_5e.character.tairitsu",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Tairitsu",
+  "description": "Level 2 fighter of the adventurer squad. High DEX and CHA; issued chain mail and a padded training greatsword (1d4) for the exercise.",
+  "unitId": "dnd_5e.unit.human",
+  "speciesId": "human",
+  "backgroundId": "soldier",
+  "classes": [
+    {
+      "classId": "fighter",
+      "subclassId": null,
+      "level": 2
+    }
+  ],
+  "feats": [],
+  "expertise": [],
+  "abilities": {
+    "str": 14,
+    "dex": 16,
+    "con": 14,
+    "int": 10,
+    "wis": 11,
+    "cha": 15
+  },
+  "baseMaxHp": 20,
+  "speed": {
+    "walk": 30,
+    "fly": 0,
+    "swim": 0,
+    "climb": 0,
+    "burrow": 0,
+    "hover": false
+  },
+  "tags": [
+    "human",
+    "player",
+    "fighter"
+  ],
+  "saveProficiencies": [
+    "str",
+    "con"
+  ],
+  "skillProficiencies": [
+    {
+      "skill": "athletics",
+      "proficient": true,
+      "expertise": false
+    },
+    {
+      "skill": "perception",
+      "proficient": true,
+      "expertise": false
+    }
+  ],
+  "armorProficiencies": [
+    "light",
+    "medium",
+    "heavy",
+    "shield"
+  ],
+  "weaponProficiencies": [
+    "simple",
+    "martial"
+  ],
+  "equipment": [
+    {
+      "slot": "armor",
+      "itemId": "dnd_5e.item.chain_mail"
+    },
+    {
+      "slot": "mainHand",
+      "itemId": "dnd_5e.item.training_greatsword"
+    }
+  ],
+  "backpack": {
+    "capacity": {
+      "slots": 20,
+      "maxWeightLb": 300
+    },
+    "entries": []
+  },
+  "resources": [],
+  "spellcasting": null,
+  "presentation": {
+    "token": "dnd_5e:token.tairitsu"
+  }
+}

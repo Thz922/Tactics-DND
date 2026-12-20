@@ -8,7 +8,7 @@ import type {
 } from '../../../../shared/state.ts';
 import type { RulesOutcome } from '../../../core/loop/contract.ts';
 import type { MapRegistry } from '../../../core/map/contract.ts';
-import { findPath, isInside, isOccupied, locateGrid } from '../grid.ts';
+import { distanceFt, findPath, isInside, isOccupied, locateGrid } from '../grid.ts';
 import { opportunitySuspension, collectOpportunityReactors } from '../reactions/opportunity.ts';
 import { activeUnit } from '../turn.ts';
 
@@ -37,7 +37,8 @@ export function applyMove(
   if (!actor) {
     return { accepted: false, reason: 'NOT_ACTIVE' };
   }
-  if (!locateGrid(state, maps)) {
+  const location = locateGrid(state, maps);
+  if (!location) {
     return { accepted: false, reason: 'MAP_UNAVAILABLE' };
   }
   if (!isInside(state, cmd.to, maps)) {
@@ -65,7 +66,14 @@ export function applyMove(
     return { accepted: false, reason: 'UNREACHABLE' };
   }
 
-  const reactors = collectOpportunityReactors(state, actor, path.path);
+  const reactors = collectOpportunityReactors(state, actor, path.path, maps);
+  const from = { ...actor.position };
+  let movedDistanceFt = 0;
+  let previous = actor.position;
+  for (const step of path.path) {
+    movedDistanceFt += distanceFt(previous, step, location.map.tileFt);
+    previous = step;
+  }
   const suspension = opportunitySuspension(
     state,
     actor,
@@ -73,6 +81,8 @@ export function applyMove(
     path.path,
     path.costFt,
     reactors,
+    from,
+    movedDistanceFt,
   );
   if (suspension) {
     return { accepted: true, state, events: [], suspend: suspension };
@@ -90,7 +100,16 @@ export function applyMove(
   return {
     accepted: true,
     state: replaceUnits(state, [moved]),
-    events: [{ kind: 'Moved', unitId: actor.id, path: path.path, costFt: path.costFt }],
+    events: [
+      {
+        kind: 'Moved',
+        unitId: actor.id,
+        from,
+        path: path.path,
+        costFt: path.costFt,
+        distanceFt: movedDistanceFt,
+      },
+    ],
   };
 }
 

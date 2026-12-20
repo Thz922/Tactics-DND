@@ -1,6 +1,6 @@
 import { rollD20, type RngState } from '../../../shared/rng.ts';
 import { evaluateDicePool } from '../../core/dice/index.ts';
-import type { CreatureState, GameEvent, UnitState } from '../../../shared/state.ts';
+import type { ActionRef, CreatureState, GameEvent, UnitState } from '../../../shared/state.ts';
 import { isCreature } from '../../../shared/state.ts';
 import {
   armorClass,
@@ -36,8 +36,9 @@ export function resolveAttack(
   attacker: CreatureState,
   target: UnitState,
   rng: RngState,
+  selectedAction: ActionRef | null = weaponAction(attacker),
 ): AttackResolution {
-  const action = weaponAction(attacker);
+  const action = selectedAction;
   if (!action || !action.attack) {
     return { target, rng, events: [], hit: false, critical: false };
   }
@@ -91,6 +92,7 @@ export function resolveAttack(
       amount,
       hpAfter,
       critical,
+      damageType: action.attack.damageType,
     });
 
     if (hpAfter === 0) {

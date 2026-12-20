@@ -1,0 +1,55 @@
+{
+  "kind": "item",
+  "schemaVersion": 8,
+  "id": "dnd_5e.item.cavalry_lance",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Cavalry Lance",
+  "description": "A heavy mounted lance. Deals 1d8 piercing damage with 10-foot reach. Charge: if the wielder moved at least 20 feet in one direction earlier this turn before attacking, the attack deals an extra 1d6 piercing damage on a hit.",
+  "category": "weapon",
+  "rarity": "common",
+  "cost": {
+    "amount": 10,
+    "unit": "gp"
+  },
+  "weight": 6,
+  "tags": [
+    "weapon",
+    "martial",
+    "melee",
+    "reach",
+    "mounted"
+  ],
+  "equip": {
+    "slots": [
+      "mainHand"
+    ],
+    "hands": 1
+  },
+  "weapon": {
+    "kind": "melee",
+    "category": "martial",
+    "ability": "str",
+    "damage": {
+      "dice": "1d8",
+      "type": "piercing"
+    },
+    "rangeFt": 10,
+    "magicBonus": 0,
+    "properties": [
+      "reach"
+    ]
+  },
+  "armor": null,
+  "shield": null,
+  "modifiers": [],
+  "effects": [
+    {
+      "effectId": "dnd_5e.effect.cavalry_charge"
+    }
+  ],
+  "uses": null,
+  "presentation": {
+    "icon": "dnd_5e:item.longsword"
+  }
+}

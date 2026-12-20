@@ -1,6 +1,6 @@
 {
   "kind": "effect",
-  "schemaVersion": 7,
+  "schemaVersion": 8,
   "id": "dnd_5e.effect.potion_of_healing",
   "version": 1,
   "ruleset": "2024",

@@ -34,6 +34,8 @@ export interface SpellExecutionInput {
   sourceId: string | null;
   ability: AbilityKey;
   slotLevel: number;
+  /** 升环数目（slotLevel - 基础环；戏法为 0），显式传入缩放求值。 */
+  upcast: number;
   casterLevel: number;
   abilityMod: number;
   targeting: ResolvedSpellTargeting;
@@ -113,6 +115,7 @@ function rollAmount(
       const resolvedSteps = resolveScalingSteps(amount.scaling, {
         spellLevel: runtime.input.spell.level,
         slotLevel: runtime.input.slotLevel,
+        upcast: runtime.input.upcast,
         casterLevel: runtime.casterLevel,
       });
       if (!resolvedSteps.ok) {

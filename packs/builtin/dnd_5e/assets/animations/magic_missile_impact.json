@@ -1,0 +1,53 @@
+{
+  "formatVersion": 1,
+  "id": "dnd_5e:animation.magic_missile_impact",
+  "name": "Magic Missile Impact",
+  "durationMs": 380,
+  "resultAt": 0.2,
+  "layers": [
+    {
+      "type": "flash",
+      "start": 0,
+      "end": 0.35,
+      "at": {
+        "at": "targets"
+      },
+      "radiusPx": 24,
+      "color": "#d8f0ff",
+      "alpha": 0.75
+    },
+    {
+      "type": "ring",
+      "start": 0,
+      "end": 0.6,
+      "at": {
+        "at": "targets"
+      },
+      "radiusFromPx": 6,
+      "radiusToPx": 34,
+      "color": "#9fd4ff",
+      "widthPx": 3,
+      "alpha": 0.85
+    },
+    {
+      "type": "burst",
+      "start": 0.04,
+      "end": 0.92,
+      "at": {
+        "at": "targets"
+      },
+      "shape": "triangle",
+      "count": 12,
+      "colors": [
+        "#d8f0ff",
+        "#7fb8ff",
+        "#f2e8cf"
+      ],
+      "sizePx": 6,
+      "speedPx": 160,
+      "lifeMs": 340,
+      "gravityPx": 60,
+      "spreadDeg": 360
+    }
+  ]
+}

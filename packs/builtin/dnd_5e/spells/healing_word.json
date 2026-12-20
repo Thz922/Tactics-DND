@@ -1,0 +1,55 @@
+{
+  "kind": "spell",
+  "schemaVersion": 8,
+  "id": "dnd_5e.spell.healing_word",
+  "version": 2,
+  "ruleset": "2024",
+  "name": "Healing Word",
+  "description": "A creature you can see within range regains hit points as a bonus action.",
+  "level": 1,
+  "school": "abjuration",
+  "castingTime": {
+    "kind": "bonusAction",
+    "count": 1
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": null
+  },
+  "targeting": {
+    "kind": "unit",
+    "rangeFt": 60
+  },
+  "duration": {
+    "kind": "instant"
+  },
+  "concentration": false,
+  "ritual": false,
+  "propagation": {
+    "mode": "ray"
+  },
+  "effects": [
+    {
+      "id": "heal",
+      "actions": [
+        {
+          "op": "heal",
+          "target": {
+            "ref": "$target"
+          },
+          "amount": {
+            "base": "2d4",
+            "bonus": {
+              "ref": "$spell.abilityMod"
+            },
+            "scaling": {
+              "metric": "slotLevel",
+              "perStep": "1d4"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

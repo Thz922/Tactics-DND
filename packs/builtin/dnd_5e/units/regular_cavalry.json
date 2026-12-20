@@ -1,0 +1,85 @@
+{
+  "kind": "unit",
+  "schemaVersion": 8,
+  "id": "dnd_5e.unit.regular_cavalry",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Regular Calvary",
+  "description": "A mounted regular soldier trained for shock charges. Speed 50 ft. Charge: if this unit moved at least 20 feet in one direction earlier this turn before attacking, the attack deals an extra 1d6 piercing damage on a hit.",
+  "size": "medium",
+  "creatureType": "humanoid",
+  "tags": [
+    "human",
+    "regular",
+    "cavalry",
+    "mounted"
+  ],
+  "abilities": {
+    "str": 14,
+    "dex": 12,
+    "con": 14,
+    "int": 10,
+    "wis": 10,
+    "cha": 10
+  },
+  "challenge": {
+    "rating": 1,
+    "xp": 200
+  },
+  "proficiencyOverride": null,
+  "baseMaxHp": 24,
+  "defenses": {
+    "naturalAc": 14,
+    "resistances": [],
+    "immunities": [],
+    "vulnerabilities": [],
+    "damageThreshold": null
+  },
+  "speed": {
+    "walk": 50,
+    "fly": 0,
+    "swim": 0,
+    "climb": 0,
+    "burrow": 0,
+    "hover": false
+  },
+  "senses": [],
+  "languages": [
+    "common"
+  ],
+  "saveProficiencies": [
+    "str",
+    "con"
+  ],
+  "skillProficiencies": [
+    {
+      "skill": "athletics",
+      "proficient": true,
+      "expertise": false
+    },
+    {
+      "skill": "perception",
+      "proficient": true,
+      "expertise": false
+    }
+  ],
+  "armorProficiencies": [
+    "light",
+    "medium"
+  ],
+  "weaponProficiencies": [
+    "simple",
+    "martial"
+  ],
+  "equipment": [
+    {
+      "slot": "mainHand",
+      "itemId": "dnd_5e.item.cavalry_lance"
+    }
+  ],
+  "actions": [],
+  "spellcasting": null,
+  "presentation": {
+    "token": "dnd_5e:token.regular_cavalry"
+  }
+}

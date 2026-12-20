@@ -8,6 +8,7 @@ import {
   parseDiceExpression,
 } from '../engine/core/dice/index.ts';
 import { SpellDefinitionSchema } from '../shared/spell.ts';
+import { AnimationDefinitionSchema } from '../shared/animation.ts';
 import { UnitDefinitionSchema, CharacterDefinitionSchema } from '../shared/actor.ts';
 import { ItemDefinitionSchema } from '../shared/item.ts';
 import { CampaignDefinitionSchema } from '../shared/campaign.ts';
@@ -66,9 +67,11 @@ const ASSET_DIRS = {
   object: 'objects',
   map: 'maps',
   ui: 'ui',
+  animation: 'animations',
 };
 
 const ASSET_EXTS = ['.svg', '.png', '.webp'];
+const ANIMATION_ASSET_EXTS = ['.json'];
 
 const SPELL_ROOTS = new Set(['self', 'source', 'target', 'targets', 'area', 'args', 'spell']);
 const errors = [];
@@ -919,6 +922,71 @@ function walkActions(actions, visit, path = 'actions') {
 }
 
 // ---------------------------------------------------------------------------
+// Animations (assets/animations/*.json)
+// ---------------------------------------------------------------------------
+
+const animations = [];
+if (manifest && typeof manifest.id === 'string') {
+  const animationDir = join(packRoot, 'assets', 'animations');
+  if (existsSync(animationDir) && statSync(animationDir).isDirectory()) {
+    const animationIds = new Set();
+    for (const entry of readdirSync(animationDir).sort()) {
+      if (!entry.toLowerCase().endsWith('.json')) continue;
+      const file = join(animationDir, entry);
+      const raw = readJson(file);
+      if (!raw) continue;
+      const parsed = reportZod(
+        AnimationDefinitionSchema,
+        raw,
+        rel(file),
+        'INVALID_ANIMATION',
+      );
+      if (!parsed) continue;
+      const idPrefix = `${manifest.id}:animation.`;
+      if (!parsed.id.startsWith(idPrefix)) {
+        addError('INVALID_ID', `animation id must start with "${idPrefix}"`, rel(file), 'id');
+      }
+      const expectedName = entry.replace(/\.json$/i, '');
+      if (parsed.id.slice(idPrefix.length) !== expectedName) {
+        addError(
+          'INVALID_ID',
+          `animation file name must match id suffix "${expectedName}"`,
+          rel(file),
+          'id',
+        );
+      }
+      if (animationIds.has(parsed.id)) {
+        addError('DUPLICATE_ID', `duplicate animation id: ${parsed.id}`, rel(file), 'id');
+        continue;
+      }
+      animationIds.add(parsed.id);
+      animations.push({ animation: parsed, file: rel(file) });
+    }
+    for (const { animation, file } of animations) {
+      for (const [index, trigger] of (animation.triggers ?? []).entries()) {
+        if (!animationIds.has(trigger.animation)) {
+          addError(
+            'MISSING_REFERENCE',
+            `unknown animation ${trigger.animation}`,
+            file,
+            `triggers[${index}].animation`,
+          );
+        }
+      }
+      for (const [index, binding] of (animation.bindings ?? []).entries()) {
+        if (binding.kind === 'spell' && !byKind.spell.has(binding.id)) {
+          addError('MISSING_REFERENCE', `unknown spell ${binding.id}`, file, `bindings[${index}].id`);
+        } else if (binding.kind === 'effect' && !byKind.effect.has(binding.id)) {
+          addError('MISSING_REFERENCE', `unknown effect ${binding.id}`, file, `bindings[${index}].id`);
+        } else if (binding.kind === 'item' && !byKind.item.has(binding.id)) {
+          addError('MISSING_REFERENCE', `unknown item ${binding.id}`, file, `bindings[${index}].id`);
+        }
+      }
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Assets
 // ---------------------------------------------------------------------------
 
@@ -951,7 +1019,8 @@ if (manifest && typeof manifest.id === 'string') {
       addWarning('INVALID_ASSET_KEY', `asset name must be snake_case: ${ref.key}`, ref.file, ref.path);
       continue;
     }
-    const found = ASSET_EXTS.some((ext) => existsSync(join(packRoot, 'assets', dir, `${name}${ext}`)));
+    const exts = prefix === 'animation' ? ANIMATION_ASSET_EXTS : ASSET_EXTS;
+    const found = exts.some((ext) => existsSync(join(packRoot, 'assets', dir, `${name}${ext}`)));
     if (!found) {
       addWarning('ASSET_MISSING', `no asset file for ${ref.key} (looked in assets/${dir}/)`, ref.file, ref.path);
     }
@@ -968,6 +1037,7 @@ const result = {
   version: manifest?.version ?? null,
   counts,
   totalEntities: Object.values(counts).reduce((sum, value) => sum + value, 0),
+  animations: animations.length,
   assetRefs: assetRefs.length,
   errors,
   warnings,

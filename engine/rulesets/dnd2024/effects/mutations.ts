@@ -7,7 +7,7 @@ export interface DamageParams {
   amount: number;
   sourceId: string;
   critical: boolean;
-  damageType?: string;
+  damageType: string;
 }
 
 export type DamageResult =
@@ -43,7 +43,7 @@ export function dealDamageToUnit(
     amount,
     hpAfter,
     critical: params.critical,
-    ...(params.damageType !== undefined ? { damageType: params.damageType } : {}),
+    damageType: params.damageType,
   });
   if (hpAfter === 0) {
     events.push({ kind: 'UnitDied', unitId: target.id });

@@ -1,0 +1,38 @@
+{
+  "kind": "item",
+  "schemaVersion": 8,
+  "id": "dnd_5e.item.cloth_armor",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Cloth Armor",
+  "description": "Layered cloth armor worn for the exercise. Base AC 11 + DEX modifier.",
+  "category": "armor",
+  "rarity": "common",
+  "cost": {
+    "amount": 5,
+    "unit": "gp"
+  },
+  "weight": 4,
+  "tags": [
+    "armor",
+    "cloth",
+    "light"
+  ],
+  "equip": {
+    "slots": [
+      "armor"
+    ],
+    "hands": 0
+  },
+  "armor": {
+    "category": "light",
+    "baseAc": 11,
+    "dexCap": null,
+    "stealthDisadvantage": false
+  },
+  "weapon": null,
+  "shield": null,
+  "modifiers": [],
+  "effects": [],
+  "uses": null
+}

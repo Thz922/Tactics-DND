@@ -1,0 +1,413 @@
+{
+  "kind": "map",
+  "schemaVersion": 8,
+  "id": "dnd_5e.map.muster_field",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Muster Field",
+  "description": "A 24x24 open meadow (10 ft per block) with a winding dirt path, scattered tall grass, and several low stone walls set between grid intersections.",
+  "grid": {
+    "width": 24,
+    "height": 24,
+    "tileFt": 10,
+    "diagonal": "flat",
+    "diagonalCorners": "blocked"
+  },
+  "background": {
+    "texture": "dnd_5e:bg.meadow",
+    "fit": "cover"
+  },
+  "tilesets": {
+    "ground": [
+      {
+        "id": "grass",
+        "texture": "dnd_5e:tile.grass",
+        "walkable": true,
+        "costFt": 10,
+        "heightFt": 0,
+        "blocksSight": false,
+        "tags": [
+          "meadow",
+          "grass"
+        ]
+      },
+      {
+        "id": "path",
+        "texture": "dnd_5e:tile.path",
+        "walkable": true,
+        "costFt": 10,
+        "heightFt": 0,
+        "blocksSight": false,
+        "tags": [
+          "path"
+        ]
+      },
+      {
+        "id": "tall_grass",
+        "texture": "dnd_5e:tile.tall_grass",
+        "walkable": true,
+        "costFt": 20,
+        "heightFt": 0,
+        "blocksSight": false,
+        "tags": [
+          "difficult",
+          "meadow",
+          "grass"
+        ]
+      }
+    ],
+    "walls": [
+      {
+        "id": "none",
+        "heightFt": 0,
+        "blocksMovement": false,
+        "blocksSight": false
+      },
+      {
+        "id": "stone_wall_low",
+        "heightFt": 5,
+        "blocksMovement": true,
+        "blocksSight": true,
+        "material": "stone",
+        "texture": "dnd_5e:wall.stone_low"
+      }
+    ]
+  },
+  "layers": [
+    {
+      "z": 1,
+      "name": "Muster Field",
+      "heightFt": 5,
+      "elevationFt": 0,
+      "ground": {
+        "base": "grass",
+        "overlays": [
+          {
+            "from": [
+              4,
+              0
+            ],
+            "to": [
+              5,
+              3
+            ],
+            "tile": "path"
+          },
+          {
+            "from": [
+              3,
+              4
+            ],
+            "to": [
+              4,
+              6
+            ],
+            "tile": "path"
+          },
+          {
+            "from": [
+              2,
+              7
+            ],
+            "to": [
+              3,
+              9
+            ],
+            "tile": "path"
+          },
+          {
+            "from": [
+              1,
+              10
+            ],
+            "to": [
+              2,
+              12
+            ],
+            "tile": "path"
+          },
+          {
+            "from": [
+              0,
+              13
+            ],
+            "to": [
+              1,
+              15
+            ],
+            "tile": "path"
+          },
+          {
+            "from": [
+              7,
+              3
+            ],
+            "to": [
+              8,
+              4
+            ],
+            "tile": "tall_grass"
+          },
+          {
+            "from": [
+              14,
+              2
+            ],
+            "to": [
+              15,
+              3
+            ],
+            "tile": "tall_grass"
+          },
+          {
+            "from": [
+              18,
+              4
+            ],
+            "to": [
+              20,
+              5
+            ],
+            "tile": "tall_grass"
+          },
+          {
+            "from": [
+              21,
+              9
+            ],
+            "to": [
+              22,
+              11
+            ],
+            "tile": "tall_grass"
+          },
+          {
+            "from": [
+              19,
+              13
+            ],
+            "to": [
+              20,
+              14
+            ],
+            "tile": "tall_grass"
+          },
+          {
+            "from": [
+              17,
+              20
+            ],
+            "to": [
+              19,
+              21
+            ],
+            "tile": "tall_grass"
+          },
+          {
+            "from": [
+              9,
+              20
+            ],
+            "to": [
+              11,
+              21
+            ],
+            "tile": "tall_grass"
+          },
+          {
+            "from": [
+              4,
+              20
+            ],
+            "to": [
+              6,
+              21
+            ],
+            "tile": "tall_grass"
+          },
+          {
+            "from": [
+              2,
+              17
+            ],
+            "to": [
+              3,
+              18
+            ],
+            "tile": "tall_grass"
+          },
+          {
+            "from": [
+              13,
+              9
+            ],
+            "to": [
+              14,
+              10
+            ],
+            "tile": "tall_grass"
+          },
+          {
+            "from": [
+              21,
+              19
+            ],
+            "to": [
+              22,
+              20
+            ],
+            "tile": "tall_grass"
+          }
+        ]
+      },
+      "walls": {
+        "horizontal": {
+          "base": "none",
+          "overlays": [
+            {
+              "from": [
+                0,
+                0
+              ],
+              "to": [
+                23,
+                0
+              ],
+              "wall": "stone_wall_low"
+            },
+            {
+              "from": [
+                0,
+                24
+              ],
+              "to": [
+                23,
+                24
+              ],
+              "wall": "stone_wall_low"
+            },
+            {
+              "from": [
+                10,
+                8
+              ],
+              "to": [
+                13,
+                8
+              ],
+              "wall": "stone_wall_low"
+            },
+            {
+              "from": [
+                14,
+                17
+              ],
+              "to": [
+                16,
+                17
+              ],
+              "wall": "stone_wall_low"
+            },
+            {
+              "from": [
+                16,
+                6
+              ],
+              "to": [
+                18,
+                6
+              ],
+              "wall": "stone_wall_low"
+            }
+          ]
+        },
+        "vertical": {
+          "base": "none",
+          "overlays": [
+            {
+              "from": [
+                0,
+                0
+              ],
+              "to": [
+                0,
+                23
+              ],
+              "wall": "stone_wall_low"
+            },
+            {
+              "from": [
+                24,
+                0
+              ],
+              "to": [
+                24,
+                23
+              ],
+              "wall": "stone_wall_low"
+            },
+            {
+              "from": [
+                15,
+                10
+              ],
+              "to": [
+                15,
+                12
+              ],
+              "wall": "stone_wall_low"
+            },
+            {
+              "from": [
+                9,
+                13
+              ],
+              "to": [
+                9,
+                15
+              ],
+              "wall": "stone_wall_low"
+            },
+            {
+              "from": [
+                5,
+                14
+              ],
+              "to": [
+                5,
+                16
+              ],
+              "wall": "stone_wall_low"
+            }
+          ]
+        }
+      },
+      "objects": [],
+      "spawns": [
+        {
+          "x": 11,
+          "y": 11,
+          "ref": "dnd_5e.character.tairitsu"
+        },
+        {
+          "x": 12,
+          "y": 11,
+          "ref": "dnd_5e.character.kokoro"
+        },
+        {
+          "x": 11,
+          "y": 12,
+          "ref": "dnd_5e.character.james_n"
+        },
+        {
+          "x": 12,
+          "y": 12,
+          "ref": "dnd_5e.character.milk_d"
+        }
+      ]
+    }
+  ],
+  "presentation": {
+    "thumbnail": "dnd_5e:map.muster_field"
+  }
+}

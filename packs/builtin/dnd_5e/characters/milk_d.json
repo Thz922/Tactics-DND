@@ -1,0 +1,124 @@
+{
+  "kind": "character",
+  "schemaVersion": 8,
+  "id": "dnd_5e.character.milk_d",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Milk.D",
+  "description": "Level 2 sorcerer of the adventurer squad. High INT and WIS; issued cloth armor and a model staff (1 damage). Carries offensive cantrip, multi-target 1st-level spell, and cone 2nd-level spell.",
+  "unitId": "dnd_5e.unit.human",
+  "speciesId": "human",
+  "backgroundId": "sage",
+  "classes": [
+    {
+      "classId": "sorcerer",
+      "subclassId": null,
+      "level": 2
+    }
+  ],
+  "feats": [],
+  "expertise": [],
+  "abilities": {
+    "str": 10,
+    "dex": 12,
+    "con": 12,
+    "int": 16,
+    "wis": 15,
+    "cha": 13
+  },
+  "baseMaxHp": 12,
+  "speed": {
+    "walk": 30,
+    "fly": 0,
+    "swim": 0,
+    "climb": 0,
+    "burrow": 0,
+    "hover": false
+  },
+  "tags": [
+    "human",
+    "player",
+    "sorcerer"
+  ],
+  "saveProficiencies": [
+    "con",
+    "cha"
+  ],
+  "skillProficiencies": [
+    {
+      "skill": "arcana",
+      "proficient": true,
+      "expertise": false
+    },
+    {
+      "skill": "insight",
+      "proficient": true,
+      "expertise": false
+    },
+    {
+      "skill": "persuasion",
+      "proficient": true,
+      "expertise": false
+    }
+  ],
+  "armorProficiencies": [],
+  "weaponProficiencies": [
+    "simple"
+  ],
+  "equipment": [
+    {
+      "slot": "armor",
+      "itemId": "dnd_5e.item.cloth_armor"
+    },
+    {
+      "slot": "mainHand",
+      "itemId": "dnd_5e.item.model_staff"
+    }
+  ],
+  "backpack": {
+    "capacity": {
+      "slots": 20,
+      "maxWeightLb": 300
+    },
+    "entries": []
+  },
+  "resources": [],
+  "spellcasting": {
+    "sources": [
+      {
+        "classId": "sorcerer",
+        "ability": "cha",
+        "known": [
+          "dnd_5e.spell.sorcerous_bolt",
+          "dnd_5e.spell.magic_missile",
+          "dnd_5e.spell.scorching_cone"
+        ],
+        "prepared": [
+          "dnd_5e.spell.sorcerous_bolt",
+          "dnd_5e.spell.magic_missile",
+          "dnd_5e.spell.scorching_cone"
+        ]
+      }
+    ],
+    "slots": [
+      {
+        "id": "class.sorcerer",
+        "classId": "sorcerer",
+        "recharge": "longRest",
+        "levels": [
+          {
+            "level": 1,
+            "max": 2
+          },
+          {
+            "level": 2,
+            "max": 1
+          }
+        ]
+      }
+    ]
+  },
+  "presentation": {
+    "token": "dnd_5e:token.milk_d"
+  }
+}

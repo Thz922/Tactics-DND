@@ -7,7 +7,7 @@ import {
 } from './object.ts';
 
 /**
- * 地图内容格式 schemaVersion 7。
+ * 地图内容格式 schemaVersion 8。
  *
  * 作者层地面/墙使用“基础填充 + 有序覆盖”（base + ordered overlays，画家算法）：
  * 坐标始终是 (x, y)，不出现展平索引。加载器再展开为内部紧密数组。
@@ -157,7 +157,7 @@ export type MapTilesRef = z.infer<typeof MapTilesRefSchema>;
 export const MapDefinitionSchema = z
   .object({
     kind: z.literal('map'),
-    schemaVersion: z.literal(7),
+    schemaVersion: z.literal(8),
     id: z.string().min(1),
     version: z.number().int().positive(),
     ruleset: z.enum(['2014', '2024']).optional(),

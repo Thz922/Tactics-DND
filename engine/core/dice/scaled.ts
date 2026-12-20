@@ -10,6 +10,8 @@ export interface ScalingContext {
   spellLevel: number;
   slotLevel: number;
   casterLevel: number;
+  /** 升环数目（slotLevel - spellLevel）；缺省时由 slotLevel/spellLevel 推导。 */
+  upcast?: number;
 }
 
 export type ScalingSpec =
@@ -31,7 +33,11 @@ export function resolveScalingSteps(
     if (ctx.slotLevel < ctx.spellLevel) {
       return { ok: false, reason: 'SLOT_LEVEL_INVALID' };
     }
-    const steps = ctx.slotLevel - ctx.spellLevel;
+    const derived = ctx.slotLevel - ctx.spellLevel;
+    const steps = ctx.upcast ?? derived;
+    if (!Number.isInteger(steps) || steps < 0) {
+      return { ok: false, reason: 'SLOT_LEVEL_INVALID' };
+    }
     if (steps > 9 || steps > 16) {
       return { ok: false, reason: 'SCALING_STEPS_OUT_OF_RANGE' };
     }

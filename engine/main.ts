@@ -2,7 +2,11 @@ import { randomInt, randomUUID } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { DEFAULT_CAMPAIGN_ID } from '../shared/ruleset.ts';
 import type { Ruleset } from '../shared/state.ts';
+import { buildEngineCatalog } from './content/catalog.ts';
+import { loadBuiltinContent } from './content/pack-content.ts';
+import { dnd2024Probes } from './rulesets/dnd2024/probes/index.ts';
 import { startLocalRoom } from './local-room.ts';
 
 interface CliOptions {
@@ -16,6 +20,8 @@ interface CliOptions {
   roomCode: string | null;
   connect: string | null;
   parentStdin: boolean;
+  campaign: string | null;
+  catalog: boolean;
 }
 
 function parseArgs(argv: string[]): CliOptions {
@@ -30,6 +36,8 @@ function parseArgs(argv: string[]): CliOptions {
     roomCode: null,
     connect: null,
     parentStdin: false,
+    campaign: null,
+    catalog: false,
   };
 
   for (let i = 0; i < argv.length; i += 1) {
@@ -77,6 +85,12 @@ function parseArgs(argv: string[]): CliOptions {
       case '--parent-stdin':
         options.parentStdin = true;
         break;
+      case '--campaign':
+        options.campaign = value() ?? null;
+        break;
+      case '--catalog':
+        options.catalog = true;
+        break;
       default:
         break;
     }
@@ -86,6 +100,17 @@ function parseArgs(argv: string[]): CliOptions {
 }
 
 const options = parseArgs(process.argv.slice(2));
+
+if (options.catalog) {
+  try {
+    const content = loadBuiltinContent({ probes: dnd2024Probes });
+    console.log(JSON.stringify(buildEngineCatalog(content)));
+    process.exit(0);
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exit(1);
+  }
+}
 
 if (options.mode === 'client') {
   console.error('CLIENT_MODE_NOT_IMPLEMENTED: 出站客户端连接属于 §12.8，本轮未实现');
@@ -98,6 +123,7 @@ if (options.ruleset !== '2024') {
 }
 
 const seed = options.seed ?? randomInt(0, 2_147_483_647);
+const campaignId = options.campaign ?? DEFAULT_CAMPAIGN_ID;
 const roomCode =
   options.roomCode ?? randomUUID().replaceAll('-', '').slice(0, 4).toUpperCase();
 
@@ -109,6 +135,7 @@ if (options.dataDir) {
       {
         seed,
         roomCode,
+        campaignId,
         ruleset: options.ruleset,
         mode: options.mode,
         pid: process.pid,
@@ -121,14 +148,21 @@ if (options.dataDir) {
   );
 }
 
-const room = await startLocalRoom({
-  seed,
-  ruleset: options.ruleset,
-  roomCode,
-  mode: options.mode === 'solo' ? 'solo' : 'host',
-  host: options.bind,
-  port: Number.isInteger(options.port) ? options.port : 0,
-});
+let room: Awaited<ReturnType<typeof startLocalRoom>>;
+try {
+  room = await startLocalRoom({
+    seed,
+    ruleset: options.ruleset,
+    roomCode,
+    mode: options.mode === 'solo' ? 'solo' : 'host',
+    host: options.bind,
+    port: Number.isInteger(options.port) ? options.port : 0,
+    campaignId,
+  });
+} catch (error) {
+  console.error(error instanceof Error ? error.message : String(error));
+  process.exit(1);
+}
 
 // Shell 依赖这一行解析端口，格式不可随意更改。
 console.log(`READY ${room.url}`);

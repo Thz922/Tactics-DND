@@ -10,8 +10,8 @@ import {
 } from './effect.ts';
 
 /**
- * 法术内容 schemaVersion 7。
- * 只定义内容结构与引用；VSM/环位/施法命令运行期契约见 docs/SPELL_FORMAT.md。
+ * 法术内容 schemaVersion 8。
+ * 只定义内容结构与引用；VSM/环位/施法命令运行期契约见 docs/data_format/SPELL_FORMAT.md。
  */
 
 export const SpellSchoolSchema = z.enum([
@@ -229,6 +229,19 @@ export const SpellActionSchema: z.ZodType<SpellAction> = z.lazy(() =>
   ]),
 );
 
+/** 施法距离/传播方式：ray=直线射线（墙阻挡）；path=固定步长寻路；simultaneous=仅距离检查。 */
+export const SpellPropagationModeSchema = z.enum(['path', 'ray', 'simultaneous']);
+export type SpellPropagationMode = z.infer<typeof SpellPropagationModeSchema>;
+
+export const SpellPropagationSchema = z
+  .object({
+    mode: SpellPropagationModeSchema,
+    /** 高度低于该值的墙不阻挡（缺省 0：所有标记阻挡的墙均生效）。 */
+    ignoreWallsBelowFt: z.number().int().min(0).max(300).optional(),
+  })
+  .strict();
+export type SpellPropagation = z.infer<typeof SpellPropagationSchema>;
+
 export const SpellEffectClauseSchema = z
   .object({
     id: z.string().regex(/^[a-z][a-z0-9_]*$/),
@@ -252,7 +265,7 @@ export type SpellEffectClause = z.infer<typeof SpellEffectClauseSchema>;
 export const SpellDefinitionSchema = z
   .object({
     kind: z.literal('spell'),
-    schemaVersion: z.literal(7),
+    schemaVersion: z.literal(8),
     id: z.string().min(1),
     version: z.number().int().positive(),
     ruleset: z.enum(['2014', '2024']).optional(),
@@ -266,6 +279,8 @@ export const SpellDefinitionSchema = z
     duration: SpellDurationSchema,
     concentration: z.boolean().optional(),
     ritual: z.boolean().optional(),
+    /** 距离传播限制；缺省视为 simultaneous（仅射程检查，不检查墙体）。 */
+    propagation: SpellPropagationSchema.optional(),
     effects: z.array(SpellEffectClauseSchema).min(1).max(32),
     presentation: z.record(z.string(), z.unknown()).optional(),
   })

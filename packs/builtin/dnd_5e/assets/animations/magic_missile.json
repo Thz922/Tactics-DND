@@ -1,0 +1,68 @@
+{
+  "formatVersion": 1,
+  "id": "dnd_5e:animation.magic_missile",
+  "name": "Magic Missile",
+  "durationMs": 760,
+  "resultAt": 0.64,
+  "bindings": [
+    {
+      "kind": "spell",
+      "id": "dnd_5e.spell.magic_missile"
+    }
+  ],
+  "layers": [
+    {
+      "type": "ring",
+      "start": 0,
+      "end": 0.32,
+      "at": {
+        "at": "caster"
+      },
+      "radiusFromPx": 6,
+      "radiusToPx": 24,
+      "color": "#8fd0ff",
+      "widthPx": 2,
+      "alpha": 0.8
+    },
+    {
+      "type": "projectile",
+      "start": 0,
+      "end": 0.64,
+      "from": {
+        "at": "caster",
+        "offsetY": -4
+      },
+      "to": {
+        "at": "targets"
+      },
+      "curvePx": 42,
+      "easing": "easeIn",
+      "color": "#d8f0ff",
+      "glowColor": "#5fa8ff",
+      "radiusPx": 8,
+      "trail": {
+        "lengthPx": 76,
+        "widthPx": 16,
+        "color": "#8fd0ff",
+        "alpha": 0.55
+      },
+      "shards": {
+        "count": 16,
+        "colors": [
+          "#d8f0ff",
+          "#7fb8ff",
+          "#f0d98a"
+        ],
+        "sizePx": 5,
+        "lifeMs": 260,
+        "spreadPx": 18
+      }
+    }
+  ],
+  "triggers": [
+    {
+      "at": 0.64,
+      "animation": "dnd_5e:animation.magic_missile_impact"
+    }
+  ]
+}

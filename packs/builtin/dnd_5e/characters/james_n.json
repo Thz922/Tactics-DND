@@ -1,0 +1,91 @@
+{
+  "kind": "character",
+  "schemaVersion": 8,
+  "id": "dnd_5e.character.james_n",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "James.N",
+  "description": "Level 2 barbarian of the adventurer squad. High STR and CON; issued chain mail and a padded training maul (1d4) for the exercise.",
+  "unitId": "dnd_5e.unit.human",
+  "speciesId": "human",
+  "backgroundId": "outlander",
+  "classes": [
+    {
+      "classId": "barbarian",
+      "subclassId": null,
+      "level": 2
+    }
+  ],
+  "feats": [],
+  "expertise": [],
+  "abilities": {
+    "str": 16,
+    "dex": 12,
+    "con": 16,
+    "int": 10,
+    "wis": 11,
+    "cha": 10
+  },
+  "baseMaxHp": 25,
+  "speed": {
+    "walk": 30,
+    "fly": 0,
+    "swim": 0,
+    "climb": 0,
+    "burrow": 0,
+    "hover": false
+  },
+  "tags": [
+    "human",
+    "player",
+    "barbarian"
+  ],
+  "saveProficiencies": [
+    "str",
+    "con"
+  ],
+  "skillProficiencies": [
+    {
+      "skill": "athletics",
+      "proficient": true,
+      "expertise": false
+    },
+    {
+      "skill": "survival",
+      "proficient": true,
+      "expertise": false
+    }
+  ],
+  "armorProficiencies": [
+    "light",
+    "medium",
+    "heavy",
+    "shield"
+  ],
+  "weaponProficiencies": [
+    "simple",
+    "martial"
+  ],
+  "equipment": [
+    {
+      "slot": "armor",
+      "itemId": "dnd_5e.item.chain_mail"
+    },
+    {
+      "slot": "mainHand",
+      "itemId": "dnd_5e.item.training_maul"
+    }
+  ],
+  "backpack": {
+    "capacity": {
+      "slots": 20,
+      "maxWeightLb": 300
+    },
+    "entries": []
+  },
+  "resources": [],
+  "spellcasting": null,
+  "presentation": {
+    "token": "dnd_5e:token.james_n"
+  }
+}

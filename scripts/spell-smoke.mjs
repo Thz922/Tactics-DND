@@ -251,7 +251,7 @@ try {
   // -------------------------------------------------------------------------
   const fireball = {
     kind: 'spell',
-    schemaVersion: 7,
+    schemaVersion: 8,
     id: 'test.spell.fireball',
     version: 1,
     ruleset: '2024',
@@ -309,7 +309,7 @@ try {
   };
   const cureWounds = {
     kind: 'spell',
-    schemaVersion: 7,
+    schemaVersion: 8,
     id: 'test.spell.cure_wounds',
     version: 1,
     ruleset: '2024',
@@ -339,7 +339,7 @@ try {
   };
   const fireBolt = {
     kind: 'spell',
-    schemaVersion: 7,
+    schemaVersion: 8,
     id: 'test.spell.fire_bolt',
     version: 1,
     ruleset: '2024',
@@ -377,7 +377,7 @@ try {
   };
   const effectRefSpell = {
     kind: 'spell',
-    schemaVersion: 7,
+    schemaVersion: 8,
     id: 'test.spell.effect_ref',
     version: 1,
     ruleset: '2024',
@@ -392,7 +392,7 @@ try {
   };
   const gemSpell = {
     kind: 'spell',
-    schemaVersion: 7,
+    schemaVersion: 8,
     id: 'test.spell.gem_focus',
     version: 1,
     ruleset: '2024',

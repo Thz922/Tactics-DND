@@ -1,0 +1,47 @@
+{
+  "kind": "item",
+  "schemaVersion": 8,
+  "id": "dnd_5e.item.infantry_sword",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Infantry Sword",
+  "description": "A standard-issue soldier's sword. Deals 1d6 slashing damage.",
+  "category": "weapon",
+  "rarity": "common",
+  "cost": {
+    "amount": 10,
+    "unit": "gp"
+  },
+  "weight": 3,
+  "tags": [
+    "weapon",
+    "martial",
+    "melee"
+  ],
+  "equip": {
+    "slots": [
+      "mainHand"
+    ],
+    "hands": 1
+  },
+  "weapon": {
+    "kind": "melee",
+    "category": "martial",
+    "ability": "str",
+    "damage": {
+      "dice": "1d6",
+      "type": "slashing"
+    },
+    "rangeFt": 5,
+    "magicBonus": 0,
+    "properties": []
+  },
+  "armor": null,
+  "shield": null,
+  "modifiers": [],
+  "effects": [],
+  "uses": null,
+  "presentation": {
+    "icon": "dnd_5e:item.longsword"
+  }
+}

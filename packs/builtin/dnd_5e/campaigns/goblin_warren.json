@@ -1,6 +1,6 @@
 {
   "kind": "campaign",
-  "schemaVersion": 7,
+  "schemaVersion": 8,
   "id": "dnd_5e.campaign.goblin_warren",
   "version": 1,
   "ruleset": "2024",
@@ -64,5 +64,10 @@
     "sample",
     "spellcasting",
     "weapon-effects"
-  ]
+  ],
+  "presentation": {
+    "objective": {
+      "kind": "defeat_all"
+    }
+  }
 }

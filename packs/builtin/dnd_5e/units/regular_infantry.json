@@ -1,0 +1,79 @@
+{
+  "kind": "unit",
+  "schemaVersion": 8,
+  "id": "dnd_5e.unit.regular_infantry",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Regular Infantry",
+  "description": "A rank-and-file regular soldier armed with a sword.",
+  "size": "medium",
+  "creatureType": "humanoid",
+  "tags": [
+    "human",
+    "regular",
+    "infantry"
+  ],
+  "abilities": {
+    "str": 12,
+    "dex": 12,
+    "con": 12,
+    "int": 10,
+    "wis": 10,
+    "cha": 10
+  },
+  "challenge": {
+    "rating": 0.25,
+    "xp": 50
+  },
+  "proficiencyOverride": null,
+  "baseMaxHp": 13,
+  "defenses": {
+    "naturalAc": 13,
+    "resistances": [],
+    "immunities": [],
+    "vulnerabilities": [],
+    "damageThreshold": null
+  },
+  "speed": {
+    "walk": 30,
+    "fly": 0,
+    "swim": 0,
+    "climb": 0,
+    "burrow": 0,
+    "hover": false
+  },
+  "senses": [],
+  "languages": [
+    "common"
+  ],
+  "saveProficiencies": [
+    "str",
+    "con"
+  ],
+  "skillProficiencies": [
+    {
+      "skill": "athletics",
+      "proficient": true,
+      "expertise": false
+    }
+  ],
+  "armorProficiencies": [
+    "light",
+    "medium"
+  ],
+  "weaponProficiencies": [
+    "simple",
+    "martial"
+  ],
+  "equipment": [
+    {
+      "slot": "mainHand",
+      "itemId": "dnd_5e.item.infantry_sword"
+    }
+  ],
+  "actions": [],
+  "spellcasting": null,
+  "presentation": {
+    "token": "dnd_5e:token.regular_infantry"
+  }
+}

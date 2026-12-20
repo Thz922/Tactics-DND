@@ -31,8 +31,11 @@ export function rollDiceCount(
   if (!Number.isInteger(count) || count < 1 || count > 200) {
     return fail(rng, 'DICE_COUNT_OUT_OF_RANGE');
   }
-  if (!Number.isInteger(faces) || faces < 2 || faces > MAX_DICE_FACES) {
+  if (!Number.isInteger(faces) || faces < 1 || faces > MAX_DICE_FACES) {
     return fail(rng, 'DICE_FACES_OUT_OF_RANGE');
+  }
+  if (faces === 1) {
+    return { ok: true, total: count, rng };
   }
   let current = rng;
   let total = 0;

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 /**
- * Campaign 内容 schemaVersion 7。
+ * Campaign 内容 schemaVersion 8。
  * campaign 描述一局遭遇：描述、地图、玩家角色、敌人与依赖/下载项。
  */
 
@@ -91,7 +91,7 @@ export type CampaignRequirements = z.infer<typeof CampaignRequirementsSchema>;
 export const CampaignDefinitionSchema = z
   .object({
     kind: z.literal('campaign'),
-    schemaVersion: z.literal(7),
+    schemaVersion: z.literal(8),
     id: z.string().min(1),
     version: z.number().int().positive(),
     ruleset: z.enum(['2014', '2024']).optional(),

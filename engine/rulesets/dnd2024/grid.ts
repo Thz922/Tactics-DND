@@ -32,9 +32,36 @@ export interface PathResult {
   costFt: number;
 }
 
-/** 2024 规则：对角线每格 5 尺，因此距离取 Chebyshev 度量。 */
-export function distanceFt(a: Position, b: Position): number {
-  return Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) * FEET_PER_SQUARE;
+/** 2024 规则：对角线按平直计费（Chebyshev）；默认格宽 5ft，地图可声明 tileFt。 */
+export function distanceFt(a: Position, b: Position, tileFt = FEET_PER_SQUARE): number {
+  const step = tileFt > 0 ? tileFt : FEET_PER_SQUARE;
+  return Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) * step;
+}
+
+/** 射程在给定格宽下覆盖的格数：正射程向上取整，保证 5ft 触及在 10ft 格图上覆盖相邻格。 */
+export function rangeCellsForFt(rangeFt: number, tileFt = FEET_PER_SQUARE): number {
+  if (rangeFt <= 0) {
+    return 0;
+  }
+  const step = tileFt > 0 ? tileFt : FEET_PER_SQUARE;
+  return Math.ceil(rangeFt / step);
+}
+
+/** 目标是否在射程内（按 Chebyshev 格数；射程向上取整到整格）。 */
+export function withinRangeFt(
+  a: Position,
+  b: Position,
+  rangeFt: number,
+  tileFt = FEET_PER_SQUARE,
+): boolean {
+  const steps = Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+  return steps <= rangeCellsForFt(rangeFt, tileFt);
+}
+
+/** 当前地图格宽；无地图时回退 5ft。 */
+export function mapTileFt(state: GameState, maps: MapRegistry): number {
+  const location = locateGrid(state, maps);
+  return location ? location.map.tileFt : FEET_PER_SQUARE;
 }
 
 export function findUnit(state: GameState, unitId: string): UnitState | undefined {
@@ -271,6 +298,8 @@ function runDijkstra(
   const cellCount = layer.width * layer.height;
   const start = from.y * layer.width + from.x;
   const dist = new Array<number>(cellCount).fill(Number.POSITIVE_INFINITY);
+  const turns = new Array<number>(cellCount).fill(Number.POSITIVE_INFINITY);
+  const lastDir = new Array<string>(cellCount).fill('');
   const previous = new Array<number>(cellCount).fill(-1);
   const visited = new Array<boolean>(cellCount).fill(false);
 
@@ -278,14 +307,22 @@ function runDijkstra(
     return { dist, previous };
   }
   dist[start] = 0;
+  turns[start] = 0;
 
   for (;;) {
     let best = -1;
     let bestCost = Number.POSITIVE_INFINITY;
+    let bestTurns = Number.POSITIVE_INFINITY;
     for (let i = 0; i < cellCount; i += 1) {
-      if (!visited[i] && (dist[i] ?? Number.POSITIVE_INFINITY) < bestCost) {
+      if (visited[i]) {
+        continue;
+      }
+      const cost = dist[i] ?? Number.POSITIVE_INFINITY;
+      const turnCount = turns[i] ?? Number.POSITIVE_INFINITY;
+      if (cost < bestCost || (cost === bestCost && turnCount < bestTurns)) {
         best = i;
-        bestCost = dist[i] ?? Number.POSITIVE_INFINITY;
+        bestCost = cost;
+        bestTurns = turnCount;
       }
     }
     if (best === -1 || !Number.isFinite(bestCost)) {
@@ -303,14 +340,22 @@ function runDijkstra(
         continue;
       }
       const tile = groundTileAt(location, next);
-      const stepCost = tile?.costFt ?? FEET_PER_SQUARE;
+      const stepCost = tile?.costFt ?? location.map.tileFt;
       const cost = bestCost + stepCost;
       if (cost > maxCostFt) {
         continue;
       }
       const nextIndex = next.y * layer.width + next.x;
-      if (cost < (dist[nextIndex] ?? Number.POSITIVE_INFINITY)) {
+      const stepKey = `${direction.dx},${direction.dy}`;
+      const currentDir = lastDir[best] ?? '';
+      const nextTurns =
+        bestTurns + (currentDir !== '' && currentDir !== stepKey ? 1 : 0);
+      const existingCost = dist[nextIndex] ?? Number.POSITIVE_INFINITY;
+      const existingTurns = turns[nextIndex] ?? Number.POSITIVE_INFINITY;
+      if (cost < existingCost || (cost === existingCost && nextTurns < existingTurns)) {
         dist[nextIndex] = cost;
+        turns[nextIndex] = nextTurns;
+        lastDir[nextIndex] = stepKey;
         previous[nextIndex] = best;
       }
     }
@@ -359,6 +404,34 @@ export function findPath(
   }
   path.reverse();
   return { path, costFt: total };
+}
+
+/** 射程内的全部地图格（按距离规则；includeOrigin 控制是否含施法者所在格）。 */
+export function rangeCells(
+  state: GameState,
+  actor: Pick<CreatureState, 'position'>,
+  rangeFt: number,
+  maps: MapRegistry,
+  includeOrigin = false,
+): Position[] {
+  const location = locateGrid(state, maps);
+  if (!location) {
+    return [];
+  }
+  const { layer } = location;
+  const cells: Position[] = [];
+  for (let y = 0; y < layer.height; y += 1) {
+    for (let x = 0; x < layer.width; x += 1) {
+      const sameCell = actor.position.x === x && actor.position.y === y;
+      if (sameCell && !includeOrigin) {
+        continue;
+      }
+      if (withinRangeFt(actor.position, { x, y }, rangeFt, location.map.tileFt)) {
+        cells.push({ x, y });
+      }
+    }
+  }
+  return cells;
 }
 
 /** 当前移动力内所有可到达的空格（不含自身所在格），按格序返回。 */

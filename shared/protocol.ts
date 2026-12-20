@@ -1,6 +1,9 @@
 import { z } from 'zod';
 
+import { AnimationDefinitionSchema } from './animation.ts';
+import { CampaignSummarySchema } from './catalog.ts';
 import { MapViewSchema } from './map.ts';
+import { CommandLogEntrySchema, ReplayFileSchema } from './replay.ts';
 import {
   CommandSchema,
   DerivedSheetSchema,
@@ -13,14 +16,30 @@ import {
 
 /**
  * 跨端契约。修改任何消息形状都必须升 PROTOCOL_VERSION，
- * 并同步 HANDOFF.md §5 与 §15 变更记录。
+ * 并同步对应格式文档与 CLAUDE.md 最新进度。
  *
  * v4：生物属性分层；快照附带 DerivedSheet（派生值 + 加成明细）。
  * v6：状态 schemaVersion 5；GameState 增加 probes/probeSeq；DamageDealt 载荷扩展与 ProbeSkipped 事件。
  * v7：新增 HealingDone / EffectSkipped 事件（Effect 执行观测）。
  * v9：状态 schemaVersion 7；CastSpell/环位/法术事件；LegalActions 增加 spellOptions。
+ * v10：新增 GetReplay / Replay 消息，读取引擎侧完整事件回放。
+ * v11：Welcome 增加 campaign 摘要（房间号联机与出征准备展示）。
+ * v12：Welcome.campaign 增加 hideEnemyCount（敌人数是否由战役数据隐藏）。
+ * v13：Welcome.campaign 增加 victoryObjective；DerivedSheet 增加 abilityMods 与 equipment 投影。
+ * v14：Attack 命令增加 actionId；LegalActions 增加 attackOptions；SpellOption 增加详情投影；
+ *      DerivedSheet 增加 weapons/backpack 只读投影。
+ * v15：SpellOption 按“法术 × 来源”分组，环位/升环选择移入 slotOptions。
+ * v16：LegalActions 增加范围/区域视觉投影：AttackOption/SpellOption 增加 rangeCells，
+ *      SpellOption 增加 effectKind、areaCandidates 与完整 area 几何参数（originKind/axis/方向等）。
+ * v17：Moved 事件增加 from 与 distanceFt（10ft/格地图与方向移动特性所需）。
+ * v18：状态 schemaVersion 8；WeaponProfile 增加 damageType；DamageDealt.damageType 必填。
+ * v19：SpellCast 增加 spellName/areaOrigin/areaCells；新增 EffectTriggered 事件；
+ *      Welcome 增加 animations（资源包 assets/animations 声明式动画定义）。
  */
-export const PROTOCOL_VERSION = 9;
+export const PROTOCOL_VERSION = 19;
+
+export { CommandLogEntrySchema } from './replay.ts';
+export type { CommandLogEntry } from './replay.ts';
 
 const envelopeBase = {
   // 接受任意正整数版本，版本不匹配由 Join 校验返回 VERSION_MISMATCH，
@@ -66,22 +85,6 @@ export const ByePayloadSchema = z.object({
 });
 export type ByePayload = z.infer<typeof ByePayloadSchema>;
 
-export const CommandLogEntrySchema = z.discriminatedUnion('kind', [
-  z.object({
-    kind: z.literal('Command'),
-    commandId: z.string(),
-    seatId: z.string(),
-    command: CommandSchema,
-  }),
-  z.object({
-    kind: z.literal('Respond'),
-    promptId: z.string(),
-    optionId: z.string(),
-    seatId: z.string(),
-  }),
-]);
-export type CommandLogEntry = z.infer<typeof CommandLogEntrySchema>;
-
 export const WelcomePayloadSchema = z.object({
   protocolVersion: z.number().int(),
   seatId: z.string(),
@@ -91,10 +94,12 @@ export const WelcomePayloadSchema = z.object({
   commandLog: z.array(CommandLogEntrySchema),
   contentHash: z.string(),
   roomCode: z.string(),
+  campaign: CampaignSummarySchema,
   ruleset: RulesetSchema,
   pendingPrompt: PromptSchema.nullable(),
   legal: LegalActionsSchema,
   sheets: z.array(DerivedSheetSchema),
+  animations: z.array(AnimationDefinitionSchema),
 });
 export type WelcomePayload = z.infer<typeof WelcomePayloadSchema>;
 
@@ -143,11 +148,22 @@ export const SnapshotPayloadSchema = z.object({
 });
 export type SnapshotPayload = z.infer<typeof SnapshotPayloadSchema>;
 
+export const GetReplayPayloadSchema = z.object({}).strict();
+export type GetReplayPayload = z.infer<typeof GetReplayPayloadSchema>;
+
+export const ReplayPayloadSchema = z
+  .object({
+    replay: ReplayFileSchema,
+  })
+  .strict();
+export type ReplayPayload = z.infer<typeof ReplayPayloadSchema>;
+
 export const ClientMessageSchema = z.discriminatedUnion('kind', [
   z.object({ ...envelopeBase, kind: z.literal('Join'), payload: JoinPayloadSchema }),
   z.object({ ...envelopeBase, kind: z.literal('Command'), payload: CommandPayloadSchema }),
   z.object({ ...envelopeBase, kind: z.literal('Resync'), payload: ResyncPayloadSchema }),
   z.object({ ...envelopeBase, kind: z.literal('Respond'), payload: RespondPayloadSchema }),
+  z.object({ ...envelopeBase, kind: z.literal('GetReplay'), payload: GetReplayPayloadSchema }),
   z.object({ ...envelopeBase, kind: z.literal('Ping'), payload: PingPayloadSchema }),
   z.object({ ...envelopeBase, kind: z.literal('Bye'), payload: ByePayloadSchema }),
 ]);
@@ -157,6 +173,7 @@ export const ServerMessageSchema = z.discriminatedUnion('kind', [
   z.object({ ...envelopeBase, kind: z.literal('Rejected'), payload: RejectedPayloadSchema }),
   z.object({ ...envelopeBase, kind: z.literal('Result'), payload: ResultPayloadSchema }),
   z.object({ ...envelopeBase, kind: z.literal('Snapshot'), payload: SnapshotPayloadSchema }),
+  z.object({ ...envelopeBase, kind: z.literal('Replay'), payload: ReplayPayloadSchema }),
   z.object({ ...envelopeBase, kind: z.literal('Pong'), payload: PingPayloadSchema }),
   z.object({ ...envelopeBase, kind: z.literal('Bye'), payload: ByePayloadSchema }),
 ]);
@@ -170,6 +187,7 @@ export type ClientMessageBody =
   | { kind: 'Command'; payload: CommandPayload }
   | { kind: 'Resync'; payload: ResyncPayload }
   | { kind: 'Respond'; payload: RespondPayload }
+  | { kind: 'GetReplay'; payload: GetReplayPayload }
   | { kind: 'Ping'; payload: PingPayload }
   | { kind: 'Bye'; payload: ByePayload };
 
@@ -178,5 +196,6 @@ export type ServerMessageBody =
   | { kind: 'Rejected'; payload: RejectedPayload }
   | { kind: 'Result'; payload: ResultPayload }
   | { kind: 'Snapshot'; payload: SnapshotPayload }
+  | { kind: 'Replay'; payload: ReplayPayload }
   | { kind: 'Pong'; payload: PingPayload }
   | { kind: 'Bye'; payload: ByePayload };

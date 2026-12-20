@@ -138,7 +138,7 @@ assert(!isOccupied(encounterDefault, hero.position, HERO_ID, maps), 'hero spawn 
 {
   const smallDef = MapDefinitionSchema.parse({
     kind: 'map',
-    schemaVersion: 7,
+    schemaVersion: 8,
     id: 'test.map.wall_only',
     version: 1,
     name: 'Wall Only',

@@ -13,9 +13,10 @@ import type {
   RulesOutcome,
   Suspension,
 } from '../../../core/loop/contract.ts';
+import type { MapRegistry } from '../../../core/map/contract.ts';
 import { resolveAttack } from '../combat.ts';
 import { weaponAction } from '../derive/index.ts';
-import { distanceFt, findUnit } from '../grid.ts';
+import { findUnit, mapTileFt, withinRangeFt } from '../grid.ts';
 import { isHostile } from '../identity.ts';
 
 /**
@@ -25,8 +26,10 @@ import { isHostile } from '../identity.ts';
 export type OpportunityData = {
   moverId: string;
   destination: Position;
+  from: Position;
   path: Position[];
   costFt: number;
+  distanceFt: number;
   queue: string[];
   index: number;
 };
@@ -52,7 +55,9 @@ export function collectOpportunityReactors(
   state: GameState,
   mover: CreatureState,
   path: Position[],
+  maps: MapRegistry,
 ): CreatureState[] {
+  const tileFt = mapTileFt(state, maps);
   return state.units
     .filter(
       (unit): unit is CreatureState =>
@@ -65,10 +70,10 @@ export function collectOpportunityReactors(
         weaponAction(unit)?.attack?.kind === 'melee',
     )
     .filter((unit) => {
-      const rangeFt = weaponAction(unit)?.attack?.rangeFt ?? 5;
+      const rangeFt = weaponAction(unit)?.attack?.rangeFt ?? tileFt;
       return (
-        distanceFt(unit.position, mover.position) <= rangeFt &&
-        path.some((step) => distanceFt(unit.position, step) > rangeFt)
+        withinRangeFt(unit.position, mover.position, rangeFt, tileFt) &&
+        path.some((step) => !withinRangeFt(unit.position, step, rangeFt, tileFt))
       );
     })
     .sort((a, b) => initiativeIndex(state, a.id) - initiativeIndex(state, b.id));
@@ -100,12 +105,16 @@ export function opportunitySuspension(
   path: Position[],
   costFt: number,
   reactors: CreatureState[],
+  from: Position = mover.position,
+  distanceFt = 0,
 ): Suspension<Record<string, unknown>, Prompt> | null {
   const data: OpportunityData = {
     moverId: mover.id,
     destination,
+    from: { ...from },
     path,
     costFt,
+    distanceFt,
     queue: reactors.map((reactor) => reactor.id),
     index: 0,
   };
@@ -137,7 +146,16 @@ function completeMove(
 
   return {
     state: replaceUnits({ ...state, rng }, [moved]),
-    events: [{ kind: 'Moved', unitId: mover.id, path: data.path, costFt: data.costFt }],
+    events: [
+      {
+        kind: 'Moved',
+        unitId: mover.id,
+        from: data.from,
+        path: data.path,
+        costFt: data.costFt,
+        distanceFt: data.distanceFt,
+      },
+    ],
   };
 }
 

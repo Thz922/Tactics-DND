@@ -352,6 +352,8 @@ export function applyAttachedEffects(
     }
 
     triggeredCount += 1;
+    const triggerEventStart = runtime.events.length;
+    let anyActionApplied = false;
     for (const action of definition.actions) {
       const actionContext = contextFor(
         runtime,
@@ -364,7 +366,19 @@ export function applyAttachedEffects(
       const actionResult = executeAction(action, actionContext, runtime);
       if (!actionResult.ok) {
         pushEffectSkipped(runtime.events, definition.id, candidate.ownerId, actionResult.reason);
+      } else {
+        anyActionApplied = true;
       }
+    }
+    if (anyActionApplied) {
+      runtime.events.splice(triggerEventStart, 0, {
+        kind: 'EffectTriggered',
+        effectId: definition.id,
+        effectName: definition.name,
+        ownerId: candidate.ownerId,
+        sourceId: refs.source,
+        targetId: refs.target,
+      });
     }
     workingState = runtime.state;
     allEvents.push(...runtime.events);

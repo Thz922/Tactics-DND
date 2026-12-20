@@ -35,6 +35,10 @@ export class ActorInstantiationError extends Error {
 }
 
 function parseDamageDice(expression: string): Dice {
+  // 1d1：固定 1 点伤害的武器（训练/模型武器），不依赖随机骰面。
+  if (expression === '1d1') {
+    return { count: 1, faces: 1 };
+  }
   const parsed = parseDiceExpression(expression);
   if (!parsed.ok) {
     throw new ActorInstantiationError(`INVALID_WEAPON_DICE:${expression}`);
@@ -71,6 +75,7 @@ function buildWeaponProfile(
     proficient: weaponProficiencies.includes(weapon.category),
     magicBonus: weapon.magicBonus ?? 0,
     damageDice: parseDamageDice(weapon.damage.dice),
+    damageType: weapon.damage.type,
     extraDamageBonus: 0,
     rangeFt: weapon.rangeFt,
     kind: weapon.kind,

@@ -1,5 +1,8 @@
+import { DEFAULT_CAMPAIGN_ID } from '../shared/ruleset.ts';
 import type { Ruleset } from '../shared/state.ts';
+import { buildEngineCatalog } from './content/catalog.ts';
 import { buildMapView } from './core/map/contract.ts';
+import { startRoomDiscoveryResponder, type RoomDiscoveryResponder } from './net/discovery.ts';
 import { GameHub } from './net/hub.ts';
 import { startWsServer, type RunningWsServer } from './net/ws-server.ts';
 import { loadBuiltinContent } from './content/pack-content.ts';
@@ -13,6 +16,7 @@ export interface LocalRoomOptions {
   mode: 'solo' | 'host';
   host: string;
   port: number;
+  campaignId?: string;
 }
 
 export interface LocalRoom {
@@ -22,12 +26,13 @@ export interface LocalRoom {
   roomCode: string;
   seed: number;
   ruleset: Ruleset;
+  campaignId: string;
   close(): Promise<void>;
 }
 
 /**
  * 在进程内启动一个本地房间（GameHub + WebSocket 服务）。
- * 组合根（engine/main.ts 与 TUI）共用，避免重复装配规则集与传输层。
+ * 组合根（engine/main.ts 与桌面 UI 的本地/房间引擎）共用，避免重复装配规则集与传输层。
  */
 export async function startLocalRoom(options: LocalRoomOptions): Promise<LocalRoom> {
   if (options.ruleset !== '2024') {
@@ -35,17 +40,26 @@ export async function startLocalRoom(options: LocalRoomOptions): Promise<LocalRo
   }
   const bundle = RULESET_BUNDLES[options.ruleset];
   const content = loadBuiltinContent({ probes: dnd2024Probes });
+  const campaignId = options.campaignId ?? DEFAULT_CAMPAIGN_ID;
+  const catalog = buildEngineCatalog(content);
+  const campaign = catalog.campaigns.find((entry) => entry.id === campaignId);
+  if (!campaign) {
+    throw new Error(`UNKNOWN_CAMPAIGN: ${campaignId}`);
+  }
   const hub = new GameHub({
     seed: options.seed,
     ruleset: options.ruleset,
     roomCode: options.roomCode,
     mode: options.mode,
+    campaign,
     engine: bundle.createEngine(content),
-    createEncounter: (seed, ruleset) => bundle.createEncounter(seed, ruleset, content),
+    createEncounter: (seed, ruleset) =>
+      bundle.createEncounterStart(seed, ruleset, content, campaignId),
     mapView: (state) => {
       const map = content.maps.get(state.map.id);
       return map ? buildMapView(map, state.map.layerZ) : null;
     },
+    animations: content.animations,
   });
 
   const server = await startWsServer({
@@ -54,6 +68,20 @@ export async function startLocalRoom(options: LocalRoomOptions): Promise<LocalRo
     hub,
   });
 
+  let discovery: RoomDiscoveryResponder | null = null;
+  if (options.mode === 'host') {
+    try {
+      discovery = await startRoomDiscoveryResponder({
+        roomCode: options.roomCode,
+        wsPort: server.port,
+      });
+    } catch (error) {
+      console.warn(
+        `[room] 无法启动房间号发现响应器：${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  }
+
   return {
     hub,
     server,
@@ -61,6 +89,10 @@ export async function startLocalRoom(options: LocalRoomOptions): Promise<LocalRo
     roomCode: options.roomCode,
     seed: options.seed,
     ruleset: options.ruleset,
-    close: () => server.close(),
+    campaignId,
+    close: async () => {
+      await discovery?.close();
+      await server.close();
+    },
   };
 }

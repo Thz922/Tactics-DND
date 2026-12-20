@@ -18,6 +18,7 @@ export const KNOWN_EVENT_KINDS = [
   'UnitDied',
   'ProbeSkipped',
   'EffectSkipped',
+  'EffectTriggered',
   'ItemUsed',
   'ItemEquipped',
   'ItemUnequipped',
@@ -206,7 +207,7 @@ export const ActionSchema: z.ZodType<Action> = z.lazy(() =>
 
 export type EffectDefinition = {
   kind: 'effect';
-  schemaVersion: 7;
+  schemaVersion: 8;
   id: string;
   version: number;
   ruleset: '2014' | '2024';
@@ -226,7 +227,7 @@ export type EffectDefinition = {
 export const EffectDefinitionSchema: z.ZodType<EffectDefinition> = z
   .object({
     kind: z.literal('effect'),
-    schemaVersion: z.literal(7),
+    schemaVersion: z.literal(8),
     id: z.string().min(1),
     version: z.number().int().positive(),
     ruleset: z.enum(['2014', '2024']),

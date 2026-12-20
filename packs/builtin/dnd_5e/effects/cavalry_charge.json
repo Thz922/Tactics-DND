@@ -1,0 +1,79 @@
+{
+  "kind": "effect",
+  "schemaVersion": 8,
+  "id": "dnd_5e.effect.cavalry_charge",
+  "version": 2,
+  "ruleset": "2024",
+  "name": "Cavalry Charge",
+  "description": "If the wielder moved at least 20 feet in one direction earlier this turn before attacking, a hit deals an extra 1d6 piercing damage.",
+  "trigger": {
+    "op": "all",
+    "args": [
+      {
+        "event": "AttackRolled",
+        "probe": "engine.probe.isHit"
+      },
+      {
+        "event": "AttackRolled",
+        "left": {
+          "ref": "$event.attackerId"
+        },
+        "cmp": "eq",
+        "right": {
+          "ref": "$self"
+        }
+      },
+      {
+        "event": "AttackRolled",
+        "probe": {
+          "id": "engine.probe.isActiveTurn",
+          "args": {
+            "unit": {
+              "ref": "$self"
+            }
+          }
+        }
+      },
+      {
+        "event": "AttackRolled",
+        "left": {
+          "probe": {
+            "id": "engine.probe.directionalMovedSince",
+            "args": {
+              "unit": {
+                "ref": "$self"
+              },
+              "since": "turnStart"
+            }
+          }
+        },
+        "cmp": "gte",
+        "right": 20
+      }
+    ]
+  },
+  "priority": 0,
+  "actions": [
+    {
+      "op": "damage",
+      "target": {
+        "ref": "$target"
+      },
+      "parts": [
+        {
+          "damageType": "piercing",
+          "amount": "1d6"
+        }
+      ]
+    }
+  ],
+  "duration": {
+    "kind": "instant"
+  },
+  "stacking": {
+    "mode": "ignore",
+    "key": null,
+    "maxStacks": 1
+  },
+  "uses": null
+}

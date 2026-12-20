@@ -28,6 +28,8 @@ function eventRefs(event: GameEvent): ProbeEventRefs {
     case 'DamageDealt':
     case 'HealingDone':
       return { source: event.sourceId, target: event.targetId };
+    case 'EffectTriggered':
+      return { source: event.sourceId ?? event.ownerId, target: event.targetId };
     case 'Moved':
     case 'TurnStarted':
     case 'TurnEnded':

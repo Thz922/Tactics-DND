@@ -11,9 +11,10 @@ import type { Ruleset } from './state.ts';
  */
 
 export const RULESET: Ruleset = '2024';
-export const RULES_VERSION = 7;
+export const RULES_VERSION = 12;
 export const SCENARIO_ID = 'demo.duel';
 export const SCENARIO_VERSION = 4;
+export const DEFAULT_CAMPAIGN_ID = 'dnd_5e.campaign.goblin_warren';
 export const CLIENT_VERSION = '0.0.1';
 
 export function contentHash(ruleset: Ruleset = RULESET): string {

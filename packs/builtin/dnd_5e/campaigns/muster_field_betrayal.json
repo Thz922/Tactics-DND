@@ -1,0 +1,157 @@
+{
+  "kind": "campaign",
+  "schemaVersion": 8,
+  "id": "dnd_5e.campaign.muster_field_betrayal",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Muster Field Betrayal",
+  "description": "The adventurer squad is attending a countryside military exercise when the exercise cadre betrays them and tries to wipe them out on the muster field. Surrounded, the four level-2 adventurers must fight back against six Regular Cavalry and four Regular Infantry.",
+  "map": {
+    "mapId": "dnd_5e.map.muster_field",
+    "layerZ": 1
+  },
+  "players": [
+    {
+      "id": "pc.tairitsu",
+      "characterId": "dnd_5e.character.tairitsu",
+      "spawn": {
+        "spawnRef": "dnd_5e.character.tairitsu"
+      },
+      "faction": "party"
+    },
+    {
+      "id": "pc.kokoro",
+      "characterId": "dnd_5e.character.kokoro",
+      "spawn": {
+        "spawnRef": "dnd_5e.character.kokoro"
+      },
+      "faction": "party"
+    },
+    {
+      "id": "pc.james_n",
+      "characterId": "dnd_5e.character.james_n",
+      "spawn": {
+        "spawnRef": "dnd_5e.character.james_n"
+      },
+      "faction": "party"
+    },
+    {
+      "id": "pc.milk_d",
+      "characterId": "dnd_5e.character.milk_d",
+      "spawn": {
+        "spawnRef": "dnd_5e.character.milk_d"
+      },
+      "faction": "party"
+    }
+  ],
+  "enemies": [
+    {
+      "id": "npc.cavalry_1",
+      "unitId": "dnd_5e.unit.regular_cavalry",
+      "spawn": {
+        "x": 5,
+        "y": 6
+      },
+      "faction": "enemy"
+    },
+    {
+      "id": "npc.cavalry_2",
+      "unitId": "dnd_5e.unit.regular_cavalry",
+      "spawn": {
+        "x": 12,
+        "y": 5
+      },
+      "faction": "enemy"
+    },
+    {
+      "id": "npc.cavalry_3",
+      "unitId": "dnd_5e.unit.regular_cavalry",
+      "spawn": {
+        "x": 19,
+        "y": 6
+      },
+      "faction": "enemy"
+    },
+    {
+      "id": "npc.cavalry_4",
+      "unitId": "dnd_5e.unit.regular_cavalry",
+      "spawn": {
+        "x": 19,
+        "y": 18
+      },
+      "faction": "enemy"
+    },
+    {
+      "id": "npc.cavalry_5",
+      "unitId": "dnd_5e.unit.regular_cavalry",
+      "spawn": {
+        "x": 12,
+        "y": 19
+      },
+      "faction": "enemy"
+    },
+    {
+      "id": "npc.cavalry_6",
+      "unitId": "dnd_5e.unit.regular_cavalry",
+      "spawn": {
+        "x": 5,
+        "y": 18
+      },
+      "faction": "enemy"
+    },
+    {
+      "id": "npc.infantry_1",
+      "unitId": "dnd_5e.unit.regular_infantry",
+      "spawn": {
+        "x": 8,
+        "y": 8
+      },
+      "faction": "enemy"
+    },
+    {
+      "id": "npc.infantry_2",
+      "unitId": "dnd_5e.unit.regular_infantry",
+      "spawn": {
+        "x": 16,
+        "y": 8
+      },
+      "faction": "enemy"
+    },
+    {
+      "id": "npc.infantry_3",
+      "unitId": "dnd_5e.unit.regular_infantry",
+      "spawn": {
+        "x": 16,
+        "y": 16
+      },
+      "faction": "enemy"
+    },
+    {
+      "id": "npc.infantry_4",
+      "unitId": "dnd_5e.unit.regular_infantry",
+      "spawn": {
+        "x": 8,
+        "y": 16
+      },
+      "faction": "enemy"
+    }
+  ],
+  "requirements": {
+    "packs": [],
+    "downloads": []
+  },
+  "tags": [
+    "sample",
+    "battlefield",
+    "walls",
+    "ranged",
+    "10ft-grid",
+    "muster"
+  ],
+  "presentation": {
+    "objective": {
+      "kind": "defeat_all",
+      "text": "击退背叛的演练方"
+    }
+  }
+}

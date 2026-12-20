@@ -13,6 +13,7 @@ import type {
 } from '../../core/loop/contract.ts';
 import { advanceTurn } from '../../core/loop/lifecycle.ts';
 import type { EffectRegistry } from '../../core/effects/contract.ts';
+import type { CharacterRegistry, ItemRegistry } from '../../core/actors/contract.ts';
 import type { MapRegistry } from '../../core/map/contract.ts';
 import type { SpellRegistry } from '../../core/spells/contract.ts';
 import { applyAttack } from './commands/attack.ts';
@@ -61,11 +62,15 @@ export interface Dnd2024Options {
   spells?: SpellRegistry;
   /** 只读 Effect 注册表；法术 clause 的 effectId 引用使用。 */
   effects?: EffectRegistry;
+  /** 只读物品注册表；DerivedSheet 的装备/武器/效果展示投影使用。 */
+  items?: ItemRegistry;
+  /** 只读角色定义注册表；DerivedSheet 的初始背包只读投影使用。 */
+  characters?: CharacterRegistry;
 }
 
 /** 构造绑定到具体地图注册表的 2024 规则集；规则代码不读文件。 */
 export function createDnd2024Ruleset(options: Dnd2024Options): Dnd2024Ruleset {
-  const { maps, spells, effects } = options;
+  const { maps, spells, effects, items, characters } = options;
   const ruleset: Dnd2024Ruleset = {
     id: '2024',
 
@@ -96,7 +101,7 @@ export function createDnd2024Ruleset(options: Dnd2024Options): Dnd2024Ruleset {
         case 'Move':
           return applyMove(state, command, maps);
         case 'Attack':
-          return applyAttack(state, command);
+          return applyAttack(state, command, maps);
         case 'CastSpell':
           return applyCastSpell(state, command, { maps, spells, effects });
         case 'EndTurn': {
@@ -122,11 +127,11 @@ export function createDnd2024Ruleset(options: Dnd2024Options): Dnd2024Ruleset {
     },
 
     legal(state) {
-      return legalActions(state, maps, spells);
+      return legalActions(state, maps, spells, { items, effects });
     },
 
     sheets(state) {
-      return derivedSheets(state);
+      return derivedSheets(state, { items, effects, characters });
     },
 
     lifecycleEvent: toLifecycleEvent,

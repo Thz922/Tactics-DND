@@ -1,8 +1,8 @@
 {
   "kind": "spell",
-  "schemaVersion": 7,
+  "schemaVersion": 8,
   "id": "dnd_5e.spell.cure_wounds",
-  "version": 1,
+  "version": 2,
   "ruleset": "2024",
   "name": "Cure Wounds",
   "description": "A creature you touch regains hit points.",
@@ -26,6 +26,9 @@
   },
   "concentration": false,
   "ritual": false,
+  "propagation": {
+    "mode": "path"
+  },
   "effects": [
     {
       "id": "heal",

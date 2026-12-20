@@ -1,0 +1,53 @@
+{
+  "formatVersion": 1,
+  "id": "dnd_5e:animation.generic_impact",
+  "name": "Generic Impact",
+  "durationMs": 420,
+  "resultAt": 0.22,
+  "layers": [
+    {
+      "type": "flash",
+      "start": 0,
+      "end": 0.3,
+      "at": {
+        "at": "targets"
+      },
+      "radiusPx": 18,
+      "color": "#f2e8cf",
+      "alpha": 0.6
+    },
+    {
+      "type": "ring",
+      "start": 0,
+      "end": 0.62,
+      "at": {
+        "at": "targets"
+      },
+      "radiusFromPx": 6,
+      "radiusToPx": 28,
+      "color": "#e8d5a8",
+      "widthPx": 2,
+      "alpha": 0.8
+    },
+    {
+      "type": "burst",
+      "start": 0,
+      "end": 0.82,
+      "at": {
+        "at": "targets"
+      },
+      "shape": "triangle",
+      "count": 8,
+      "colors": [
+        "#e8d5a8",
+        "#c9a23a",
+        "#f2e8cf"
+      ],
+      "sizePx": 5,
+      "speedPx": 120,
+      "lifeMs": 320,
+      "gravityPx": 40,
+      "spreadDeg": 360
+    }
+  ]
+}

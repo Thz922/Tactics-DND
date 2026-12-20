@@ -36,6 +36,36 @@ function withTotal(total: number): JsonValue {
   return { total };
 }
 
+function readDirs(state: JsonValue): Record<string, number> {
+  if (
+    typeof state !== 'object' ||
+    state === null ||
+    Array.isArray(state) ||
+    typeof state.dirs !== 'object' ||
+    state.dirs === null ||
+    Array.isArray(state.dirs)
+  ) {
+    return {};
+  }
+  const dirs: Record<string, number> = {};
+  for (const [key, value] of Object.entries(state.dirs)) {
+    if (typeof value === 'number' && Number.isInteger(value) && value >= 0) {
+      dirs[key] = value;
+    }
+  }
+  return dirs;
+}
+
+function maxDir(dirs: Record<string, number>): number {
+  let max = 0;
+  for (const value of Object.values(dirs)) {
+    if (value > max) {
+      max = value;
+    }
+  }
+  return max;
+}
+
 function shouldReset(since: Since, unitId: string, event: GameEvent): boolean {
   if (since === 'encounter') {
     return event.kind === 'EncounterStarted';
@@ -107,6 +137,51 @@ export const accumulatorProbes: ProbeDefinition<GameState, GameEvent>[] = [
     },
     evaluate(state) {
       return readTotal(state);
+    },
+  },
+  {
+    id: 'engine.probe.directionalMovedSince',
+    kind: 'accumulator',
+    listensTo: ['EncounterStarted', 'RoundStarted', 'TurnStarted', 'Moved'],
+    params: z.object({
+      unit: z.string().min(1),
+      since: sinceSchema,
+    }),
+    returns: 'number',
+    initial: { dirs: {} },
+    update(state, event, ctx) {
+      const unitId = stringArg(ctx, 'unit');
+      const since = sinceArg(ctx);
+      if (shouldReset(since, unitId, event)) {
+        return { dirs: {} };
+      }
+      if (event.kind !== 'Moved' || event.unitId !== unitId) {
+        return state;
+      }
+      const stepCount = event.path.length;
+      if (stepCount === 0) {
+        return state;
+      }
+      const stepFt = Math.max(0, Math.round(event.distanceFt / stepCount));
+      if (stepFt === 0) {
+        return state;
+      }
+      const dirs = readDirs(state);
+      let previous = event.from;
+      for (const cell of event.path) {
+        const dx = Math.sign(cell.x - previous.x);
+        const dy = Math.sign(cell.y - previous.y);
+        previous = cell;
+        if (dx === 0 && dy === 0) {
+          continue;
+        }
+        const key = `${dx},${dy}`;
+        dirs[key] = Math.min(1_000_000, (dirs[key] ?? 0) + stepFt);
+      }
+      return { dirs };
+    },
+    evaluate(state) {
+      return maxDir(readDirs(state));
     },
   },
   {

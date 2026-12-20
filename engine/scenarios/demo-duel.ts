@@ -1,8 +1,12 @@
 import type { GameState, Ruleset } from '../../shared/state.ts';
-import { RULESET } from '../../shared/ruleset.ts';
+import { DEFAULT_CAMPAIGN_ID, RULESET } from '../../shared/ruleset.ts';
 import { loadBuiltinContent, type PackContent } from '../content/pack-content.ts';
 import { dnd2024Probes } from '../rulesets/dnd2024/probes/index.ts';
-import { createEncounterFromCampaign } from './campaign-encounter.ts';
+import {
+  createEncounterFromCampaign,
+  createEncounterStartFromCampaign,
+  type StartedEncounter,
+} from './campaign-encounter.ts';
 
 /**
  * 演示遭遇已改由 pack 内 campaign 驱动；保留 createEncounter 与 ID 常量
@@ -10,7 +14,7 @@ import { createEncounterFromCampaign } from './campaign-encounter.ts';
  */
 export const SCENARIO = {
   id: 'demo.duel',
-  campaignId: 'dnd_5e.campaign.goblin_warren',
+  campaignId: DEFAULT_CAMPAIGN_ID,
 } as const;
 
 export const HERO_ID = 'pc.hero';
@@ -20,7 +24,18 @@ export function createEncounter(
   seed: number,
   ruleset: Ruleset = RULESET,
   content?: PackContent,
+  campaignId: string = SCENARIO.campaignId,
 ): GameState {
   const resolved = content ?? loadBuiltinContent({ probes: dnd2024Probes });
-  return createEncounterFromCampaign(seed, ruleset, resolved, SCENARIO.campaignId);
+  return createEncounterFromCampaign(seed, ruleset, resolved, campaignId);
+}
+
+export function createEncounterStart(
+  seed: number,
+  ruleset: Ruleset = RULESET,
+  content?: PackContent,
+  campaignId: string = SCENARIO.campaignId,
+): StartedEncounter {
+  const resolved = content ?? loadBuiltinContent({ probes: dnd2024Probes });
+  return createEncounterStartFromCampaign(seed, ruleset, resolved, campaignId);
 }

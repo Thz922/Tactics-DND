@@ -1,0 +1,124 @@
+{
+  "kind": "character",
+  "schemaVersion": 8,
+  "id": "dnd_5e.character.kokoro",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Kokoro",
+  "description": "Level 2 cleric of the adventurer squad. High INT and CHA; issued cloth armor and a model staff (1 damage). Carries low-level healing spells and a wall-blocked projectile cantrip.",
+  "unitId": "dnd_5e.unit.human",
+  "speciesId": "human",
+  "backgroundId": "acolyte",
+  "classes": [
+    {
+      "classId": "cleric",
+      "subclassId": null,
+      "level": 2
+    }
+  ],
+  "feats": [],
+  "expertise": [],
+  "abilities": {
+    "str": 10,
+    "dex": 12,
+    "con": 12,
+    "int": 16,
+    "wis": 14,
+    "cha": 15
+  },
+  "baseMaxHp": 15,
+  "speed": {
+    "walk": 30,
+    "fly": 0,
+    "swim": 0,
+    "climb": 0,
+    "burrow": 0,
+    "hover": false
+  },
+  "tags": [
+    "human",
+    "player",
+    "cleric"
+  ],
+  "saveProficiencies": [
+    "wis",
+    "cha"
+  ],
+  "skillProficiencies": [
+    {
+      "skill": "insight",
+      "proficient": true,
+      "expertise": false
+    },
+    {
+      "skill": "medicine",
+      "proficient": true,
+      "expertise": false
+    },
+    {
+      "skill": "religion",
+      "proficient": true,
+      "expertise": false
+    }
+  ],
+  "armorProficiencies": [
+    "light",
+    "medium",
+    "shield"
+  ],
+  "weaponProficiencies": [
+    "simple"
+  ],
+  "equipment": [
+    {
+      "slot": "armor",
+      "itemId": "dnd_5e.item.cloth_armor"
+    },
+    {
+      "slot": "mainHand",
+      "itemId": "dnd_5e.item.model_staff"
+    }
+  ],
+  "backpack": {
+    "capacity": {
+      "slots": 20,
+      "maxWeightLb": 300
+    },
+    "entries": []
+  },
+  "resources": [],
+  "spellcasting": {
+    "sources": [
+      {
+        "classId": "cleric",
+        "ability": "wis",
+        "known": [
+          "dnd_5e.spell.radiant_dart",
+          "dnd_5e.spell.cure_wounds",
+          "dnd_5e.spell.healing_word"
+        ],
+        "prepared": [
+          "dnd_5e.spell.radiant_dart",
+          "dnd_5e.spell.cure_wounds",
+          "dnd_5e.spell.healing_word"
+        ]
+      }
+    ],
+    "slots": [
+      {
+        "id": "class.cleric",
+        "classId": "cleric",
+        "recharge": "longRest",
+        "levels": [
+          {
+            "level": 1,
+            "max": 3
+          }
+        ]
+      }
+    ]
+  },
+  "presentation": {
+    "token": "dnd_5e:token.kokoro"
+  }
+}

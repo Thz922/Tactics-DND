@@ -1,0 +1,68 @@
+{
+  "kind": "spell",
+  "schemaVersion": 8,
+  "id": "dnd_5e.spell.sorcerous_bolt",
+  "version": 2,
+  "ruleset": "2024",
+  "name": "Sorcerous Bolt",
+  "description": "Launches a dart of raw force at a target within range.",
+  "level": 0,
+  "school": "evocation",
+  "castingTime": {
+    "kind": "action",
+    "count": 1
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": null
+  },
+  "targeting": {
+    "kind": "unit",
+    "rangeFt": 60
+  },
+  "duration": {
+    "kind": "instant"
+  },
+  "concentration": false,
+  "ritual": false,
+  "propagation": {
+    "mode": "ray"
+  },
+  "presentation": {
+    "projectile": true
+  },
+  "effects": [
+    {
+      "id": "damage",
+      "actions": [
+        {
+          "op": "damage",
+          "target": {
+            "ref": "$target"
+          },
+          "parts": [
+            {
+              "damageType": "force",
+              "amount": {
+                "base": "1d10",
+                "scaling": {
+                  "metric": "characterLevel",
+                  "thresholds": [
+                    5,
+                    11,
+                    17
+                  ],
+                  "perStep": "1d10"
+                }
+              }
+            }
+          ],
+          "resolution": {
+            "kind": "attack"
+          }
+        }
+      ]
+    }
+  ]
+}

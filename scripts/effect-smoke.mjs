@@ -58,6 +58,7 @@ const engineWith = (registry) =>
   createBattleEngine(createDnd2024Ruleset({ maps }), registry ? { effects: registry } : undefined);
 assert(effects.ids().includes('dnd_5e.effect.flaming_on_hit'), 'builtin flaming_on_hit loaded');
 assert(effects.ids().includes('dnd_5e.effect.fireball_bead'), 'builtin fireball_bead loaded');
+assert(effects.ids().includes('dnd_5e.effect.cavalry_charge'), 'builtin cavalry_charge loaded');
 
 // 1) 真实 pack Effect + Probe accumulator + 分段伤害
 {
@@ -81,12 +82,32 @@ assert(effects.ids().includes('dnd_5e.effect.fireball_bead'), 'builtin fireball_
 
   const attack = attackOnce(engine, state);
   const damageEvents = attack.events.filter((event) => event.kind === 'DamageDealt');
+  assert(
+    damageEvents.length === 2 &&
+      damageEvents.every((event) => typeof event.damageType === 'string' && event.damageType.length > 0),
+    `expected typed base + flaming damage, got ${JSON.stringify(damageEvents)}`,
+  );
+  const baseEvents = damageEvents.filter((event) => event.damageType === 'slashing');
   const fireEvents = damageEvents.filter((event) => event.damageType === 'fire');
+  assert(baseEvents.length === 1, `expected one slashing base damage event, got ${baseEvents.length}`);
   assert(fireEvents.length === 1, `expected one fire damage event, got ${fireEvents.length}`);
-  assert(damageEvents.length >= 2, 'expected base damage + flaming damage');
+  const triggered = attack.events.find((event) => event.kind === 'EffectTriggered');
+  assert(
+    triggered &&
+      triggered.effectId === 'dnd_5e.effect.flaming_on_hit' &&
+      triggered.effectName === 'Flaming' &&
+      triggered.ownerId === HERO_ID &&
+      triggered.sourceId === HERO_ID &&
+      triggered.targetId === GOBLIN_ID,
+    `EffectTriggered carries effect metadata: ${JSON.stringify(triggered)}`,
+  );
+  assert(
+    attack.events.indexOf(triggered) < attack.events.indexOf(fireEvents[0]),
+    'EffectTriggered is emitted before effect damage',
+  );
   const goblin = attack.state.units.find((unit) => unit.id === GOBLIN_ID);
   assert(goblin, 'goblin exists');
-  assert(goblin.hp < 30, 'goblin took damage');
+  assert(goblin.hp === 30 - baseEvents[0].amount - fireEvents[0].amount, 'goblin hp matches damage events');
   const fireProbe = attack.state.probes.find(
     (probe) => probe.definitionId === 'engine.probe.damageTakenSince',
   );
@@ -99,7 +120,7 @@ assert(effects.ids().includes('dnd_5e.effect.fireball_bead'), 'builtin fireball_
 {
   const extra = parseEffect({
     kind: 'effect',
-    schemaVersion: 7,
+    schemaVersion: 8,
     id: 'demo.effect.multi_trigger_damage',
     version: 1,
     ruleset: '2024',
@@ -163,10 +184,16 @@ assert(effects.ids().includes('dnd_5e.effect.fireball_bead'), 'builtin fireball_
   };
   state = attached(state, registry, extra.id, HERO_ID, HERO_ID);
   const attack = attackOnce(engine, state);
-  const extraDamage = attack.events.filter(
-    (event) => event.kind === 'DamageDealt' && event.damageType !== undefined,
+  const damageEvents = attack.events.filter((event) => event.kind === 'DamageDealt');
+  assert(
+    damageEvents.length === 3 &&
+      damageEvents.every((event) => typeof event.damageType === 'string' && event.damageType.length > 0),
+    `expected base damage + two typed effect parts, got ${JSON.stringify(damageEvents)}`,
   );
+  const baseEvent = damageEvents[0];
+  const extraDamage = damageEvents.slice(1);
   const types = extraDamage.map((event) => event.damageType);
+  assert(baseEvent.damageType === 'slashing', 'base weapon damage is typed slashing');
   assert(types.includes('slashing'), 'slashing part applied');
   assert(types.includes('fire'), 'fire part applied');
   const slashing = extraDamage.find((event) => event.damageType === 'slashing');
@@ -178,7 +205,7 @@ assert(effects.ids().includes('dnd_5e.effect.fireball_bead'), 'builtin fireball_
 {
   const heal = parseEffect({
     kind: 'effect',
-    schemaVersion: 7,
+    schemaVersion: 8,
     id: 'demo.effect.hit_heal',
     version: 1,
     ruleset: '2024',
@@ -207,7 +234,7 @@ assert(effects.ids().includes('dnd_5e.effect.fireball_bead'), 'builtin fireball_
 {
   const broken = parseEffect({
     kind: 'effect',
-    schemaVersion: 7,
+    schemaVersion: 8,
     id: 'demo.effect.broken_target',
     version: 1,
     ruleset: '2024',
@@ -228,6 +255,10 @@ assert(effects.ids().includes('dnd_5e.effect.fireball_bead'), 'builtin fireball_
   const attack = attackOnce(engine, state);
   const skipped = attack.events.find((event) => event.kind === 'EffectSkipped');
   assert(skipped, 'EffectSkipped emitted for broken target');
+  assert(
+    !attack.events.some((event) => event.kind === 'EffectTriggered'),
+    'failing effect does not emit EffectTriggered',
+  );
   console.log('expected skip:', skipped.reason);
 }
 

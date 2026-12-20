@@ -1,0 +1,86 @@
+{
+  "kind": "spell",
+  "schemaVersion": 8,
+  "id": "dnd_5e.spell.scorching_cone",
+  "version": 2,
+  "ruleset": "2024",
+  "name": "Scorching Cone",
+  "description": "A cone of roaring flame sweeps out from a chosen point. Each creature in the 30-foot cone makes a DEX save, taking 3d6 fire damage on a failure or half on a success.",
+  "level": 2,
+  "school": "evocation",
+  "castingTime": {
+    "kind": "action",
+    "count": 1
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": null
+  },
+  "targeting": {
+    "kind": "area",
+    "area": {
+      "shape": "cone",
+      "origin": {
+        "kind": "selected",
+        "selected": {
+          "ref": "$args.point"
+        }
+      },
+      "affects": "all",
+      "rangeFt": 60,
+      "lengthFt": 30,
+      "axisDeg": "aimed",
+      "spreadDeg": 53,
+      "includeOrigin": false
+    }
+  },
+  "duration": {
+    "kind": "instant"
+  },
+  "concentration": false,
+  "ritual": false,
+  "propagation": {
+    "mode": "ray"
+  },
+  "effects": [
+    {
+      "id": "damage",
+      "actions": [
+        {
+          "op": "forEach",
+          "over": {
+            "ref": "$area.units"
+          },
+          "as": "unit",
+          "max": 64,
+          "actions": [
+            {
+              "op": "damage",
+              "target": {
+                "ref": "$unit"
+              },
+              "parts": [
+                {
+                  "damageType": "fire",
+                  "amount": {
+                    "base": "3d6",
+                    "scaling": {
+                      "metric": "slotLevel",
+                      "perStep": "1d6"
+                    }
+                  }
+                }
+              ],
+              "resolution": {
+                "kind": "save",
+                "ability": "dex",
+                "onSuccess": "half"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

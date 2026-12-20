@@ -1,4 +1,4 @@
-import type { Control, GameState, Ruleset, UnitState } from '../../shared/state.ts';
+import type { Control, GameEvent, GameState, Ruleset, UnitState } from '../../shared/state.ts';
 import { isCreature } from '../../shared/state.ts';
 import { createBattleEngine } from '../core/loop/engine.ts';
 import {
@@ -14,13 +14,19 @@ import {
 import { attachEffect } from '../rulesets/dnd2024/effects/attach.ts';
 import { createDnd2024Ruleset } from '../rulesets/dnd2024/index.ts';
 
-/** 从 campaign 内容创建初始 GameState 并执行遭遇启动（先攻/生命周期）。 */
-export function createEncounterFromCampaign(
+export interface StartedEncounter {
+  state: GameState;
+  events: GameEvent[];
+  campaignId: string;
+}
+
+/** 从 campaign 内容创建初始 GameState 并执行遭遇启动，返回初始事件供回放记录。 */
+export function createEncounterStartFromCampaign(
   seed: number,
   ruleset: Ruleset,
   content: PackContent,
   campaignId: string,
-): GameState {
+): StartedEncounter {
   if (ruleset !== '2024') {
     throw new Error(`RULESET_NOT_IMPLEMENTED: ${ruleset}`);
   }
@@ -95,7 +101,7 @@ export function createEncounterFromCampaign(
     .sort((a, b) => a.id.localeCompare(b.id));
 
   let base: GameState = {
-    schemaVersion: 7,
+    schemaVersion: 8,
     ruleset,
     seed,
     rng: { seed, counter: 0 },
@@ -147,10 +153,23 @@ export function createEncounterFromCampaign(
       maps: content.maps,
       spells: content.spells,
       effects: content.effects,
+      items: content.items,
+      characters: content.characters,
     }),
     {
       effects: content.effects,
     },
   );
-  return engine.start(base).state;
+  const started = engine.start(base);
+  return { state: started.state, events: started.events, campaignId: campaign.id };
+}
+
+/** 兼容入口：只返回启动后的 GameState。 */
+export function createEncounterFromCampaign(
+  seed: number,
+  ruleset: Ruleset,
+  content: PackContent,
+  campaignId: string,
+): GameState {
+  return createEncounterStartFromCampaign(seed, ruleset, content, campaignId).state;
 }

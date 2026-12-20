@@ -1,6 +1,6 @@
 {
   "kind": "spell",
-  "schemaVersion": 7,
+  "schemaVersion": 8,
   "id": "dnd_5e.spell.fireball",
   "version": 1,
   "ruleset": "2024",

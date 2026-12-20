@@ -5,7 +5,8 @@ import type { SpellDefinition } from '../../../../shared/spell.ts';
 import type { MapRegistry } from '../../../core/map/contract.ts';
 import { resolveDnd2024Area, type AreaRefValue } from '../area.ts';
 import { abilityModValue, totalLevel } from '../derive/index.ts';
-import { distanceFt, findUnit } from '../grid.ts';
+import { findUnit } from '../grid.ts';
+import { propagationOf, propagationRangeFailure } from '../propagation.ts';
 
 export interface SpellAreaAim {
   origin?: { x: number; y: number; z?: number };
@@ -207,6 +208,7 @@ export function resolveSpellTargeting(
     return { ok: false, reason: 'SLOT_LEVEL_INVALID' };
   }
   const info = casterSpellInfo(caster, request);
+  const propagation = propagationOf(spell);
 
   const args: Record<string, unknown> = {
     ...(request.args ?? {}),
@@ -248,8 +250,16 @@ export function resolveSpellTargeting(
       if (!target) {
         return { ok: false, reason: 'CAST_TARGET_INVALID' };
       }
-      if (distanceFt(caster.position, target.position) > spell.targeting.rangeFt) {
-        return { ok: false, reason: 'OUT_OF_RANGE' };
+      const rangeFailure = propagationRangeFailure(
+        state,
+        caster,
+        target.position,
+        spell.targeting.rangeFt,
+        propagation,
+        ctx.maps,
+      );
+      if (rangeFailure !== null) {
+        return { ok: false, reason: rangeFailure };
       }
       targets.push(id);
     }
@@ -267,6 +277,8 @@ export function resolveSpellTargeting(
       aimedDirection: request.areaAim?.direction ?? null,
       aimedAxisDeg: request.areaAim?.axisDeg ?? null,
       targetId: request.areaAim?.targetId ?? request.targets?.[0] ?? null,
+      originRangeCheck: (origin, rangeFt) =>
+        propagationRangeFailure(state, caster, origin, rangeFt, propagation, ctx.maps),
     });
     if (!areaResult.ok) {
       return areaResult;

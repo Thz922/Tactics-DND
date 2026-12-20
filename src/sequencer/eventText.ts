@@ -1,4 +1,5 @@
 import type { GameEvent, UnitState } from '../../shared/state.ts';
+import { damageTypeLabel } from '../content/combatText.ts';
 
 export function formatEvent(event: GameEvent, units: UnitState[]): string {
   const name = (id: string): string => units.find((unit) => unit.id === id)?.name ?? id;
@@ -19,7 +20,7 @@ export function formatEvent(event: GameEvent, units: UnitState[]): string {
         event.critical ? '暴击' : event.hit ? '命中' : '未命中'
       }`;
     case 'DamageDealt':
-      return `${name(event.targetId)} 受到 ${event.amount} 点伤害（剩余 ${event.hpAfter}）`;
+      return `${name(event.targetId)} 受到 ${event.amount} 点${damageTypeLabel(event.damageType)}伤害（剩余 ${event.hpAfter}）`;
     case 'HealingDone':
       return `${name(event.targetId)} 恢复 ${event.amount} 点生命（当前 ${event.hpAfter}）`;
     case 'UnitDied':

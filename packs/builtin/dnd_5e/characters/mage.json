@@ -1,6 +1,6 @@
 {
   "kind": "character",
-  "schemaVersion": 7,
+  "schemaVersion": 8,
   "id": "dnd_5e.character.mage",
   "version": 1,
   "ruleset": "2024",

@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { EquipmentSlotSchema, ModifierSchema } from './state.ts';
 
 /**
- * item 内容 schema（schemaVersion 7）。
+ * item 内容 schema（schemaVersion 8）。
  * 物品只描述静态定义；运行时装备 profile/动作由规则集实例化生成。
  */
 
@@ -130,7 +130,7 @@ export type ItemEffectEntry = z.infer<typeof ItemEffectEntrySchema>;
 export const ItemDefinitionSchema = z
   .object({
     kind: z.literal('item'),
-    schemaVersion: z.literal(7),
+    schemaVersion: z.literal(8),
     id: z.string().min(1),
     version: z.number().int().positive(),
     ruleset: z.enum(['2014', '2024']).optional(),

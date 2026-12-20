@@ -1,0 +1,52 @@
+{
+  "kind": "item",
+  "schemaVersion": 8,
+  "id": "dnd_5e.item.training_greatsword",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Training Greatsword",
+  "description": "A padded training greatsword issued for the exercise. Deals 1d4 slashing damage.",
+  "category": "weapon",
+  "rarity": "common",
+  "cost": {
+    "amount": 0,
+    "unit": "gp"
+  },
+  "weight": 5,
+  "tags": [
+    "weapon",
+    "martial",
+    "melee",
+    "training",
+    "two-handed"
+  ],
+  "equip": {
+    "slots": [
+      "mainHand"
+    ],
+    "hands": 2
+  },
+  "weapon": {
+    "kind": "melee",
+    "category": "martial",
+    "ability": "str",
+    "damage": {
+      "dice": "1d4",
+      "type": "slashing"
+    },
+    "rangeFt": 5,
+    "magicBonus": 0,
+    "properties": [
+      "heavy",
+      "two-handed"
+    ]
+  },
+  "armor": null,
+  "shield": null,
+  "modifiers": [],
+  "effects": [],
+  "uses": null,
+  "presentation": {
+    "icon": "dnd_5e:item.longsword"
+  }
+}

@@ -1,15 +1,22 @@
 import { hashState } from '../../shared/hash.ts';
+import type { AnimationDefinition } from '../../shared/animation.ts';
+import type { CampaignSummary } from '../../shared/catalog.ts';
 import type { MapView } from '../../shared/map.ts';
 import {
   PROTOCOL_VERSION,
   type ClientMessageBody,
-  type CommandLogEntry,
   type JoinPayload,
   type RejectedPayload,
   type ResultPayload,
   type ServerMessageBody,
 } from '../../shared/protocol.ts';
-import { contentHash } from '../../shared/ruleset.ts';
+import {
+  REPLAY_FORMAT_VERSION,
+  type CommandLogEntry,
+  type ReplayFile,
+  type ReplayStep,
+} from '../../shared/replay.ts';
+import { RULES_VERSION, SCENARIO_VERSION, contentHash } from '../../shared/ruleset.ts';
 import type {
   Command,
   GameEvent,
@@ -35,9 +42,15 @@ export interface HubOptions {
   ruleset: Ruleset;
   roomCode: string;
   mode: 'solo' | 'host';
+  campaign: CampaignSummary;
   engine: GameEngine;
-  createEncounter: (seed: number, ruleset: Ruleset) => GameState;
+  createEncounter: (seed: number, ruleset: Ruleset) => {
+    state: GameState;
+    events: GameEvent[];
+    campaignId: string;
+  };
   mapView?: (state: GameState) => MapView | null;
+  animations?: AnimationDefinition[];
 }
 
 interface Peer {
@@ -61,20 +74,32 @@ export class GameHub {
   private readonly ruleset: Ruleset;
   private readonly roomCode: string;
   private readonly mode: 'solo' | 'host';
+  private readonly campaign: CampaignSummary;
   private readonly engine: GameEngine;
   private readonly mapViewProvider: ((state: GameState) => MapView | null) | undefined;
+  private readonly animations: AnimationDefinition[];
   private readonly peers = new Map<string, Peer>();
   private readonly commandLog: CommandLogEntry[] = [];
   private readonly results = new Map<string, ResultPayload>();
+  private readonly initialSnapshot: GameState;
+  private readonly initialEvents: GameEvent[];
+  private readonly campaignId: string;
+  private readonly steps: ReplayStep[] = [];
 
   constructor(options: HubOptions) {
     this.seed = options.seed;
     this.ruleset = options.ruleset;
     this.roomCode = options.roomCode;
     this.mode = options.mode;
+    this.campaign = options.campaign;
     this.engine = options.engine;
     this.mapViewProvider = options.mapView;
-    this.state = options.createEncounter(options.seed, options.ruleset);
+    this.animations = [...(options.animations ?? [])];
+    const started = options.createEncounter(options.seed, options.ruleset);
+    this.state = started.state;
+    this.initialSnapshot = started.state;
+    this.initialEvents = [...started.events];
+    this.campaignId = started.campaignId;
     this.stateHash = hashState(this.state);
   }
 
@@ -88,6 +113,33 @@ export class GameHub {
 
   getCommandLog(): CommandLogEntry[] {
     return [...this.commandLog];
+  }
+
+  getReplay(): ReplayFile {
+    const steps = this.steps.map((step) => ({
+      ...step,
+      entry: { ...step.entry },
+      events: [...step.events],
+    }));
+    return {
+      formatVersion: REPLAY_FORMAT_VERSION,
+      meta: {
+        seed: this.seed,
+        ruleset: this.ruleset,
+        campaignId: this.campaignId,
+        roomCode: this.roomCode,
+        contentHash: contentHash(this.ruleset),
+        rulesVersion: RULES_VERSION,
+        scenarioVersion: SCENARIO_VERSION,
+      },
+      initial: {
+        snapshot: this.initialSnapshot,
+        events: [...this.initialEvents],
+      },
+      steps,
+      finalSnapshot: this.state,
+      events: [...this.initialEvents, ...steps.flatMap((step) => step.events)],
+    };
   }
 
   join(peerId: string, send: (message: ServerMessageBody) => void, payload: JoinPayload): JoinOutcome {
@@ -131,10 +183,12 @@ export class GameHub {
         commandLog: [...this.commandLog],
         contentHash: contentHash(this.ruleset),
         roomCode: this.roomCode,
+        campaign: this.campaign,
         ruleset: this.ruleset,
         pendingPrompt: this.engine.prompt(this.state),
         legal: this.engine.legal(this.state),
         sheets: this.engine.sheets(this.state) as ResultPayload['sheets'],
+        animations: this.animations,
       },
     });
 
@@ -171,6 +225,9 @@ export class GameHub {
       case 'Respond':
         this.handleRespond(peer, message.payload.promptId, message.payload.optionId);
         break;
+      case 'GetReplay':
+        peer.send({ kind: 'Replay', payload: { replay: this.getReplay() } });
+        break;
       case 'Ping':
         peer.send({ kind: 'Pong', payload: message.payload });
         break;
@@ -201,7 +258,21 @@ export class GameHub {
     if (result.accepted) {
       this.state = result.state;
       this.stateHash = result.hash;
-      this.commandLog.push({ kind: 'Command', commandId, seatId: peer.seatId, command });
+      const entry: CommandLogEntry = {
+        kind: 'Command',
+        commandId,
+        seatId: peer.seatId,
+        command,
+      };
+      this.commandLog.push(entry);
+      this.steps.push({
+        index: this.steps.length,
+        commandId,
+        seatId: peer.seatId,
+        entry,
+        events: [...result.events],
+        snapshotHash: result.hash,
+      });
 
       const payload = this.resultPayload(commandId, result);
       this.results.set(commandId, payload);
@@ -235,7 +306,21 @@ export class GameHub {
 
     this.state = result.state;
     this.stateHash = result.hash;
-    this.commandLog.push({ kind: 'Respond', promptId, optionId, seatId: peer.seatId });
+    const entry: CommandLogEntry = {
+      kind: 'Respond',
+      promptId,
+      optionId,
+      seatId: peer.seatId,
+    };
+    this.commandLog.push(entry);
+    this.steps.push({
+      index: this.steps.length,
+      commandId,
+      seatId: peer.seatId,
+      entry,
+      events: [...result.events],
+      snapshotHash: result.hash,
+    });
 
     const payload = this.resultPayload(commandId, result);
     this.broadcast({ kind: 'Result', payload });

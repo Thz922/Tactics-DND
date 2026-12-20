@@ -1,6 +1,6 @@
 {
   "kind": "unit",
-  "schemaVersion": 7,
+  "schemaVersion": 8,
   "id": "dnd_5e.unit.human",
   "version": 1,
   "ruleset": "2024",

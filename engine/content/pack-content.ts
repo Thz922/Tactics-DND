@@ -3,6 +3,10 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
+  AnimationLoadError,
+  loadAnimationDefinitionsFromDirectory,
+} from './animation-loader.ts';
+import {
   loadCharacterRegistryFromDirectory,
   loadUnitRegistryFromDirectory,
 } from './actor-loader.ts';
@@ -26,9 +30,18 @@ import type { EffectRegistry } from '../core/effects/contract.ts';
 import type { MapRegistry } from '../core/map/contract.ts';
 import type { SpellRegistry } from '../core/spells/contract.ts';
 import type { ObjectDefinition } from '../../shared/object.ts';
+import type { AnimationDefinition } from '../../shared/animation.ts';
 import type { ObjectRegistry } from './object-loader.ts';
 
+export interface PackMetadata {
+  id: string;
+  version: string;
+  name: string;
+  authors: string[];
+}
+
 export interface PackContent {
+  pack: PackMetadata;
   effects: EffectRegistry;
   items: ItemRegistry;
   units: UnitRegistry;
@@ -37,6 +50,7 @@ export interface PackContent {
   objects: ObjectRegistry;
   maps: MapRegistry;
   campaigns: CampaignRegistry;
+  animations: AnimationDefinition[];
 }
 
 export interface LoadPackContentOptions extends LoadEffectsOptions {
@@ -51,18 +65,26 @@ export const BUILTIN_PACK_DIR = fileURLToPath(
 function readPackIdentity(packDirectory: string): {
   id: string | null;
   version: string | null;
+  name: string | null;
+  authors: string[];
 } {
   try {
     const raw = JSON.parse(readFileSync(join(packDirectory, 'pack.json'), 'utf8')) as {
       id?: unknown;
       version?: unknown;
+      name?: unknown;
+      authors?: unknown;
     };
     return {
       id: typeof raw.id === 'string' ? raw.id : null,
       version: typeof raw.version === 'string' ? raw.version : null,
+      name: typeof raw.name === 'string' ? raw.name : null,
+      authors: Array.isArray(raw.authors)
+        ? raw.authors.filter((entry): entry is string => typeof entry === 'string')
+        : [],
     };
   } catch {
-    return { id: null, version: null };
+    return { id: null, version: null, name: null, authors: [] };
   }
 }
 
@@ -169,7 +191,49 @@ export function loadPackContent(
     },
   );
 
-  return { effects, items, units, characters, spells, objects, maps, campaigns };
+  const animations = loadAnimationDefinitionsFromDirectory(
+    join(packDirectory, 'assets', 'animations'),
+  );
+  const animationErrors: string[] = [];
+  const spellIds = new Set(spells.ids());
+  for (const animation of animations) {
+    for (const [index, binding] of (animation.bindings ?? []).entries()) {
+      if (binding.kind === 'spell' && !spellIds.has(binding.id)) {
+        animationErrors.push(
+          `${animation.id}.bindings[${index}]: unknown spell ${binding.id}`,
+        );
+      } else if (binding.kind === 'effect' && !effectIds.has(binding.id)) {
+        animationErrors.push(
+          `${animation.id}.bindings[${index}]: unknown effect ${binding.id}`,
+        );
+      } else if (binding.kind === 'item' && !itemIds.has(binding.id)) {
+        animationErrors.push(
+          `${animation.id}.bindings[${index}]: unknown item ${binding.id}`,
+        );
+      }
+    }
+  }
+  if (animationErrors.length > 0) {
+    throw new AnimationLoadError(animationErrors);
+  }
+
+  return {
+    pack: {
+      id: identity.id ?? 'unknown',
+      version: identity.version ?? '0.0.0',
+      name: identity.name ?? identity.id ?? 'Unknown Pack',
+      authors: identity.authors.length > 0 ? identity.authors : ['Unknown'],
+    },
+    effects,
+    items,
+    units,
+    characters,
+    spells,
+    objects,
+    maps,
+    campaigns,
+    animations,
+  };
 }
 
 export function loadBuiltinContent(

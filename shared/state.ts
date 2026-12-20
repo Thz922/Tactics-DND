@@ -166,6 +166,8 @@ export const WeaponProfileSchema = z.object({
   proficient: z.boolean(),
   magicBonus: z.number().int(),
   damageDice: DiceSchema,
+  /** 武器伤害类别（内容 `item.weapon.damage.type`，如 slashing/piercing）。 */
+  damageType: z.string().min(1),
   extraDamageBonus: z.number().int(),
   rangeFt: z.number().int().positive(),
   kind: z.enum(['melee', 'ranged']),
@@ -385,6 +387,68 @@ export const DerivedValueSchema = z.object({
 });
 export type DerivedValue = z.infer<typeof DerivedValueSchema>;
 
+export const DerivedEquipmentEffectSchema = z
+  .object({
+    id: z.string().min(1),
+    name: z.string().min(1),
+    description: z.string().nullable(),
+  })
+  .strict();
+export type DerivedEquipmentEffect = z.infer<typeof DerivedEquipmentEffectSchema>;
+
+export const DerivedWeaponDamageSchema = z
+  .object({
+    dice: DiceSchema,
+    bonus: z.number().int(),
+    type: z.string().nullable(),
+  })
+  .strict();
+export type DerivedWeaponDamage = z.infer<typeof DerivedWeaponDamageSchema>;
+
+/** 武器/攻击动作的只读展示投影；供右栏武器分区与“选择武器”卡片共用。 */
+export const DerivedWeaponSchema = z
+  .object({
+    actionId: z.string().min(1),
+    name: z.string().min(1),
+    itemId: z.string().min(1).nullable(),
+    kind: z.enum(['melee', 'ranged']),
+    attackBonus: DerivedValueSchema,
+    damage: DerivedWeaponDamageSchema,
+    rangeFt: z.number().int().positive(),
+    longRangeFt: z.number().int().positive().nullable(),
+    properties: z.array(z.string()),
+    mastery: z.string().nullable(),
+    effects: z.array(DerivedEquipmentEffectSchema),
+  })
+  .strict();
+export type DerivedWeapon = z.infer<typeof DerivedWeaponSchema>;
+
+export const DerivedBackpackEntrySchema = z
+  .object({
+    itemId: z.string().min(1),
+    name: z.string().min(1),
+    description: z.string().nullable(),
+    quantity: z.number().int().positive(),
+    depth: z.number().int().nonnegative(),
+  })
+  .strict();
+export type DerivedBackpackEntry = z.infer<typeof DerivedBackpackEntrySchema>;
+
+export const DerivedEquipmentSchema = z
+  .object({
+    slot: EquipmentSlotSchema,
+    itemId: z.string().min(1),
+    name: z.string().min(1),
+    description: z.string().nullable(),
+    category: z.string().nullable(),
+    rarity: z.string().nullable(),
+    hands: z.number().int().min(0).max(2),
+    effects: z.array(DerivedEquipmentEffectSchema),
+    modifiers: z.array(ModifierSchema),
+  })
+  .strict();
+export type DerivedEquipment = z.infer<typeof DerivedEquipmentSchema>;
+
 export const DerivedSheetSchema = z.object({
   unitId: z.string().min(1),
   ac: DerivedValueSchema,
@@ -396,6 +460,10 @@ export const DerivedSheetSchema = z.object({
   saves: z.record(z.string(), DerivedValueSchema),
   skills: z.record(z.string(), DerivedValueSchema),
   spellSaveDC: DerivedValueSchema.nullable(),
+  abilityMods: z.record(z.string(), DerivedValueSchema),
+  equipment: z.array(DerivedEquipmentSchema),
+  weapons: z.array(DerivedWeaponSchema),
+  backpack: z.array(DerivedBackpackEntrySchema),
 });
 export type DerivedSheet = z.infer<typeof DerivedSheetSchema>;
 
@@ -431,7 +499,7 @@ export const PendingFrameSchema = z.object({
 export type PendingFrame = z.infer<typeof PendingFrameSchema>;
 
 export const GameStateSchema = z.object({
-  schemaVersion: z.literal(7),
+  schemaVersion: z.literal(8),
   ruleset: RulesetSchema,
   seed: z.number().int(),
   rng: RngStateSchema,
@@ -457,27 +525,112 @@ export const SpellOptionTargetingSchema = z.object({
 });
 export type SpellOptionTargeting = z.infer<typeof SpellOptionTargetingSchema>;
 
-/** 一条可发送的施法选项（法术 × 来源 × 环位等级）。 */
+export const SpellOptionComponentsSchema = z
+  .object({
+    verbal: z.boolean(),
+    somatic: z.boolean(),
+    materialText: z.string().nullable(),
+    materialCostGp: z.number().int().nonnegative().nullable(),
+  })
+  .strict();
+
+export const SpellOptionDurationSchema = z
+  .object({
+    kind: z.enum(['instant', 'timed', 'untilDispelled', 'untilRest', 'permanent']),
+    amount: z.number().int().positive().nullable(),
+    unit: z.enum(['round', 'turn', 'minute', 'hour', 'day']).nullable(),
+  })
+  .strict();
+
+export const SpellOptionAreaSchema = z
+  .object({
+    shape: z.enum(['point', 'sphere', 'cube', 'cone']),
+    radiusFt: z.number().int().positive().nullable(),
+    sizeFt: z.number().int().positive().nullable(),
+    lengthFt: z.number().int().positive().nullable(),
+    affects: z.enum(['all', 'allies', 'enemies']),
+    originKind: z.enum(['unit', 'cell', 'selected']),
+    direction: z.enum(['N', 'E', 'S', 'W']).nullable(),
+    directionMode: z.enum(['fixed', 'aimed']).nullable(),
+    axisDeg: z.number().int().min(0).max(359).nullable(),
+    axisMode: z.enum(['fixed', 'aimed', 'towardTarget']).nullable(),
+    spreadDeg: z.number().int().min(1).max(180).nullable(),
+    includeOrigin: z.boolean(),
+    metric: z.enum(['euclidean', 'chebyshev']).nullable(),
+  })
+  .strict();
+
+export const SpellOptionResolutionSchema = z
+  .object({
+    kind: z.enum(['attack', 'save']),
+    ability: AbilityKeySchema.nullable(),
+    onSuccess: z.enum(['none', 'half']).nullable(),
+  })
+  .strict();
+
+/** 单个法术选项附带的环位/升环选择项。 */
+export const SpellSlotOptionSchema = z
+  .object({
+    poolId: z.string().min(1).nullable(),
+    slotLevel: z.number().int().min(0).max(9),
+    upcast: z.number().int().min(0).max(9),
+    remaining: z.number().int().min(0),
+    available: z.boolean(),
+    disabledReason: z.string().nullable(),
+  })
+  .strict();
+export type SpellSlotOption = z.infer<typeof SpellSlotOptionSchema>;
+
+/** 一条可发送的施法选项（单个法术 × 施法来源，升环/环位选择在 slotOptions 中）。 */
 export const SpellOptionSchema = z.object({
   spellId: z.string().min(1),
   name: z.string().min(1),
+  description: z.string().nullable(),
+  school: z.enum([
+    'abjuration',
+    'conjuration',
+    'divination',
+    'enchantment',
+    'evocation',
+    'illusion',
+    'necromancy',
+    'transmutation',
+  ]),
+  baseLevel: z.number().int().min(0).max(9),
   castingTime: z.enum(['action', 'bonusAction', 'reaction']),
   sourceId: z.string().min(1).nullable(),
-  slotPoolId: z.string().min(1).nullable(),
-  slotLevel: z.number().int().min(0).max(9),
   available: z.boolean(),
   disabledReason: z.string().nullable(),
+  components: SpellOptionComponentsSchema,
+  duration: SpellOptionDurationSchema,
+  concentration: z.boolean(),
+  ritual: z.boolean(),
   targeting: SpellOptionTargetingSchema,
+  area: SpellOptionAreaSchema.nullable(),
+  resolution: SpellOptionResolutionSchema.nullable(),
+  effectKind: z.enum(['harm', 'heal', 'other']),
+  slotOptions: z.array(SpellSlotOptionSchema).min(1),
+  rangeCells: z.array(PositionSchema),
   targets: z.array(z.string()),
   areaOrigins: z.array(PositionSchema),
+  areaCandidates: z.array(z.string()),
 });
 export type SpellOption = z.infer<typeof SpellOptionSchema>;
+
+export const AttackOptionSchema = DerivedWeaponSchema.extend({
+  available: z.boolean(),
+  disabledReason: z.string().nullable(),
+  rangeCells: z.array(PositionSchema),
+  targets: z.array(z.string()),
+}).strict();
+export type AttackOption = z.infer<typeof AttackOptionSchema>;
 
 /** 引擎计算的合法动作投影；UI 不得自行推导规则。 */
 export const LegalActionsSchema = z.object({
   actorId: z.string().nullable(),
   moveCells: z.array(PositionSchema),
   attackTargets: z.array(z.string()),
+  attackOptions: z.array(AttackOptionSchema),
   spellOptions: z.array(SpellOptionSchema),
   canEndTurn: z.boolean(),
 });
@@ -493,6 +646,8 @@ export const AttackCommandSchema = z.object({
   kind: z.literal('Attack'),
   unitId: z.string().min(1),
   targetId: z.string().min(1),
+  /** 选择使用的攻击动作/武器；缺省回退到默认武器动作（旧客户端/借机攻击兼容）。 */
+  actionId: z.string().min(1).optional(),
 });
 
 export const EndTurnCommandSchema = z.object({
@@ -543,8 +698,11 @@ export const TurnStartedEventSchema = z.object({
 export const MovedEventSchema = z.object({
   kind: z.literal('Moved'),
   unitId: z.string(),
+  from: PositionSchema,
   path: z.array(PositionSchema),
   costFt: z.number().int().nonnegative(),
+  /** 路径按地图 tileFt 计算的实际移动距离（不受困难地形 costFt 加倍影响）。 */
+  distanceFt: z.number().int().nonnegative(),
 });
 
 export const AttackRolledEventSchema = z.object({
@@ -565,7 +723,7 @@ export const DamageDealtEventSchema = z.object({
   amount: z.number().int().nonnegative(),
   hpAfter: z.number().int().nonnegative(),
   critical: z.boolean(),
-  damageType: z.string().optional(),
+  damageType: z.string().min(1),
 });
 
 export const HealingDoneEventSchema = z.object({
@@ -631,16 +789,28 @@ export const EffectSkippedEventSchema = z.object({
   reason: z.string(),
 });
 
+export const EffectTriggeredEventSchema = z.object({
+  kind: z.literal('EffectTriggered'),
+  effectId: z.string().min(1),
+  effectName: z.string().min(1),
+  ownerId: z.string().min(1),
+  sourceId: z.string().min(1).nullable(),
+  targetId: z.string().min(1).nullable(),
+});
+
 export const SpellCastEventSchema = z.object({
   kind: z.literal('SpellCast'),
   casterId: z.string().min(1),
   spellId: z.string().min(1),
+  spellName: z.string().min(1),
   baseLevel: z.number().int().min(0).max(9),
   slotLevel: z.number().int().min(0).max(9),
   slotPoolId: z.string().min(1).nullable(),
   sourceId: z.string().min(1).nullable(),
   targets: z.array(z.string()),
   area: AreaSnapshotSchema.nullable(),
+  areaOrigin: PositionSchema.nullable(),
+  areaCells: z.array(PositionSchema),
 });
 
 export const SpellAttackRolledEventSchema = z.object({
@@ -682,6 +852,7 @@ export const GameEventSchema = z.discriminatedUnion('kind', [
   EncounterEndedEventSchema,
   ProbeSkippedEventSchema,
   EffectSkippedEventSchema,
+  EffectTriggeredEventSchema,
   SpellCastEventSchema,
   SpellAttackRolledEventSchema,
   SavingThrowRolledEventSchema,

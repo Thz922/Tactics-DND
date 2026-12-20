@@ -1,8 +1,8 @@
 {
   "kind": "effect",
-  "schemaVersion": 7,
+  "schemaVersion": 8,
   "id": "dnd_5e.effect.flaming_on_hit",
-  "version": 1,
+  "version": 2,
   "ruleset": "2024",
   "name": "Flaming",
   "description": "Deals extra fire damage on a hit.",
@@ -12,6 +12,16 @@
       {
         "event": "AttackRolled",
         "probe": "engine.probe.isHit"
+      },
+      {
+        "event": "AttackRolled",
+        "left": {
+          "ref": "$event.attackerId"
+        },
+        "cmp": "eq",
+        "right": {
+          "ref": "$self"
+        }
       }
     ]
   },

@@ -49,13 +49,25 @@ try {
   const content = loadBuiltinContent({ probes: dnd2024Probes });
 
   // 1) 角色/物品内容读取
-  assert(content.items.ids().length === 12, '12 items loaded');
-  assert(content.units.ids().join(',') === 'dnd_5e.unit.goblin,dnd_5e.unit.human', 'units loaded');
+  assert(content.items.ids().length === 18, '18 items loaded');
   assert(
-    content.characters.ids().join(',') === 'dnd_5e.character.fighter,dnd_5e.character.mage,dnd_5e.character.rogue',
+    content.units.ids().join(',') ===
+      'dnd_5e.unit.goblin,dnd_5e.unit.human,dnd_5e.unit.regular_cavalry,dnd_5e.unit.regular_infantry',
+    'units loaded',
+  );
+  assert(
+    content.characters.ids().length === 7 &&
+      content.characters.ids().includes('dnd_5e.character.tairitsu') &&
+      content.characters.ids().includes('dnd_5e.character.kokoro') &&
+      content.characters.ids().includes('dnd_5e.character.james_n') &&
+      content.characters.ids().includes('dnd_5e.character.milk_d'),
     'characters loaded',
   );
-  assert(content.campaigns.ids().join(',') === SCENARIO.campaignId, 'campaign loaded');
+  assert(
+    content.campaigns.ids().includes(SCENARIO.campaignId) &&
+      content.campaigns.ids().includes('dnd_5e.campaign.muster_field_betrayal'),
+    'campaigns loaded',
+  );
   const campaign = content.campaigns.get(SCENARIO.campaignId);
   assert(campaign && campaign.players.length === 2 && campaign.enemies.length === 3, 'campaign actors');
 
@@ -84,6 +96,7 @@ try {
     const heroAction = weaponAction(hero);
     assert(heroAction && heroAction.attack?.kind === 'melee', 'player weapon action generated');
     assert(heroAction.attack.damageDice.count === 1 && heroAction.attack.damageDice.faces === 8, 'longsword damage dice');
+    assert(heroAction.attack.damageType === 'slashing', 'longsword damage type');
     assert(heroAction.attack.ability === 'str' && heroAction.attack.proficient, 'longsword profile');
     assert(heroAction.attack.magicBonus === 1, 'flaming longsword +1');
     assert(attackBonus(hero, heroAction).final === 6, 'fighter attack bonus +6');
@@ -119,7 +132,7 @@ try {
       ...campaign,
       id: 'test.campaign.req',
       requirements: {
-        packs: [{ id: 'dnd_5e', version: '0.1.0' }],
+        packs: [{ id: 'dnd_5e', version: '0.4.0' }],
         downloads: [
           {
             id: 'hd-assets',
@@ -139,7 +152,7 @@ try {
       maps: content.maps,
       units: content.units,
       characters: content.characters,
-      installedPacks: new Map([['dnd_5e', '0.1.0']]),
+      installedPacks: new Map([['dnd_5e', '0.4.0']]),
     });
     const loaded = registry.get('test.campaign.req');
     assert(loaded, 'campaign with requirements loaded');
@@ -157,7 +170,7 @@ try {
     maps: content.maps,
     units: content.units,
     characters: content.characters,
-    installedPacks: new Map([['dnd_5e', '0.1.0']]),
+    installedPacks: new Map([['dnd_5e', '0.4.0']]),
   };
   const badCampaign = (name, mutate, expected) => {
     const dir = join(tempRoot, `bad-campaign-${name}`);

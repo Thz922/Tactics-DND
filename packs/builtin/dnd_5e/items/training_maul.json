@@ -1,0 +1,49 @@
+{
+  "kind": "item",
+  "schemaVersion": 8,
+  "id": "dnd_5e.item.training_maul",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Training Maul",
+  "description": "A heavy padded training maul issued for the exercise. Deals 1d4 bludgeoning damage.",
+  "category": "weapon",
+  "rarity": "common",
+  "cost": {
+    "amount": 0,
+    "unit": "gp"
+  },
+  "weight": 8,
+  "tags": [
+    "weapon",
+    "martial",
+    "melee",
+    "training",
+    "two-handed"
+  ],
+  "equip": {
+    "slots": [
+      "mainHand"
+    ],
+    "hands": 2
+  },
+  "weapon": {
+    "kind": "melee",
+    "category": "martial",
+    "ability": "str",
+    "damage": {
+      "dice": "1d4",
+      "type": "bludgeoning"
+    },
+    "rangeFt": 5,
+    "magicBonus": 0,
+    "properties": [
+      "heavy",
+      "two-handed"
+    ]
+  },
+  "armor": null,
+  "shield": null,
+  "modifiers": [],
+  "effects": [],
+  "uses": null
+}

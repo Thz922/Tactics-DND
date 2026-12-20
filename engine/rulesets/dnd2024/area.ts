@@ -14,7 +14,7 @@ import {
   type ResolvedShape,
 } from '../../core/area/index.ts';
 import type { MapRegistry } from '../../core/map/contract.ts';
-import { distanceFt, findUnit, locateGrid } from './grid.ts';
+import { findUnit, locateGrid, withinRangeFt } from './grid.ts';
 import { isHostile } from './identity.ts';
 
 export interface AreaRefValue {
@@ -33,6 +33,8 @@ export interface DndAreaContext {
   aimedAxisDeg?: number | null;
   /** cone axisDeg=towardTarget 时的参照目标单位 id。 */
   targetId?: string | null;
+  /** selected 落点到施法者的射程/传播校验；返回 null 合法，否则为拒绝原因。 */
+  originRangeCheck?: (origin: { x: number; y: number }, rangeFt: number) => string | null;
 }
 
 export interface DndAreaResult {
@@ -116,8 +118,13 @@ export function resolveDnd2024Area(
       return { ok: false, reason: 'AREA_ORIGIN_INVALID' };
     }
     const rangeFt = spec.rangeFt ?? 0;
-    if (distanceFt(selfUnit.position, resolved.cell) > rangeFt) {
-      return { ok: false, reason: 'OUT_OF_RANGE' };
+    const rangeFailure = areaCtx.originRangeCheck
+      ? areaCtx.originRangeCheck({ x: resolved.cell.x, y: resolved.cell.y }, rangeFt)
+      : withinRangeFt(selfUnit.position, resolved.cell, rangeFt, location.map.tileFt)
+        ? null
+        : 'OUT_OF_RANGE';
+    if (rangeFailure !== null) {
+      return { ok: false, reason: rangeFailure };
     }
     origin = { x: resolved.cell.x, y: resolved.cell.y, z };
   }

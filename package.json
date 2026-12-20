@@ -3,11 +3,11 @@
   "version": "0.0.1",
   "private": true,
   "description": "D&D 5E tactics combat simulator",
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "dev:engine": "node --watch engine/main.ts --mode solo --port 5174",
-    "tui": "node tui/main.ts",
     "typecheck": "tsc -p tsconfig.ui.json --noEmit && tsc -p tsconfig.engine.json --noEmit",
     "map:tiles": "node scripts/map-tiles.mjs",
     "smoke:ws": "node scripts/smoke-ws.mjs",
@@ -17,13 +17,18 @@
     "smoke:map": "node scripts/map-smoke.mjs",
     "smoke:spell": "node scripts/spell-smoke.mjs",
     "smoke:spellcast": "node scripts/spellcast-smoke.mjs",
+    "smoke:replay": "node scripts/replay-smoke.mjs",
+    "smoke:room": "node scripts/room-smoke.mjs",
     "smoke:campaign": "node scripts/campaign-smoke.mjs",
     "validate:pack": "node scripts/validate-pack.mjs packs/builtin/dnd_5e",
     "build": "tsc -p tsconfig.ui.json --noEmit && vite build",
     "app": "tauri dev",
     "app:build": "tauri build",
     "tauri": "tauri",
-    "engine:bundle": "esbuild engine/main.ts --bundle --platform=node --format=cjs --outfile=engine/dist/main.cjs"
+    "engine:bundle": "esbuild engine/main.ts --bundle --platform=node --format=cjs --outfile=engine/dist/main.cjs",
+    "smoke:selection": "node scripts/selection-smoke.mjs",
+    "smoke:animation": "node scripts/animation-smoke.mjs",
+    "smoke:muster": "node scripts/muster-field-smoke.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.13.0",
