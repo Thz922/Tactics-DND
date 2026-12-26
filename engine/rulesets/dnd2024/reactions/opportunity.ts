@@ -14,9 +14,11 @@ import type {
   Suspension,
 } from '../../../core/loop/contract.ts';
 import type { MapRegistry } from '../../../core/map/contract.ts';
+import { isIdealAimPoint, resolveAim } from '../aim/methods.ts';
 import { resolveAttack } from '../combat.ts';
-import { weaponAction } from '../derive/index.ts';
-import { findUnit, mapTileFt, withinRangeFt } from '../grid.ts';
+import { weaponAction, weaponMethod } from '../derive/index.ts';
+import { findUnit, locateGrid, mapTileFt, withinRangeFt } from '../grid.ts';
+import { activeCreatureIdsAtImpactForAttack } from '../spells/aim.ts';
 import { isHostile } from '../identity.ts';
 
 /**
@@ -30,6 +32,7 @@ export type OpportunityData = {
   path: Position[];
   costFt: number;
   distanceFt: number;
+  portals?: Array<{ portalId: string; from: Position; to: Position }>;
   queue: string[];
   index: number;
 };
@@ -58,6 +61,7 @@ export function collectOpportunityReactors(
   maps: MapRegistry,
 ): CreatureState[] {
   const tileFt = mapTileFt(state, maps);
+  const map = maps.get(state.map.id);
   return state.units
     .filter(
       (unit): unit is CreatureState =>
@@ -67,13 +71,16 @@ export function collectOpportunityReactors(
         unit.control.seatId !== null &&
         isHostile(unit, mover) &&
         unit.economy.reaction &&
-        weaponAction(unit)?.attack?.kind === 'melee',
+        (() => {
+          const attack = weaponAction(unit)?.attack;
+          return attack !== undefined && attack !== null && weaponMethod(attack) === 'melee';
+        })(),
     )
     .filter((unit) => {
       const rangeFt = weaponAction(unit)?.attack?.rangeFt ?? tileFt;
       return (
-        withinRangeFt(unit.position, mover.position, rangeFt, tileFt) &&
-        path.some((step) => !withinRangeFt(unit.position, step, rangeFt, tileFt))
+        withinRangeFt(unit.position, mover.position, rangeFt, tileFt, map) &&
+        path.some((step) => !withinRangeFt(unit.position, step, rangeFt, tileFt, map))
       );
     })
     .sort((a, b) => initiativeIndex(state, a.id) - initiativeIndex(state, b.id));
@@ -107,6 +114,7 @@ export function opportunitySuspension(
   reactors: CreatureState[],
   from: Position = mover.position,
   distanceFt = 0,
+  portals: Array<{ portalId: string; from: Position; to: Position }> = [],
 ): Suspension<Record<string, unknown>, Prompt> | null {
   const data: OpportunityData = {
     moverId: mover.id,
@@ -115,6 +123,7 @@ export function opportunitySuspension(
     path,
     costFt,
     distanceFt,
+    portals,
     queue: reactors.map((reactor) => reactor.id),
     index: 0,
   };
@@ -154,6 +163,7 @@ function completeMove(
         path: data.path,
         costFt: data.costFt,
         distanceFt: data.distanceFt,
+        portals: data.portals,
       },
     ],
   };
@@ -167,6 +177,7 @@ export function respondToOpportunity(
   state: GameState,
   frame: PendingFrame<Record<string, unknown>, Prompt>,
   optionId: string,
+  maps: MapRegistry,
 ): RulesOutcome<GameState, GameEvent, Prompt, Record<string, unknown>> {
   const fail = (reason: string) => ({ accepted: false as const, reason });
   const data = frame.resume as unknown as OpportunityData;
@@ -194,17 +205,56 @@ export function respondToOpportunity(
       ...reactor,
       economy: { ...reactor.economy, reaction: false },
     };
-    const resolution = resolveAttack(spent, mover, nextRng);
-    nextRng = resolution.rng;
-    events.push(...resolution.events);
-    nextState = replaceUnits(nextState, [spent, resolution.target]);
-
-    if (resolution.target.status !== 'active') {
-      return {
-        accepted: true,
-        state: { ...nextState, rng: nextRng },
-        events,
-      };
+    const action = weaponAction(spent);
+    const location = locateGrid(state, maps);
+    if (!action || !action.attack || !location) {
+      return fail('INVALID_PROMPT');
+    }
+    const method = weaponMethod(action.attack);
+    const rangeFt = action.attack.rangeFt;
+    const requested: Position = { ...mover.position };
+    if (!isIdealAimPoint(location.map, spent.position, requested, method, rangeFt, false, state)) {
+      return fail('INVALID_PROMPT');
+    }
+    const aim = resolveAim(state, location.map, {
+      method,
+      from: spent.position,
+      requested,
+      rangeFt,
+      includeOrigin: false,
+      ignoreWallsBelowFt: 0,
+      parameters: action.attack.parameters,
+    });
+    const targetId = activeCreatureIdsAtImpactForAttack(
+      state,
+      location.map,
+      aim.impact,
+      spent.id,
+      aim.blockedBy?.kind === 'unit' ? aim.blockedBy.unitId ?? null : null,
+    )[0] ?? null;
+    const target = targetId ? (findUnit(state, targetId) ?? null) : null;
+    events.push({
+      kind: 'AttackAimed',
+      attackerId: spent.id,
+      actionId: action.id,
+      aim,
+      targetId: target?.id ?? null,
+    });
+    if (target && isCreature(target) && target.status === 'active') {
+      const resolution = resolveAttack(spent, target, nextRng, action);
+      nextRng = resolution.rng;
+      events.push(...resolution.events);
+      nextState = replaceUnits(nextState, [spent, resolution.target]);
+      const movedNow = findUnit(nextState, mover.id);
+      if (movedNow && movedNow.status !== 'active') {
+        return {
+          accepted: true,
+          state: { ...nextState, rng: nextRng },
+          events,
+        };
+      }
+    } else {
+      nextState = replaceUnits(nextState, [spent]);
     }
   }
 

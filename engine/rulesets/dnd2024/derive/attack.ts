@@ -10,6 +10,11 @@ import type { EffectRegistry } from '../../../core/effects/contract.ts';
 import { abilityMod, proficiencyBonusNumber } from './abilities.ts';
 import { combine, combineParts, modifiersFor, type BasePart } from './modifiers.ts';
 
+/** 武器攻击方式：新状态显式 method；旧状态/测试缺省回退 kind。 */
+export function weaponMethod(attack: { method?: 'melee' | 'ranged' | 'thrown'; kind: 'melee' | 'ranged' }): 'melee' | 'ranged' | 'thrown' {
+  return attack.method ?? attack.kind;
+}
+
 /** 当前用于攻击的动作：优先武器动作，其次第一个带攻击概况的动作。 */
 export function weaponAction(unit: CreatureState): ActionRef | null {
   return (
@@ -84,7 +89,12 @@ export function weaponProjection(
   if (!attack) {
     return null;
   }
-  const equipped = unit.equipment.find((entry) => action.id === `action.${entry.itemId}`) ?? null;
+  const equipped =
+    unit.equipment.find(
+      (entry) =>
+        action.id === `action.${entry.itemId}` ||
+        action.id === `action.${entry.itemId}.thrown`,
+    ) ?? null;
   const itemId = equipped?.itemId ?? null;
   const definition = itemId ? content.items?.get(itemId) : undefined;
   const effects: DerivedEquipmentEffect[] = [];
@@ -114,11 +124,16 @@ export function weaponProjection(
     }
   }
   const weaponDefinition = definition?.weapon ?? null;
+  const method = attack.method ?? attack.kind;
   return {
     actionId: action.id,
     name: action.name,
     itemId,
     kind: attack.kind,
+    method,
+    ...(attack.parameters || weaponDefinition?.parameters
+      ? { parameters: structuredClone(attack.parameters ?? weaponDefinition?.parameters) }
+      : {}),
     attackBonus: attackBonus(unit, action),
     damage: {
       dice: { ...attack.damageDice },
@@ -126,7 +141,10 @@ export function weaponProjection(
       type: attack.damageType,
     },
     rangeFt: attack.rangeFt,
-    longRangeFt: weaponDefinition?.longRangeFt ?? null,
+    longRangeFt:
+      method === 'thrown'
+        ? (weaponDefinition?.thrown?.longFt ?? null)
+        : (weaponDefinition?.longRangeFt ?? null),
     properties: weaponDefinition?.properties ? [...weaponDefinition.properties] : [],
     mastery: weaponDefinition?.mastery ?? null,
     effects,

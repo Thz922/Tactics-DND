@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { AreaSpecSchema, type AreaSpec } from './area.ts';
+import { DurationSchema, type DurationSpec } from './duration.ts';
 
 /** 当前运行时事件 + 文档规划事件（未来事件可用于内容定义，但在事件出现前不会触发）。 */
 export const KNOWN_EVENT_KINDS = [
@@ -12,6 +13,7 @@ export const KNOWN_EVENT_KINDS = [
   'TurnEnded',
   'EncounterEnded',
   'Moved',
+  'AttackAimed',
   'AttackRolled',
   'DamageDealt',
   'HealingDone',
@@ -23,9 +25,16 @@ export const KNOWN_EVENT_KINDS = [
   'ItemEquipped',
   'ItemUnequipped',
   'ConditionApplied',
+  'ConditionLevelChanged',
   'ConditionRemoved',
+  'AreaEffectCreated',
+  'AreaEffectMoved',
+  'AreaEffectRemoved',
   'AreaEntered',
   'AreaLeft',
+  'AreaOverlapped',
+  'ObjectDamaged',
+  'ObjectDestroyed',
   'PromptResolved',
   'SpellCast',
   'SpellAttackRolled',
@@ -164,7 +173,76 @@ export type ForEachAction = {
   actions: Action[];
 };
 
-export type Action = DamageAction | HealAction | ForEachAction;
+export type ApplyConditionAction = {
+  op: 'applyCondition';
+  target: ValueExpr;
+  conditionId: string;
+  level?: ValueExpr;
+  duration?: DurationSpec;
+};
+
+export type ChangeConditionLevelAction = {
+  op: 'changeConditionLevel';
+  target: ValueExpr;
+  conditionId: string;
+  mode: 'set' | 'add';
+  value: ValueExpr;
+};
+
+export type RemoveConditionAction = {
+  op: 'removeCondition';
+  target: ValueExpr;
+  conditionId: string;
+};
+
+export type CreateAreaEffectAction = {
+  op: 'createAreaEffect';
+  areaId: string;
+  origin: ValueExpr;
+  cells: ValueExpr;
+  duration?: DurationSpec;
+  sourceId?: ValueExpr;
+};
+
+export type MoveAreaEffectAction = {
+  op: 'moveAreaEffect';
+  target: ValueExpr;
+  origin: ValueExpr;
+  cells: ValueExpr;
+};
+
+export type RemoveAreaEffectAction = {
+  op: 'removeAreaEffect';
+  target: ValueExpr;
+  reason?: string;
+};
+
+export type PushUnitAction = {
+  op: 'pushUnit';
+  target: ValueExpr;
+  origin: ValueExpr;
+  distanceFt: ValueExpr;
+};
+
+export type DamageObjectAction = {
+  op: 'damageObject';
+  target: ValueExpr;
+  amount: AmountExpr;
+  damageType: string;
+};
+
+export type Action =
+  | DamageAction
+  | HealAction
+  | ForEachAction
+  | ApplyConditionAction
+  | ChangeConditionLevelAction
+  | RemoveConditionAction
+  | CreateAreaEffectAction
+  | MoveAreaEffectAction
+  | RemoveAreaEffectAction
+  | PushUnitAction
+  | DamageObjectAction;
 
 export const DamagePartSchema: z.ZodType<DamagePart> = z
   .object({
@@ -201,13 +279,111 @@ export const ForEachActionSchema: z.ZodType<ForEachAction> = z.lazy(() =>
     .strict(),
 );
 
+export const ApplyConditionActionSchema: z.ZodType<ApplyConditionAction> = z
+  .object({
+    op: z.literal('applyCondition'),
+    target: ValueExprSchema,
+    conditionId: z.string().min(1),
+    level: ValueExprSchema.optional(),
+    duration: DurationSchema.optional(),
+  })
+  .strict();
+
+export const ChangeConditionLevelActionSchema: z.ZodType<ChangeConditionLevelAction> = z
+  .object({
+    op: z.literal('changeConditionLevel'),
+    target: ValueExprSchema,
+    conditionId: z.string().min(1),
+    mode: z.enum(['set', 'add']).default('set'),
+    value: ValueExprSchema,
+  })
+  .strict();
+
+export const RemoveConditionActionSchema: z.ZodType<RemoveConditionAction> = z
+  .object({
+    op: z.literal('removeCondition'),
+    target: ValueExprSchema,
+    conditionId: z.string().min(1),
+  })
+  .strict();
+
+export const CreateAreaEffectActionSchema: z.ZodType<CreateAreaEffectAction> = z
+  .object({
+    op: z.literal('createAreaEffect'),
+    areaId: z.string().min(1),
+    origin: ValueExprSchema,
+    cells: ValueExprSchema,
+    duration: DurationSchema.optional(),
+    sourceId: ValueExprSchema.optional(),
+  })
+  .strict();
+
+export const MoveAreaEffectActionSchema: z.ZodType<MoveAreaEffectAction> = z
+  .object({
+    op: z.literal('moveAreaEffect'),
+    target: ValueExprSchema,
+    origin: ValueExprSchema,
+    cells: ValueExprSchema,
+  })
+  .strict();
+
+export const RemoveAreaEffectActionSchema: z.ZodType<RemoveAreaEffectAction> = z
+  .object({
+    op: z.literal('removeAreaEffect'),
+    target: ValueExprSchema,
+    reason: z.string().min(1).max(64).optional(),
+  })
+  .strict();
+
+export const PushUnitActionSchema: z.ZodType<PushUnitAction> = z
+  .object({
+    op: z.literal('pushUnit'),
+    target: ValueExprSchema,
+    origin: ValueExprSchema,
+    distanceFt: ValueExprSchema,
+  })
+  .strict();
+
+export const DamageObjectActionSchema: z.ZodType<DamageObjectAction> = z
+  .object({
+    op: z.literal('damageObject'),
+    target: ValueExprSchema,
+    amount: AmountExprSchema,
+    damageType: z.string().min(1),
+  })
+  .strict();
+
+/** 新增可复用动作（供 spell/condition/area_effect schema 组合）。 */
+export const ExtendedActionSchemas = [
+  ApplyConditionActionSchema,
+  ChangeConditionLevelActionSchema,
+  RemoveConditionActionSchema,
+  CreateAreaEffectActionSchema,
+  MoveAreaEffectActionSchema,
+  RemoveAreaEffectActionSchema,
+  PushUnitActionSchema,
+  DamageObjectActionSchema,
+] as const;
+
 export const ActionSchema: z.ZodType<Action> = z.lazy(() =>
-  z.union([DamageActionSchema, HealActionSchema, ForEachActionSchema]),
+  z.union([
+    DamageActionSchema,
+    HealActionSchema,
+    ForEachActionSchema,
+    ApplyConditionActionSchema,
+    ChangeConditionLevelActionSchema,
+    RemoveConditionActionSchema,
+    CreateAreaEffectActionSchema,
+    MoveAreaEffectActionSchema,
+    RemoveAreaEffectActionSchema,
+    PushUnitActionSchema,
+    DamageObjectActionSchema,
+  ]),
 );
 
 export type EffectDefinition = {
   kind: 'effect';
-  schemaVersion: 8;
+  schemaVersion: 9;
   id: string;
   version: number;
   ruleset: '2014' | '2024';
@@ -227,7 +403,7 @@ export type EffectDefinition = {
 export const EffectDefinitionSchema: z.ZodType<EffectDefinition> = z
   .object({
     kind: z.literal('effect'),
-    schemaVersion: z.literal(8),
+    schemaVersion: z.literal(9),
     id: z.string().min(1),
     version: z.number().int().positive(),
     ruleset: z.enum(['2014', '2024']),

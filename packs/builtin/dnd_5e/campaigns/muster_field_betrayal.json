@@ -1,11 +1,12 @@
 {
   "kind": "campaign",
-  "schemaVersion": 8,
+  "schemaVersion": 9,
   "id": "dnd_5e.campaign.muster_field_betrayal",
   "version": 1,
   "ruleset": "2024",
   "name": "Muster Field Betrayal",
-  "description": "The adventurer squad is attending a countryside military exercise when the exercise cadre betrays them and tries to wipe them out on the muster field. Surrounded, the four level-2 adventurers must fight back against six Regular Cavalry and four Regular Infantry.",
+  "description": "The adventurer squad is attending a countryside military exercise when the exercise cadre betrays them and tries to wipe them out on the muster field. Surrounded, the four level-2 adventurers must fight back against the army.",
+  "author": "Tactics DND",
   "map": {
     "mapId": "dnd_5e.map.muster_field",
     "layerZ": 1

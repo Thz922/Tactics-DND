@@ -1,3 +1,4 @@
+import type { FogView } from '../../shared/fog.ts';
 import type { DerivedSheet, GameState, UnitState } from '../../shared/state.ts';
 
 interface Props {
@@ -6,8 +7,10 @@ interface Props {
   activeId: string | null;
   selectedId: string | null;
   onSelect: (unitId: string) => void;
-  /** 预留：视野/战争迷雾系统可返回 false 隐藏尚未进入玩家视野的实体；默认全部可见。 */
-  isUnitVisible?: (unit: UnitState) => boolean;
+  /** 引擎迷雾投影；用于过滤未揭示敌人与最后目击信息。 */
+  fog?: FogView | null;
+  /** 规则“全部显示先攻状态”：列出完整 order，但敌人 HP 仍隐藏。 */
+  showAllInitiative?: boolean;
 }
 
 function factionClass(faction: string): string {
@@ -30,12 +33,17 @@ export function InitiativePanel({
   activeId,
   selectedId,
   onSelect,
-  isUnitVisible,
+  fog,
+  showAllInitiative = false,
 }: Props) {
   const byId = new Map(sheets.map((sheet) => [sheet.unitId, sheet]));
+  const known = new Set(fog ? fog.knownInitiative : snapshot.order);
   const visibleEntries = snapshot.order.flatMap((unitId) => {
     const unit = snapshot.units.find((candidate) => candidate.id === unitId);
-    if (!unit || (isUnitVisible && !isUnitVisible(unit))) {
+    if (!unit) {
+      return [];
+    }
+    if (!showAllInitiative && !known.has(unitId)) {
       return [];
     }
     return [{ unitId, unit }];
@@ -50,14 +58,29 @@ export function InitiativePanel({
       </header>
       <ol className="pixel-initiative" data-testid="initiative">
         {visibleEntries.map(({ unitId, unit }, index) => {
-          const maxHp = byId.get(unitId)?.maxHp.final ?? unit.baseMaxHp;
-          const ratio = maxHp > 0 ? Math.max(0, Math.min(1, unit.hp / maxHp)) : 0;
+          const fogEntry = fog?.units.find((entry) => entry.unitId === unitId) ?? null;
+          const isParty = unit.faction === 'party';
+          const remembered =
+            !isParty &&
+            (fogEntry === null || fogEntry.knowledge === 'remembered');
+          const knownUnit: UnitState = unit;
+          const status = fogEntry?.profile.status ?? knownUnit.status;
+          const name =
+            fogEntry && fogEntry.knowledge === 'remembered'
+              ? fogEntry.profile.name
+              : knownUnit.name;
+          const maxHp = byId.get(unitId)?.maxHp.final ?? knownUnit.baseMaxHp;
+          const ratio =
+            isParty && maxHp > 0
+              ? Math.max(0, Math.min(1, knownUnit.hp / maxHp))
+              : 0;
           const classes = [
             'pixel-initiative-row',
-            factionClass(unit.faction),
+            factionClass(knownUnit.faction),
             unitId === activeId ? 'is-active' : '',
             unitId === selectedId ? 'is-selected' : '',
-            unit.status === 'active' ? '' : 'is-dead',
+            status === 'active' ? '' : 'is-dead',
+            remembered ? 'is-remembered' : '',
           ]
             .filter(Boolean)
             .join(' ');
@@ -67,24 +90,28 @@ export function InitiativePanel({
               <button
                 type="button"
                 className={classes}
-                data-faction={unit.faction}
+                data-faction={knownUnit.faction}
+                data-knowledge={remembered ? 'remembered' : 'visible'}
                 onClick={() => onSelect(unitId)}
               >
                 <span className="initiative-order">{index + 1}</span>
                 <span className="initiative-main">
                   <span className="initiative-name">
                     {unitId === activeId ? '▶ ' : ''}
-                    {unit.name}
+                    {name}
+                    {isParty ? '' : '（敌方）'}
                   </span>
-                  <span className="initiative-hp-track">
-                    <span
-                      className="initiative-hp-fill"
-                      style={{ width: `${ratio * 100}%` }}
-                    />
-                  </span>
+                  {isParty ? (
+                    <span className="initiative-hp-track">
+                      <span
+                        className="initiative-hp-fill"
+                        style={{ width: `${ratio * 100}%` }}
+                      />
+                    </span>
+                  ) : null}
                 </span>
-                <span className="initiative-hp-text">
-                  {unit.hp}/{maxHp}
+                <span className="initiative-hp-text" data-testid={`initiative-hp-${unitId}`}>
+                  {isParty ? `${knownUnit.hp}/${maxHp}` : '?'}
                 </span>
               </button>
             </li>

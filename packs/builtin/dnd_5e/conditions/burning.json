@@ -1,0 +1,119 @@
+{
+  "kind": "condition",
+  "schemaVersion": 9,
+  "id": "dnd_5e.condition.burning",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Burning",
+  "description": "Sample level-based condition. At the end of the burning creature's turn it takes fire damage, then its level decreases by 1 (level 1 burns out).",
+  "levels": [
+    {
+      "level": 1,
+      "name": "Burning",
+      "description": "Takes 1d4 fire damage at the end of its turn, then the condition ends.",
+      "modifiers": [],
+      "rules": [
+        {
+          "id": "burn_1",
+          "trigger": {
+            "op": "all",
+            "args": [
+              {
+                "event": "TurnEnded",
+                "left": {
+                  "ref": "$event.unitId"
+                },
+                "cmp": "eq",
+                "right": {
+                  "ref": "$self"
+                }
+              }
+            ]
+          },
+          "actions": [
+            {
+              "op": "damage",
+              "target": {
+                "ref": "$self"
+              },
+              "parts": [
+                {
+                  "damageType": "fire",
+                  "amount": "1d4"
+                }
+              ]
+            },
+            {
+              "op": "changeConditionLevel",
+              "target": {
+                "ref": "$self"
+              },
+              "conditionId": "dnd_5e.condition.burning",
+              "mode": "add",
+              "value": -1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "level": 2,
+      "name": "Intense Burning",
+      "description": "Takes 1d6 fire damage at the end of its turn and drops to Burning level 1.",
+      "modifiers": [],
+      "rules": [
+        {
+          "id": "burn_2",
+          "trigger": {
+            "op": "all",
+            "args": [
+              {
+                "event": "TurnEnded",
+                "left": {
+                  "ref": "$event.unitId"
+                },
+                "cmp": "eq",
+                "right": {
+                  "ref": "$self"
+                }
+              }
+            ]
+          },
+          "actions": [
+            {
+              "op": "damage",
+              "target": {
+                "ref": "$self"
+              },
+              "parts": [
+                {
+                  "damageType": "fire",
+                  "amount": "1d6"
+                }
+              ]
+            },
+            {
+              "op": "changeConditionLevel",
+              "target": {
+                "ref": "$self"
+              },
+              "conditionId": "dnd_5e.condition.burning",
+              "mode": "add",
+              "value": -1
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "stacking": {
+    "mode": "replace"
+  },
+  "defaultDuration": {
+    "kind": "untilDispelled"
+  },
+  "presentation": {
+    "color": "#c2572a",
+    "icon": "dnd_5e:condition.burning"
+  }
+}

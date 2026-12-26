@@ -1,0 +1,64 @@
+{
+  "kind": "spell",
+  "schemaVersion": 9,
+  "id": "dnd_5e.spell.ignite_floor",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Ignite Floor",
+  "description": "An original sample spell: set a 10-foot-radius, 5-foot-high patch of ground alight for 1 minute. Creatures in the area catch Burning, and wooden objects are scorched.",
+  "level": 1,
+  "school": "evocation",
+  "castingTime": {
+    "kind": "action",
+    "count": 1
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": null
+  },
+  "targeting": {
+    "kind": "area",
+    "area": {
+      "shape": "cylinder",
+      "origin": {
+        "kind": "selected",
+        "selected": {
+          "ref": "$args.point"
+        }
+      },
+      "affects": "all",
+      "rangeFt": 60,
+      "radiusFt": 10,
+      "heightFt": 5,
+      "metric": "euclidean"
+    }
+  },
+  "duration": {
+    "kind": "timed",
+    "amount": 1,
+    "unit": "minute"
+  },
+  "concentration": false,
+  "ritual": false,
+  "propagation": {
+    "mode": "ray"
+  },
+  "effects": [
+    {
+      "id": "ignite_ground",
+      "actions": [
+        {
+          "op": "createAreaEffect",
+          "areaId": "dnd_5e.area_effect.burning_ground",
+          "origin": {
+            "ref": "$area.origin"
+          },
+          "cells": {
+            "ref": "$area.cells"
+          }
+        }
+      ]
+    }
+  ]
+}

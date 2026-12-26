@@ -1,0 +1,73 @@
+{
+  "kind": "unit",
+  "schemaVersion": 9,
+  "id": "dnd_5e.unit.gargoyle",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Gargoyle",
+  "description": "SRD 5.2.1 base stat block for Gargoyle (fields representable by the current unit schema; unsupported traits and special actions are omitted).",
+  "size": "medium",
+  "creatureType": "elemental",
+  "tags": [],
+  "abilities": {
+    "str": 15,
+    "dex": 11,
+    "con": 16,
+    "int": 6,
+    "wis": 11,
+    "cha": 7
+  },
+  "challenge": {
+    "rating": 2,
+    "xp": 450
+  },
+  "proficiencyOverride": null,
+  "baseMaxHp": 67,
+  "defenses": {
+    "naturalAc": 15,
+    "resistances": [],
+    "immunities": [
+      "poison"
+    ],
+    "vulnerabilities": [],
+    "damageThreshold": null
+  },
+  "speed": {
+    "walk": 30,
+    "fly": 60,
+    "swim": 0,
+    "climb": 0,
+    "burrow": 0,
+    "hover": false
+  },
+  "senses": [
+    {
+      "kind": "darkvision",
+      "rangeFt": 60
+    }
+  ],
+  "languages": [
+    "primordial (terran)"
+  ],
+  "saveProficiencies": [],
+  "skillProficiencies": [
+    {
+      "skill": "stealth",
+      "proficient": true,
+      "expertise": true
+    }
+  ],
+  "armorProficiencies": [],
+  "weaponProficiencies": [
+    "simple",
+    "martial"
+  ],
+  "equipment": [
+    {
+      "slot": "mainHand",
+      "itemId": "dnd_5e.item.gargoyle_claw"
+    }
+  ],
+  "actions": [],
+  "spellcasting": null
+}

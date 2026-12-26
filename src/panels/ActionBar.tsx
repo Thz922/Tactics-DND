@@ -4,6 +4,8 @@ import type { InteractionMode } from '../state/useBattleSession.ts';
 interface Props {
   mode: InteractionMode;
   canMove: boolean;
+  /** 已选中蓝色可移动格并形成移动预览；仅此时可确认移动。 */
+  movePending: boolean;
   canAttack: boolean;
   canCast: boolean;
   canEndTurn: boolean;
@@ -22,6 +24,7 @@ interface Props {
 export function ActionBar({
   mode,
   canMove,
+  movePending,
   canAttack,
   canCast,
   canEndTurn,
@@ -41,10 +44,10 @@ export function ActionBar({
       <div className="action-main">
         <PixelButton
           variant="ghost"
-          active={mode === 'move'}
-          disabled={disabled || !canMove}
+          active={movePending}
+          disabled={disabled || !canMove || !movePending}
           onClick={onMove}
-          title={showHints ? '快捷键 M' : undefined}
+          title={showHints ? '快捷键 M（先点击蓝色格预览目标）' : undefined}
         >
           移动{showHints ? ' [M]' : ''}
         </PixelButton>
@@ -80,7 +83,7 @@ export function ActionBar({
         <PixelButton variant="ghost" disabled={busy} onClick={onResync}>
           重同步
         </PixelButton>
-        {mode !== 'inspect' ? (
+        {mode !== 'inspect' || movePending ? (
           <PixelButton variant="danger" disabled={busy} onClick={onCancel}>
             取消
           </PixelButton>

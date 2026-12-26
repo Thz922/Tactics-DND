@@ -6,7 +6,12 @@ export interface UiSettings {
   animationSpeed: AnimationSpeed;
   reducedMotion: boolean;
   showCoordinates: boolean;
+  showGridBoundary: boolean;
   showHints: boolean;
+  /** 光标停留/选中目标点时显示攻击路径（白线）、实际落点（红点+坐标）及影响范围。 */
+  showAttackPath: boolean;
+  /** 战斗动画前播放攻击检定/法术攻击/豁免的骰点展示动画；建议仅在多人模式开启。 */
+  diceRollInteraction: boolean;
   playerName: string;
 }
 
@@ -14,7 +19,10 @@ export const DEFAULT_SETTINGS: UiSettings = {
   animationSpeed: 'normal',
   reducedMotion: false,
   showCoordinates: true,
+  showGridBoundary: true,
   showHints: true,
+  showAttackPath: false,
+  diceRollInteraction: false,
   playerName: 'Adventurer',
 };
 
@@ -56,9 +64,27 @@ export const SETTING_DESCRIPTORS: SettingDescriptor[] = [
     kind: 'boolean',
   },
   {
+    key: 'showGridBoundary',
+    label: '显示网格边界',
+    hint: '使用与地块贴图融合的亮/暗遮罩描绘格子边界。',
+    kind: 'boolean',
+  },
+  {
     key: 'showHints',
     label: '显示按键提示',
     hint: '显示 M/A/C/E/Esc 快捷键提示。',
+    kind: 'boolean',
+  },
+  {
+    key: 'showAttackPath',
+    label: '攻击路径、落点、影响范围显示',
+    hint: '光标停留或选中目标点时，以红点标记实际落点及坐标，以白线显示攻击路径。',
+    kind: 'boolean',
+  },
+  {
+    key: 'diceRollInteraction',
+    label: '战斗骰点交互',
+    hint: '攻击/法术战斗动画前播放攻击检定与豁免骰点动画；建议仅在多人模式开启。',
     kind: 'boolean',
   },
   {
@@ -91,8 +117,20 @@ export function loadSettings(): UiSettings {
         typeof parsed.showCoordinates === 'boolean'
           ? parsed.showCoordinates
           : DEFAULT_SETTINGS.showCoordinates,
+      showGridBoundary:
+        typeof parsed.showGridBoundary === 'boolean'
+          ? parsed.showGridBoundary
+          : DEFAULT_SETTINGS.showGridBoundary,
       showHints:
         typeof parsed.showHints === 'boolean' ? parsed.showHints : DEFAULT_SETTINGS.showHints,
+      showAttackPath:
+        typeof parsed.showAttackPath === 'boolean'
+          ? parsed.showAttackPath
+          : DEFAULT_SETTINGS.showAttackPath,
+      diceRollInteraction:
+        typeof parsed.diceRollInteraction === 'boolean'
+          ? parsed.diceRollInteraction
+          : DEFAULT_SETTINGS.diceRollInteraction,
       playerName:
         typeof parsed.playerName === 'string' && parsed.playerName.trim().length > 0
           ? parsed.playerName.slice(0, 32)

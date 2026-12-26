@@ -79,18 +79,16 @@ const AREA_SHAPE_LABELS: Record<string, string> = {
   sphere: '球体',
   cube: '立方体',
   cone: '锥形',
-};
-
-const AFFECTS_LABELS: Record<string, string> = {
-  all: '所有单位',
-  allies: '盟友',
-  enemies: '敌人',
+  line: '直线',
+  cylinder: '圆柱',
+  emanation: '发散',
 };
 
 const DISABLED_REASON_LABELS: Record<string, string> = {
   NO_ACTION: '本回合已使用动作',
   NO_BONUS_ACTION: '本回合已使用附赠动作',
   NO_VALID_TARGET: '范围内没有合法目标',
+  NO_VALID_AIM: '范围内没有可选落点',
   LINE_OF_EFFECT_BLOCKED: '被墙壁阻挡',
   NO_SLOT: '没有可用环位',
   SPELL_SLOT_USED_THIS_TURN: '本回合已使用过法术位',
@@ -127,8 +125,35 @@ export function formatRange(weapon: DerivedWeapon): string {
   return base;
 }
 
-export function weaponKindLabel(kind: DerivedWeapon['kind']): string {
-  return kind === 'ranged' ? '远程' : '近战';
+export function weaponKindLabel(
+  kind: DerivedWeapon['kind'],
+  method?: DerivedWeapon['method'],
+): string {
+  const resolved = method ?? kind;
+  if (resolved === 'thrown') {
+    return '投掷';
+  }
+  return resolved === 'ranged' ? '远程' : '近战';
+}
+
+export function aimBlockerLabel(blocker: { kind: string } | null): string {
+  if (!blocker) {
+    return '';
+  }
+  switch (blocker.kind) {
+    case 'wall':
+      return '墙体阻挡';
+    case 'terrain':
+      return '地形阻挡';
+    case 'object':
+      return '物件阻挡';
+    case 'boundary':
+      return '边界阻挡';
+    case 'path':
+      return '路径受阻';
+    default:
+      return blocker.kind;
+  }
 }
 
 export function spellSchoolLabel(school: string): string {
@@ -165,6 +190,30 @@ export function durationLabel(option: SpellOption): string {
   return DURATION_KIND_LABELS[duration.kind] ?? duration.kind;
 }
 
+function areaShapeDescription(area: NonNullable<SpellOption['area']>): string {
+  const shape = AREA_SHAPE_LABELS[area.shape] ?? area.shape;
+  const parameters: string[] = [];
+  if (area.radiusFt !== null) {
+    parameters.push(`半径 ${area.radiusFt} 尺`);
+  }
+  if (area.sizeFt !== null) {
+    parameters.push(`边长 ${area.sizeFt} 尺`);
+  }
+  if (area.lengthFt !== null) {
+    parameters.push(`长度 ${area.lengthFt} 尺`);
+  }
+  if (area.widthFt !== null && area.widthFt !== undefined) {
+    parameters.push(`宽度 ${area.widthFt} 尺`);
+  }
+  if (area.heightFt !== null && area.heightFt !== undefined) {
+    parameters.push(`高度 ${area.heightFt} 尺`);
+  }
+  if (area.spreadDeg !== null) {
+    parameters.push(`张角 ${area.spreadDeg}°`);
+  }
+  return parameters.length > 0 ? `${shape}（${parameters.join('，')}）` : shape;
+}
+
 export function spellTargetLabel(option: SpellOption): string {
   const range =
     option.targeting.rangeFt !== null ? ` · 射程 ${option.targeting.rangeFt} 尺` : '';
@@ -172,25 +221,31 @@ export function spellTargetLabel(option: SpellOption): string {
     return '自身';
   }
   if (option.targeting.kind === 'unit') {
-    return `单体目标${range}`;
+    return `1个目标${range}`;
   }
   if (option.targeting.kind === 'units') {
-    return `至多 ${option.targeting.maxTargets ?? 1} 个目标${range}`;
+    return `≤${option.targeting.maxTargets ?? 1}个目标${range}`;
   }
   if (!option.area) {
     return `区域${range}`;
   }
-  const shape = AREA_SHAPE_LABELS[option.area.shape] ?? option.area.shape;
-  const size =
-    option.area.radiusFt !== null
-      ? ` 半径 ${option.area.radiusFt} 尺`
-      : option.area.sizeFt !== null
-        ? ` 边长 ${option.area.sizeFt} 尺`
-        : option.area.lengthFt !== null
-          ? ` 长度 ${option.area.lengthFt} 尺`
-          : '';
-  const affects = AFFECTS_LABELS[option.area.affects] ?? option.area.affects;
-  return `区域（${shape}${size}，影响${affects}）${range}`;
+  return `${areaShapeDescription(option.area)}${range}`;
+}
+
+/** 法术卡片“约束”行：当前仅展示结算约束（VSM 施法条件约束暂不展示）。 */
+export function spellConstraintLabel(option: SpellOption): string {
+  return option.resolution ? spellResolutionLabel(option) : '无';
+}
+
+export function spellDurationLabel(option: SpellOption): string {
+  const parts = [durationLabel(option)];
+  if (option.concentration) {
+    parts.push('专注');
+  }
+  if (option.ritual) {
+    parts.push('仪式');
+  }
+  return parts.join(' · ');
 }
 
 export function spellResolutionLabel(option: SpellOption): string {
@@ -211,4 +266,14 @@ export function disabledReasonLabel(reason: string | null): string {
     return '不可用';
   }
   return DISABLED_REASON_LABELS[reason] ?? reason;
+}
+
+/** 连续坐标显示：保留最多两位小数并去掉多余尾零（7.500001 → 7.5）。 */
+export function formatAimNumber(value: number): string {
+  const rounded = Math.round(value * 100) / 100;
+  return String(Object.is(rounded, -0) ? 0 : rounded);
+}
+
+export function formatAimPoint(point: { x: number; y: number; z?: number }): string {
+  return `(${formatAimNumber(point.x)}, ${formatAimNumber(point.y)}, ${formatAimNumber(point.z ?? 1)})`;
 }

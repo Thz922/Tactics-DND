@@ -2,31 +2,40 @@
 
 This is an **illustrative subset** of the 2024 SRD used to demonstrate the
 resource-pack layout. It is not a complete SRD pack. `engine/content/pack-content.ts`
-currently loads `effects/`, `items/`, `spells/`, `units/`, `characters/`,
+currently loads `effects/`, `conditions/`, `area_effects/`, `items/`, `spells/`, `units/`, `characters/`,
 `objects/`, `maps/` (including optional `.tiles`), and `campaigns/`.
-Pack version: `0.4.0` (schemaVersion 8 / astVersion 4).
+Pack version: `0.7.0` (schemaVersion 9 / astVersion 5).
 
 ## Contents
 
 | Path | Contents |
 |---|---|
-| `units/` | `human` base body, `goblin` monster template, `regular_cavalry` and `regular_infantry` |
+| `units/` | 44 units: `human` base body, `goblin`, `regular_cavalry`, `regular_infantry`, plus 40 SRD common monsters (humans/humanoids, goblinoids, undead, beasts, giants, elementals) |
 | `characters/` | `fighter`/`rogue` level 1, `mage` level 5; `tairitsu`/`kokoro`/`james_n`/`milk_d` level 2 |
-| `spells/` | 9 spells: `fire_bolt`, `chromatic_orb`, `cure_wounds`, `fireball`, `radiant_dart`, `healing_word`, `sorcerous_bolt`, `magic_missile`, `scorching_cone` |
-| `items/` | 18 item templates (weapons, armor, shield, potion, magic items, container, gem, training gear, cavalry lance, cloth armor) |
+| `spells/` | 19 spells: the 16 prior spells plus sample/adapted `darkness`, `gust_of_wind`, and `ignite_floor` |
+| `items/` | 63 item templates: 18 sample items plus 45 SRD weapon/attack profiles used by the new monsters |
 | `effects/` | reusable on-hit, on-use, area, and `cavalry_charge` effects |
+| `conditions/` | 6 status definitions: `blinded`, `poisoned`, `restrained`, `paralyzed`, `burning` (levels 1–2), `exhaustion` (levels 1–6) |
+| `area_effects/` | 3 dynamic clouds: `darkness`, `gust_of_wind`, `burning_ground` |
 | `objects/` | wooden door and locked chest |
-| `maps/` | `goblin_warren` (12×12, 5ft) and `muster_field` (24×24, 10ft, meadow/path/tall grass/5ft low stone walls) |
-| `campaigns/` | `goblin_warren` (fighter + mage vs 3 goblins) and `muster_field_betrayal` (4 level-2 adventurers vs 6 Regular Calvary + 4 Regular Infantry) |
-| `assets/` | 27 CC0 SVG placeholders + `animations/` 3 个声明式动画 JSON（`magic_missile`、`magic_missile_impact`、`generic_impact`）；not part of `contentHash` |
+| `maps/` | `goblin_warren` (12×12, 5ft), `muster_field` (24×24, 10ft, meadow/path/tall grass/5ft low stone walls), and `two_story_tower` (16×16, 5ft, two-layer tower with north/south/east 4-block upper galleries, two stair portal pairs, transparent upper void, and east-west symmetric pillars/walls) |
+| `campaigns/` | `goblin_warren` (fighter + mage vs 3 goblins), `muster_field_betrayal` (4 level-2 adventurers vs 6 Regular Calvary + 4 Regular Infantry), and `tower_ambush` (level-2 Tairitsu + Milk.D vs 2 goblin minions, 2 goblin warriors, and 2 goblin archers on the upper galleries) |
+| `assets/` | 43 CC0 SVGs (34 prior + 3 area textures + 6 condition icons) + `animations/` 3 个声明式动画 JSON；not part of `contentHash` |
 
-The pack deliberately does not contain `conditions/` or `triggers/` yet.
+The 0.7.0 addition adds sample `conditions/` (level-based status effects), `area_effects/` (dynamic clouds), the Darkness / Gust of Wind / Ignite Floor spells, and area/condition SVG assets loaded via `src/render/areaArt.ts` and `src/render/conditionArt.ts`. Concentration and generic save actions remain deferred; sample spells are simplified for the current engine.
 
-**Content schema (schemaVersion 8, astVersion 4)**: `trigger` is a single
+The 0.5.0 expansion stores only fields the current engine can represent:
+monster stats, defenses, senses, skills, equipment-derived base weapon attacks,
+and damage/healing spell mechanics. Unsupported traits, special actions, and
+complex spell mechanics are tracked in [RESERVED.md](../../../RESERVED.md).
+
+The pack contains sample `conditions/` and `area_effects/` but still deliberately no `triggers/` entity files.
+
+**Content schema (schemaVersion 9, astVersion 5)**: `trigger` is a single
 `all/any/not` tree over trigger-probe leaves (`{ event, probe }` or
 `{ event, left, cmp, right }`); `damage` uses `parts: [{ damageType, amount }]`
 where `amount` may be a controlled dice expression such as `"1d6 + 2"`. See
-`docs/backend_logic/EFFECT_FORMAT.md`. The map uses `schemaVersion 8` with
+`docs/backend_logic/EFFECT_FORMAT.md`. The map uses `schemaVersion 9` with
 `base + ordered overlays` (`from`/`to` closed rects or `at` points), boundary
 wall planes, and optional RLE `.tiles` payloads; see `docs/data_format/MAP_FORMAT.md`.
 Combat animations live in `assets/animations/*.json` (`formatVersion: 1`) and are
@@ -78,12 +87,16 @@ This pack contains content under different licenses:
 
 ### SRD-derived entries (CC-BY-4.0)
 
-| Directory | Files |
-|---|---|
-| `spells/` | `chromatic_orb.json`, `cure_wounds.json`, `fire_bolt.json`, `fireball.json`, `healing_word.json`, `magic_missile.json` |
-| `items/` | `bag_of_holding.json`, `chain_mail.json`, `longsword.json`, `necklace_of_fireballs.json`, `potion_of_healing.json`, `ring_of_protection.json`, `scimitar.json`, `shield.json`, `shortsword.json`, `studded_leather.json` |
-| `units/` | `goblin.json` |
-| `effects/` | `fireball_bead.json`, `potion_of_healing.json` |
+- `spells/`: every spell except `radiant_dart.json`, `scorching_cone.json`,
+  and `sorcerous_bolt.json` (13 SRD spells).
+- `items/`: every item except `blue_quartz.json`, `cavalry_lance.json`,
+  `cloth_armor.json`, `flaming_longsword.json`, `infantry_sword.json`,
+  `model_staff.json`, `training_greatsword.json`, and `training_maul.json`
+  (55 SRD items, including all 45 weapon/attack profiles added in 0.5.0).
+- `units/`: every unit except `human.json`, `regular_cavalry.json`, and
+  `regular_infantry.json` (41 SRD units, including the 40 monsters added in
+  0.5.0).
+- `effects/`: `fireball_bead.json` and `potion_of_healing.json`.
 
 All other files in `spells/`, `items/`, `units/`, `effects/`, `objects/`,
 `characters/`, `maps/`, and `campaigns/` are original content under

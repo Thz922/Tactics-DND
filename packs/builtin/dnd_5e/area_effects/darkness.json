@@ -1,0 +1,33 @@
+{
+  "kind": "area_effect",
+  "schemaVersion": 9,
+  "id": "dnd_5e.area_effect.darkness",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Darkness",
+  "description": "A cloud of magical darkness. Cells in the cloud use dark lighting and block sight rays for fog of war.",
+  "tags": [
+    "darkness",
+    "obscurement"
+  ],
+  "defaultDuration": {
+    "kind": "timed",
+    "amount": 10,
+    "unit": "minute"
+  },
+  "vision": {
+    "lighting": "dark",
+    "blocksSight": true,
+    "priority": 10
+  },
+  "rules": [],
+  "presentation": {
+    "label": "Darkness",
+    "color": "#16121f",
+    "accent": "#806bb0",
+    "alpha": 0.64,
+    "pattern": "darkness",
+    "icon": "dnd_5e:area.darkness",
+    "texture": "dnd_5e:area.darkness"
+  }
+}

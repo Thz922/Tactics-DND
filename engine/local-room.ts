@@ -17,6 +17,8 @@ export interface LocalRoomOptions {
   host: string;
   port: number;
   campaignId?: string;
+  /** 外置资源包目录；缺省使用 TACTICS_DND_PACK_DIR 或仓库内置示例包。 */
+  packDirectory?: string;
 }
 
 export interface LocalRoom {
@@ -39,7 +41,10 @@ export async function startLocalRoom(options: LocalRoomOptions): Promise<LocalRo
     throw new Error(`RULESET_NOT_IMPLEMENTED: ${options.ruleset}`);
   }
   const bundle = RULESET_BUNDLES[options.ruleset];
-  const content = loadBuiltinContent({ probes: dnd2024Probes });
+  const content = loadBuiltinContent({
+    probes: dnd2024Probes,
+    packDirectory: options.packDirectory,
+  });
   const campaignId = options.campaignId ?? DEFAULT_CAMPAIGN_ID;
   const catalog = buildEngineCatalog(content);
   const campaign = catalog.campaigns.find((entry) => entry.id === campaignId);
@@ -57,9 +62,11 @@ export async function startLocalRoom(options: LocalRoomOptions): Promise<LocalRo
       bundle.createEncounterStart(seed, ruleset, content, campaignId),
     mapView: (state) => {
       const map = content.maps.get(state.map.id);
-      return map ? buildMapView(map, state.map.layerZ) : null;
+      return map ? buildMapView(map) : null;
     },
     animations: content.animations,
+    conditions: content.conditions,
+    areaEffects: content.areaEffects,
   });
 
   const server = await startWsServer({

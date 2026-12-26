@@ -1,0 +1,81 @@
+{
+  "kind": "unit",
+  "schemaVersion": 9,
+  "id": "dnd_5e.unit.frost_giant",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Frost Giant",
+  "description": "SRD 5.2.1 base stat block for Frost Giant (fields representable by the current unit schema; unsupported traits and special actions are omitted).",
+  "size": "huge",
+  "creatureType": "giant",
+  "tags": [],
+  "abilities": {
+    "str": 23,
+    "dex": 9,
+    "con": 21,
+    "int": 9,
+    "wis": 10,
+    "cha": 12
+  },
+  "challenge": {
+    "rating": 8,
+    "xp": 3900
+  },
+  "proficiencyOverride": null,
+  "baseMaxHp": 149,
+  "defenses": {
+    "naturalAc": 15,
+    "resistances": [],
+    "immunities": [
+      "cold"
+    ],
+    "vulnerabilities": [],
+    "damageThreshold": null
+  },
+  "speed": {
+    "walk": 40,
+    "fly": 0,
+    "swim": 0,
+    "climb": 0,
+    "burrow": 0,
+    "hover": false
+  },
+  "senses": [],
+  "languages": [
+    "giant"
+  ],
+  "saveProficiencies": [
+    "con",
+    "wis",
+    "cha"
+  ],
+  "skillProficiencies": [
+    {
+      "skill": "athletics",
+      "proficient": true,
+      "expertise": false
+    },
+    {
+      "skill": "perception",
+      "proficient": true,
+      "expertise": false
+    }
+  ],
+  "armorProficiencies": [],
+  "weaponProficiencies": [
+    "simple",
+    "martial"
+  ],
+  "equipment": [
+    {
+      "slot": "mainHand",
+      "itemId": "dnd_5e.item.frost_giant_frost_axe"
+    },
+    {
+      "slot": "offHand",
+      "itemId": "dnd_5e.item.frost_giant_great_bow"
+    }
+  ],
+  "actions": [],
+  "spellcasting": null
+}

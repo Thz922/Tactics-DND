@@ -1,0 +1,64 @@
+{
+  "kind": "unit",
+  "schemaVersion": 9,
+  "id": "dnd_5e.unit.pirate",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Pirate",
+  "description": "SRD 5.2.1 base stat block for Pirate (fields representable by the current unit schema; unsupported traits and special actions are omitted).",
+  "size": "medium",
+  "creatureType": "humanoid",
+  "tags": [],
+  "abilities": {
+    "str": 10,
+    "dex": 16,
+    "con": 12,
+    "int": 8,
+    "wis": 12,
+    "cha": 14
+  },
+  "challenge": {
+    "rating": 1,
+    "xp": 200
+  },
+  "proficiencyOverride": null,
+  "baseMaxHp": 33,
+  "defenses": {
+    "naturalAc": 14,
+    "resistances": [],
+    "immunities": [],
+    "vulnerabilities": [],
+    "damageThreshold": null
+  },
+  "speed": {
+    "walk": 30,
+    "fly": 0,
+    "swim": 0,
+    "climb": 0,
+    "burrow": 0,
+    "hover": false
+  },
+  "senses": [],
+  "languages": [
+    "common",
+    "one other language"
+  ],
+  "saveProficiencies": [
+    "dex",
+    "cha"
+  ],
+  "skillProficiencies": [],
+  "armorProficiencies": [],
+  "weaponProficiencies": [
+    "simple",
+    "martial"
+  ],
+  "equipment": [
+    {
+      "slot": "mainHand",
+      "itemId": "dnd_5e.item.dagger"
+    }
+  ],
+  "actions": [],
+  "spellcasting": null
+}

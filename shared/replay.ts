@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import { CommandSchema, GameEventSchema, GameStateSchema, RulesetSchema } from './state.ts';
 
-export const REPLAY_FORMAT_VERSION = 1;
+export const REPLAY_FORMAT_VERSION = 5;
 
 export const CommandLogEntrySchema = z.discriminatedUnion('kind', [
   z.object({
@@ -27,7 +27,7 @@ export const ReplayMetaSchema = z
     campaignId: z.string().min(1),
     roomCode: z.string().min(1),
     contentHash: z.string().min(1),
-    rulesVersion: z.number().int().positive(),
+    rulesVersion: z.number().int().nonnegative(),
     scenarioVersion: z.number().int().positive(),
   })
   .strict();

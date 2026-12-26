@@ -89,7 +89,8 @@ function runScenario() {
   console.log('movedSince after move:', moved);
 
   // 攻击：damageTakenSince / timesAttackedThisRound 累积
-  result = applyCommand(state, { kind: 'Attack', unitId: HERO_ID, targetId: GOBLIN_ID });
+  const goblinPos = state.units.find((unit) => unit.id === GOBLIN_ID).position;
+  result = applyCommand(state, { kind: 'Attack', unitId: HERO_ID, target: goblinPos });
   assert(result.accepted, `attack rejected: ${result.reason ?? ''}`);
   state = result.state;
   const damage = resolveNumber(

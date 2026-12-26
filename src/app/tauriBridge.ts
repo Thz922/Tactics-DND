@@ -7,7 +7,12 @@ import {
   type RuleOptionValue,
 } from '../../shared/player-state.ts';
 import type { RoomCode } from '../../shared/room.ts';
-import { DEFAULT_CAMPAIGN_ID, RULESET } from '../../shared/ruleset.ts';
+import {
+  DEFAULT_CAMPAIGN_ID,
+  RULESET,
+  RULES_VERSION,
+  SCENARIO_VERSION,
+} from '../../shared/ruleset.ts';
 import type { Ruleset } from '../../shared/state.ts';
 
 export interface EngineStatus {
@@ -46,8 +51,8 @@ function fallbackCatalog(): EngineCatalog {
       {
         id: RULESET,
         label: '2024 规则（浏览器开发回退）',
-        rulesVersion: 12,
-        scenarioVersion: 4,
+        rulesVersion: RULES_VERSION,
+        scenarioVersion: SCENARIO_VERSION,
       },
     ],
     campaigns: [
@@ -55,7 +60,7 @@ function fallbackCatalog(): EngineCatalog {
         id: DEFAULT_CAMPAIGN_ID,
         name: 'Goblin Warren',
         description: '浏览器开发模式回退条目；Tauri 中由引擎 --catalog 读取真实内容。',
-        author: 'Tactics DND sample',
+        author: 'Tactics DND',
         ruleset: RULESET,
         tags: ['fallback'],
         map: {
@@ -75,7 +80,7 @@ function fallbackCatalog(): EngineCatalog {
             {
               id: 'dnd_5e',
               name: 'D&D 5E 2024 Sample',
-              version: '0.4.0',
+              version: '0.5.0',
               status: 'loaded',
               source: 'builtin',
             },

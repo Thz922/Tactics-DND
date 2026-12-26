@@ -15,6 +15,8 @@ export interface RuleAdjustmentDescriptor {
   max?: number;
   step?: number;
   options?: RuleAdjustmentOption[];
+  /** 已接入战斗展示/结算；缺省视为预留占位。 */
+  implemented?: boolean;
 }
 
 export interface RulebookDefinition {
@@ -39,10 +41,28 @@ export const RULEBOOKS: RulebookDefinition[] = [
     title: 'D&D 5E 2024',
     subtitle: '当前默认规则集 · SRD 5.2.1 子集',
     status: 'active',
-    statusNote: '当前战斗结算使用 2024 规则；下列调整项为预留接口，仅保存选择，暂不影响结算。',
+    statusNote: '当前战斗结算使用 2024 规则；已实装规则调整会即时影响战斗展示，其余项目仍为预留接口。',
     overview:
-      '以 2024 规则子集进行结算：对角移动 5 尺、自然 1 必失、自然 20 暴击，每回合至多消耗一个法术位。',
+      '以 2024 规则子集进行结算：对角移动 5 尺、自然 1 必定大失败（无论加值：攻击不命中、豁免失败）、自然 20 攻击暴击，每回合至多消耗一个法术位。',
     adjustments: [
+      {
+        id: 'full_map_vision',
+        label: '显示全图视野',
+        description:
+          '开启时忽略战争迷雾与视野限制，直接显示整张地图、实时单位与完整事件，便于在敌人 AI 接入前手动操作敌人。关闭后启用视线遮挡、探索记忆、最后目击与隐藏信息遮蔽。不影响敌人属性隐藏与先攻揭示。',
+        kind: 'toggle',
+        defaultValue: true,
+        implemented: true,
+      },
+      {
+        id: 'show_all_initiative',
+        label: '全部显示先攻状态',
+        description:
+          '开启时左侧先攻栏列出全部单位、顺序与当前行动者；敌人 HP 仍显示为 ?。关闭时仅列出队伍成员与曾在实时视野内行动过的敌人。',
+        kind: 'toggle',
+        defaultValue: false,
+        implemented: true,
+      },
       {
         id: 'initiative_tie',
         label: '先攻平局处理（预留）',
@@ -54,23 +74,6 @@ export const RULEBOOKS: RulebookDefinition[] = [
           { value: 'seat', label: '按玩家编号顺序' },
           { value: 'roll', label: '额外掷骰' },
         ],
-      },
-      {
-        id: 'flanking',
-        label: '夹击优势（预留）',
-        description: '预留给可选夹击规则开关；当前不提供夹击加值。',
-        kind: 'toggle',
-        defaultValue: false,
-      },
-      {
-        id: 'crit_threshold',
-        label: '暴击阈值（预留）',
-        description: '预留给暴击所需自然骰下限；当前固定为 20。',
-        kind: 'number',
-        defaultValue: 20,
-        min: 15,
-        max: 20,
-        step: 1,
       },
     ],
   },

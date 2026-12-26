@@ -1,0 +1,89 @@
+{
+  "kind": "unit",
+  "schemaVersion": 9,
+  "id": "dnd_5e.unit.stone_giant",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Stone Giant",
+  "description": "SRD 5.2.1 base stat block for Stone Giant (fields representable by the current unit schema; unsupported traits and special actions are omitted).",
+  "size": "huge",
+  "creatureType": "giant",
+  "tags": [],
+  "abilities": {
+    "str": 23,
+    "dex": 15,
+    "con": 20,
+    "int": 10,
+    "wis": 12,
+    "cha": 9
+  },
+  "challenge": {
+    "rating": 7,
+    "xp": 2900
+  },
+  "proficiencyOverride": null,
+  "baseMaxHp": 126,
+  "defenses": {
+    "naturalAc": 17,
+    "resistances": [],
+    "immunities": [],
+    "vulnerabilities": [],
+    "damageThreshold": null
+  },
+  "speed": {
+    "walk": 40,
+    "fly": 0,
+    "swim": 0,
+    "climb": 0,
+    "burrow": 0,
+    "hover": false
+  },
+  "senses": [
+    {
+      "kind": "darkvision",
+      "rangeFt": 60
+    }
+  ],
+  "languages": [
+    "giant"
+  ],
+  "saveProficiencies": [
+    "dex",
+    "con",
+    "wis"
+  ],
+  "skillProficiencies": [
+    {
+      "skill": "athletics",
+      "proficient": true,
+      "expertise": true
+    },
+    {
+      "skill": "perception",
+      "proficient": true,
+      "expertise": false
+    },
+    {
+      "skill": "stealth",
+      "proficient": true,
+      "expertise": false
+    }
+  ],
+  "armorProficiencies": [],
+  "weaponProficiencies": [
+    "simple",
+    "martial"
+  ],
+  "equipment": [
+    {
+      "slot": "mainHand",
+      "itemId": "dnd_5e.item.stone_giant_stone_club"
+    },
+    {
+      "slot": "offHand",
+      "itemId": "dnd_5e.item.stone_giant_boulder"
+    }
+  ],
+  "actions": [],
+  "spellcasting": null
+}

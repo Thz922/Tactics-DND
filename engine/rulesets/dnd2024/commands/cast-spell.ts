@@ -6,6 +6,8 @@ import type {
   Prompt,
 } from '../../../../shared/state.ts';
 import type { RulesOutcome } from '../../../core/loop/contract.ts';
+import type { AreaEffectRegistry } from '../../../core/areas/contract.ts';
+import type { ConditionRegistry } from '../../../core/conditions/contract.ts';
 import type { EffectRegistry } from '../../../core/effects/contract.ts';
 import type { MapRegistry } from '../../../core/map/contract.ts';
 import type { SpellRegistry } from '../../../core/spells/contract.ts';
@@ -20,6 +22,8 @@ export interface CastSpellContext {
   maps: MapRegistry;
   spells?: SpellRegistry;
   effects?: EffectRegistry;
+  conditions?: ConditionRegistry;
+  areaEffects?: AreaEffectRegistry;
 }
 
 type Rejected = { accepted: false; reason: string };
@@ -40,9 +44,6 @@ export function applyCastSpell(
   const spell = ctx.spells?.get(cmd.spellId);
   if (!spell) {
     return reject('SPELL_UNKNOWN');
-  }
-  if (spell.duration.kind !== 'instant') {
-    return reject('SPELL_DURATION_UNSUPPORTED');
   }
   const castingTime = spell.castingTime.kind;
   if (castingTime !== 'action' && castingTime !== 'bonusAction') {
@@ -75,10 +76,14 @@ export function applyCastSpell(
   }
 
   const kind = spell.targeting.kind;
-  if (kind !== 'area' && cmd.areaAim !== undefined) {
+  if (kind === 'area' && cmd.aims !== undefined) {
     return reject('INVALID_TARGETING_ARGS');
   }
-  if (kind !== 'unit' && kind !== 'units' && cmd.targets !== undefined) {
+  if (kind === 'unit' || kind === 'units') {
+    if (cmd.areaAim !== undefined) {
+      return reject('INVALID_TARGETING_ARGS');
+    }
+  } else if (kind === 'self' && (cmd.aims !== undefined || cmd.areaAim !== undefined)) {
     return reject('INVALID_TARGETING_ARGS');
   }
 
@@ -90,7 +95,7 @@ export function applyCastSpell(
     spell,
     {
       casterId: actor.id,
-      targets: cmd.targets,
+      aims: cmd.aims,
       areaAim: cmd.areaAim,
       slotLevel: slotSelection.slotLevel,
       casterLevel,
@@ -151,14 +156,23 @@ export function applyCastSpell(
     slotPoolId: slotSelection.slotPoolId,
     sourceId: sourceSelection.source.classId,
     targets: [...targetingResult.targeting.targets],
+    aims: targetingResult.targeting.aims,
     area: targetingResult.targeting.areaSnapshot,
     areaOrigin: areaContext
-      ? { x: areaContext.origin.x, y: areaContext.origin.y }
+      ? { x: areaContext.origin.x, y: areaContext.origin.y, z: areaContext.origin.z }
       : null,
     areaCells: areaContext
-      ? areaContext.cells.map((cell) => ({ x: cell.x, y: cell.y }))
+      ? areaContext.cells.map((cell) => ({ x: cell.x, y: cell.y, z: cell.z }))
       : [],
   };
+  // unit/units 法术未命中任何生物时仍消耗资源并播放瞄准动画，但不执行目标 clause。
+  if (
+    (kind === 'unit' || kind === 'units') &&
+    targetingResult.targeting.targets.length === 0
+  ) {
+    return { accepted: true, state: committed, events: [castEvent] };
+  }
+
   const executed = executeSpellEffects({
     state: committed,
     spell,
@@ -172,6 +186,11 @@ export function applyCastSpell(
     targeting: targetingResult.targeting,
     castEvent,
     effects: ctx.effects,
+    services: {
+      conditions: ctx.conditions,
+      areaEffects: ctx.areaEffects,
+      maps: ctx.maps,
+    },
   });
 
   return {

@@ -105,7 +105,7 @@ try {
   // 2) 通用区域几何与目标映射
   // -------------------------------------------------------------------------
   {
-    const grid = { width: 13, height: 13, tileFt: 5, layerZ: 1 };
+    const grid = { width: 13, height: 13, tileFt: 5, layers: [{ z: 1, elevationFt: 0, heightFt: 10 }] };
     const center = { x: 6, y: 6, z: 1 };
     const point = resolveAreaCells({ shape: 'point' }, grid, center);
     assert(point.ok && point.geometry.cells.length === 1, 'point = 1 cell');
@@ -251,7 +251,7 @@ try {
   // -------------------------------------------------------------------------
   const fireball = {
     kind: 'spell',
-    schemaVersion: 8,
+    schemaVersion: 9,
     id: 'test.spell.fireball',
     version: 1,
     ruleset: '2024',
@@ -309,7 +309,7 @@ try {
   };
   const cureWounds = {
     kind: 'spell',
-    schemaVersion: 8,
+    schemaVersion: 9,
     id: 'test.spell.cure_wounds',
     version: 1,
     ruleset: '2024',
@@ -339,7 +339,7 @@ try {
   };
   const fireBolt = {
     kind: 'spell',
-    schemaVersion: 8,
+    schemaVersion: 9,
     id: 'test.spell.fire_bolt',
     version: 1,
     ruleset: '2024',
@@ -377,7 +377,7 @@ try {
   };
   const effectRefSpell = {
     kind: 'spell',
-    schemaVersion: 8,
+    schemaVersion: 9,
     id: 'test.spell.effect_ref',
     version: 1,
     ruleset: '2024',
@@ -392,7 +392,7 @@ try {
   };
   const gemSpell = {
     kind: 'spell',
-    schemaVersion: 8,
+    schemaVersion: 9,
     id: 'test.spell.gem_focus',
     version: 1,
     ruleset: '2024',
@@ -636,24 +636,24 @@ try {
     const refTarget = resolveSpellTargeting(
       state,
       refSpell,
-      { casterId: HERO_ID, targets: [GOBLIN_ID] },
+      { casterId: HERO_ID, aims: [goblin.position] },
       { maps: content.maps },
     );
     assert(refTarget.ok && refTarget.targeting.targets[0] === GOBLIN_ID, 'unit target resolved');
     const tooFar = resolveSpellTargeting(
       state,
       registry.get('test.spell.cure_wounds'),
-      { casterId: HERO_ID, targets: [GOBLIN_ID] },
+      { casterId: HERO_ID, aims: [goblin.position] },
       { maps: content.maps },
     );
     assert(!tooFar.ok && tooFar.reason === 'OUT_OF_RANGE', 'range enforced');
     const badTarget = resolveSpellTargeting(
       state,
       refSpell,
-      { casterId: HERO_ID, targets: ['missing'] },
+      { casterId: HERO_ID, aims: [{ x: 99, y: 99, z: 1 }] },
       { maps: content.maps },
     );
-    assert(!badTarget.ok && badTarget.reason === 'CAST_TARGET_INVALID', 'unknown target rejected');
+    assert(!badTarget.ok && badTarget.reason === 'OUT_OF_RANGE', 'out-of-bounds aim point rejected');
   }
 
   console.log('SPELL SMOKE OK');

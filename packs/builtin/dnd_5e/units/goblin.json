@@ -1,6 +1,6 @@
 {
   "kind": "unit",
-  "schemaVersion": 8,
+  "schemaVersion": 9,
   "id": "dnd_5e.unit.goblin",
   "version": 1,
   "ruleset": "2024",

@@ -3,6 +3,7 @@ import type {
   DerivedBreakdownEntry,
   DerivedValue,
   Modifier,
+  RollBonusEntry,
   UnitState,
 } from '../../../../shared/state.ts';
 import { isCreature } from '../../../../shared/state.ts';
@@ -163,6 +164,31 @@ export function combineParts(parts: BasePart[], modifiers: Modifier[]): DerivedV
     value: part.value,
   }));
   return { final: combined.final, breakdown: [...granular, ...combined.breakdown.slice(1)] };
+}
+
+/**
+ * 把派生值明细归一为可逐项累加的检定加值列表：
+ * 只取 base/add 中非 0 的条目；若其和与 final 不一致（set/min/max 等），
+ * 追加差额项确保各项之和始终等于最终加值。
+ */
+export function rollBonusEntries(value: DerivedValue): RollBonusEntry[] {
+  const entries: RollBonusEntry[] = value.breakdown
+    .filter(
+      (entry) =>
+        (entry.op === 'base' || entry.op === 'add') && entry.value !== 0,
+    )
+    .map((entry) => ({
+      sourceId: entry.sourceId,
+      label: entry.label,
+      value: entry.value,
+    }));
+  const listed = entries.reduce((sum, entry) => sum + entry.value, 0);
+  const remainder = value.final - listed;
+  if (remainder !== 0) {
+    const label = entries.length === 0 ? '调整值' : '其他修正';
+    entries.push({ sourceId: 'bonus.other', label, value: remainder });
+  }
+  return entries;
 }
 
 /** 生物/物件的通用读取：物件没有能力值，调用方需先 isCreature。 */

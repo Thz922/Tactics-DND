@@ -1,0 +1,52 @@
+{
+  "kind": "item",
+  "schemaVersion": 9,
+  "id": "dnd_5e.item.pike",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Pike",
+  "description": "SRD 5.2.1 weapon: Pike.",
+  "category": "weapon",
+  "rarity": "common",
+  "cost": {
+    "amount": 5,
+    "unit": "gp"
+  },
+  "weight": 18,
+  "tags": [
+    "weapon",
+    "martial",
+    "melee",
+    "two-handed",
+    "heavy",
+    "reach"
+  ],
+  "equip": {
+    "slots": [
+      "mainHand",
+      "offHand"
+    ],
+    "hands": 2
+  },
+  "weapon": {
+    "kind": "melee",
+    "category": "martial",
+    "ability": "str",
+    "damage": {
+      "dice": "1d10",
+      "type": "piercing"
+    },
+    "rangeFt": 10,
+    "magicBonus": 0,
+    "properties": [
+      "two-handed",
+      "heavy",
+      "reach"
+    ]
+  },
+  "armor": null,
+  "shield": null,
+  "modifiers": [],
+  "effects": [],
+  "uses": null
+}

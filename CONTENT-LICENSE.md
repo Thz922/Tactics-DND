@@ -25,6 +25,7 @@ changes, and distribute your contributions under the same license.
   Chinese translations and JSON adaptations): licensed under CC-BY-4.0, see
   [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). CC-BY-4.0 permits
   commercial use and cannot be restricted to non-commercial use.
-- **Placeholder SVG assets** in `packs/builtin/dnd_5e/assets/`: released as
-  CC0.
+- **SVG assets** in `packs/builtin/dnd_5e/assets/` (placeholder and original
+  map/character art): released as CC0; see
+  [assets/README.md](packs/builtin/dnd_5e/assets/README.md).
 - **Third-party content and assets**: governed by their respective notices.

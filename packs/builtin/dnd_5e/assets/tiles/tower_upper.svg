@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" shape-rendering="crispEdges">
+  <title>Two-Story Tower: Upper Gallery Planks</title>
+  <rect width="64" height="64" fill="#5a3a22"/>
+  <!-- Four horizontal planks with staggered joints; tile repeats seamlessly. -->
+  <rect x="0" y="0" width="64" height="16" fill="#90633d"/>
+  <rect x="0" y="16" width="64" height="16" fill="#855a36"/>
+  <rect x="0" y="32" width="64" height="16" fill="#94663f"/>
+  <rect x="0" y="48" width="64" height="16" fill="#885d38"/>
+  <!-- Dark plank seams and light upper lip. -->
+  <rect x="0" y="0" width="64" height="2" fill="#5a3a22"/>
+  <rect x="0" y="2" width="64" height="1" fill="#a97a4c"/>
+  <rect x="0" y="16" width="64" height="2" fill="#55351f"/>
+  <rect x="0" y="18" width="64" height="1" fill="#9f7046"/>
+  <rect x="0" y="32" width="64" height="2" fill="#5a3a22"/>
+  <rect x="0" y="34" width="64" height="1" fill="#ad7d4e"/>
+  <rect x="0" y="48" width="64" height="2" fill="#55351f"/>
+  <rect x="0" y="50" width="64" height="1" fill="#a17348"/>
+  <!-- Staggered end joints. -->
+  <rect x="22" y="2" width="2" height="14" fill="#5a3a22"/>
+  <rect x="54" y="18" width="2" height="14" fill="#55351f"/>
+  <rect x="10" y="34" width="2" height="14" fill="#5a3a22"/>
+  <rect x="40" y="50" width="2" height="14" fill="#55351f"/>
+  <!-- Iron nails. -->
+  <rect x="19" y="5" width="2" height="2" fill="#3c342e"/>
+  <rect x="25" y="5" width="2" height="2" fill="#3c342e"/>
+  <rect x="51" y="21" width="2" height="2" fill="#3c342e"/>
+  <rect x="57" y="21" width="2" height="2" fill="#3c342e"/>
+  <rect x="7" y="37" width="2" height="2" fill="#3c342e"/>
+  <rect x="13" y="37" width="2" height="2" fill="#3c342e"/>
+  <rect x="37" y="53" width="2" height="2" fill="#3c342e"/>
+  <rect x="43" y="53" width="2" height="2" fill="#3c342e"/>
+  <!-- Wood grain: short dark strokes and warm highlights. -->
+  <rect x="4" y="7" width="9" height="1" fill="#7a502e"/>
+  <rect x="36" y="10" width="12" height="1" fill="#7a502e"/>
+  <rect x="58" y="6" width="4" height="1" fill="#b48555"/>
+  <rect x="2" y="23" width="13" height="1" fill="#704829"/>
+  <rect x="28" y="27" width="10" height="1" fill="#704829"/>
+  <rect x="46" y="25" width="7" height="1" fill="#b08052"/>
+  <rect x="16" y="39" width="11" height="1" fill="#7e5431"/>
+  <rect x="50" y="43" width="10" height="1" fill="#7e5431"/>
+  <rect x="34" y="41" width="6" height="1" fill="#b98958"/>
+  <rect x="2" y="55" width="9" height="1" fill="#754d2c"/>
+  <rect x="22" y="59" width="12" height="1" fill="#754d2c"/>
+  <rect x="48" y="57" width="8" height="1" fill="#b28253"/>
+  <rect x="26" y="12" width="3" height="1" fill="#a6784b"/>
+  <rect x="44" y="30" width="3" height="1" fill="#a6784b"/>
+  <rect x="18" y="46" width="3" height="1" fill="#ab7c4e"/>
+  <rect x="60" y="60" width="2" height="1" fill="#9f7046"/>
+</svg>

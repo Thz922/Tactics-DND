@@ -1,6 +1,6 @@
 {
   "kind": "effect",
-  "schemaVersion": 8,
+  "schemaVersion": 9,
   "id": "dnd_5e.effect.flaming_on_hit",
   "version": 2,
   "ruleset": "2024",

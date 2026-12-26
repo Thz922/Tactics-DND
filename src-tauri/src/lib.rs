@@ -191,28 +191,75 @@ fn resolve_data_dir() -> PathBuf {
     base.join("com.tactical5e.dev")
 }
 
+fn pack_dir_for(resource_root: &Path) -> PathBuf {
+    if let Ok(value) = std::env::var("TACTICS_DND_PACK_DIR") {
+        let trimmed = value.trim();
+        if !trimmed.is_empty() {
+            return PathBuf::from(trimmed);
+        }
+    }
+    resource_root.join("packs").join("builtin").join("dnd_5e")
+}
+
+fn is_source_tree_run(root: &Path) -> bool {
+    let Ok(root) = root.canonicalize() else {
+        return false;
+    };
+    let Ok(exe) = std::env::current_exe().and_then(|path| path.canonicalize()) else {
+        return false;
+    };
+    exe.starts_with(root.join("src-tauri").join("target"))
+}
+
 fn engine_command(app: &tauri::AppHandle) -> Result<Command, String> {
-    if cfg!(debug_assertions) {
-        let root = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .parent()
-            .map(Path::to_path_buf)
-            .unwrap_or_else(|| PathBuf::from("."));
+    let manifest_root = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .map(Path::to_path_buf)
+        .unwrap_or_else(|| PathBuf::from("."));
+    if is_source_tree_run(&manifest_root) {
+        let root = manifest_root;
+        let pack_dir = pack_dir_for(&root);
+        if !pack_dir.join("pack.json").exists() {
+            return Err(format!("未找到外置资源包：{}", pack_dir.display()));
+        }
         let mut command = Command::new("node");
-        command.current_dir(root).arg("engine/main.ts");
+        command.current_dir(&root).arg("engine/main.ts");
+        command.arg("--pack-dir").arg(pack_dir);
         Ok(command)
     } else {
-        let executable = app
+        let resource_dir = app
             .path()
             .resource_dir()
-            .map(|dir| dir.join("engine.exe"))
-            .unwrap_or_else(|_| PathBuf::from("engine.exe"));
-        if !executable.exists() {
+            .map_err(|error| format!("无法定位应用资源目录：{error}"))?;
+        let pack_dir = pack_dir_for(&resource_dir);
+        if !pack_dir.join("pack.json").exists() {
             return Err(format!(
-                "未找到打包的引擎：{}（SEA 打包尚未完成）",
-                executable.display()
+                "未找到外置资源包：{}（请确认 packs/builtin/dnd_5e 随应用一同安装）",
+                pack_dir.display()
             ));
         }
-        Ok(Command::new(executable))
+        // 优先使用单文件 SEA 引擎；否则使用外置 Node 运行时 + main.cjs sidecar。
+        let standalone = resource_dir.join("engine.exe");
+        let mut command = if standalone.exists() {
+            Command::new(standalone)
+        } else {
+            let engine_dir = resource_dir.join("engine");
+            let runtime = engine_dir.join("engine.exe");
+            let script = engine_dir.join("main.cjs");
+            if !runtime.exists() || !script.exists() {
+                return Err(format!(
+                    "未找到打包的引擎：{} 或 {}",
+                    runtime.display(),
+                    script.display()
+                ));
+            }
+            let mut command = Command::new(runtime);
+            command.current_dir(&engine_dir);
+            command.arg("main.cjs");
+            command
+        };
+        command.arg("--pack-dir").arg(pack_dir);
+        Ok(command)
     }
 }
 

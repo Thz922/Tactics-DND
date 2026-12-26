@@ -1,0 +1,74 @@
+{
+  "kind": "unit",
+  "schemaVersion": 9,
+  "id": "dnd_5e.unit.dire_wolf",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Dire Wolf",
+  "description": "SRD 5.2.1 base stat block for Dire Wolf (fields representable by the current unit schema; unsupported traits and special actions are omitted).",
+  "size": "large",
+  "creatureType": "beast",
+  "tags": [],
+  "abilities": {
+    "str": 17,
+    "dex": 15,
+    "con": 15,
+    "int": 3,
+    "wis": 12,
+    "cha": 7
+  },
+  "challenge": {
+    "rating": 1,
+    "xp": 200
+  },
+  "proficiencyOverride": null,
+  "baseMaxHp": 22,
+  "defenses": {
+    "naturalAc": 14,
+    "resistances": [],
+    "immunities": [],
+    "vulnerabilities": [],
+    "damageThreshold": null
+  },
+  "speed": {
+    "walk": 50,
+    "fly": 0,
+    "swim": 0,
+    "climb": 0,
+    "burrow": 0,
+    "hover": false
+  },
+  "senses": [
+    {
+      "kind": "darkvision",
+      "rangeFt": 60
+    }
+  ],
+  "languages": [],
+  "saveProficiencies": [],
+  "skillProficiencies": [
+    {
+      "skill": "perception",
+      "proficient": true,
+      "expertise": true
+    },
+    {
+      "skill": "stealth",
+      "proficient": true,
+      "expertise": false
+    }
+  ],
+  "armorProficiencies": [],
+  "weaponProficiencies": [
+    "simple",
+    "martial"
+  ],
+  "equipment": [
+    {
+      "slot": "mainHand",
+      "itemId": "dnd_5e.item.dire_wolf_bite"
+    }
+  ],
+  "actions": [],
+  "spellcasting": null
+}

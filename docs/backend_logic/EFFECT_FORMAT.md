@@ -14,7 +14,7 @@ EffectInstance = { id, effectId, sourceId, modifiers[] }
 | 名称 | 接收数值 | 简要职责 |
 |---|---|---|
 | `kind` | `"effect"` | 实体种类 |
-| `schemaVersion` | 整数 `8` | 与 pack 一致 |
+| `schemaVersion` | 整数 `9` | 与 pack 一致 |
 | `id` | `<packId>.effect.<snake_case>` | 内容 id |
 | `version` | 正整数 | 内容修改版本 |
 | `ruleset` | `"2014" \| "2024"` | 规则集 |
@@ -55,6 +55,10 @@ EffectInstance = { id, effectId, sourceId, modifiers[] }
 | `damage` | `{ op:"damage", target: ValueExpr, parts: [{ damageType: string, amount: AmountExpr }] }`，`parts` 1–16 段 | 依次对目标结算每段伤害并产生 `DamageDealt` |
 | `heal` | `{ op:"heal", target: ValueExpr, amount: AmountExpr }` | 对目标治疗并产生 `HealingDone` |
 | `forEach` | `{ op:"forEach", over: ValueExpr, as: "^[a-z][a-z0-9_]*$", max: 1..64, actions: Action[] }` | 按列表顺序循环执行动作，变量用 `$<as>` 引用 |
+| `applyCondition` / `changeConditionLevel` / `removeCondition` | 见 [DATA_FORMAT.md](../data_format/DATA_FORMAT.md) 动作 op | 施加/改级/移除状态效果；规则见 [CONDITION_FORMAT.md](CONDITION_FORMAT.md) |
+| `createAreaEffect` / `moveAreaEffect` / `removeAreaEffect` | 见 [DATA_FORMAT.md](../data_format/DATA_FORMAT.md) 动作 op | 创建/移动/移除区域效果云；规则见 [AREA_EFFECT_FORMAT.md](AREA_EFFECT_FORMAT.md) |
+| `pushUnit` | `{ op:"pushUnit", target, origin, distanceFt }` | 沿远离 origin 方向强制推移，遇障碍停止，发 `Moved{forced:true}` |
+| `damageObject` | `{ op:"damageObject", target, amount, damageType }` | 对地图物件结算伤害（材料/免疫/伤害阈值），发 `ObjectDamaged`/`ObjectDestroyed` |
 
 `AmountExpr` 为受控骰子表达式字符串（`"1d6 + 2"` 等）或整数 ValueExpr；骰子字符串单表达式最多 16 项、单骰最多 100 个、总骰子最多 200、面数 2–1000。`forEach.over` 接受 ValueExpr；在 Effect 区域上下文中通常为 `{ "ref": "$area.units" }`。
 
@@ -68,26 +72,29 @@ EffectInstance = { id, effectId, sourceId, modifiers[] }
 
 | 名称 | 接收数值 | 简要职责 |
 |---|---|---|
-| `shape` | `point \| sphere \| cube \| cone` | 区域形状 |
-| `origin` | `{ kind:"unit", unit:{ref} }` / `{ kind:"cell", cell:{x,y,z?} }` / `{ kind:"selected", selected:{ref} }` | POI 来源 |
+| `shape` | `point \| sphere \| cube \| cone \| line \| cylinder \| emanation` | 区域形状 |
+| `origin` | `{ kind:"self" }` / `{ kind:"unit", unit:{ref} }` / `{ kind:"cell", cell:{x,y,z?} }` / `{ kind:"selected", selected:{ref} }` | POI 来源；`self` 为施法者自身 |
 | `affects` | `all \| allies \| enemies` | 受影响阵营筛选 |
 | `rangeFt` | 0–300 且为 5 的倍数；仅 `origin.kind="selected"` 必填 | 施法者到 POI 射程 |
 | `movesWith` | `none \| unit`（默认 `none`）；`unit` 仅用于 `origin.kind="unit"` | 持久区域是否随单位移动 |
-| `radiusFt` | 正整数 5–150、5 的倍数；仅 `sphere` 必填 | 球体半径 |
-| `metric` | `euclidean \| chebyshev`（默认 `euclidean`）；仅 `sphere` | 球体距离度量 |
+| `radiusFt` | 正整数 5–150、5 的倍数；`sphere`/`cylinder`/`emanation` 必填 | 半径 |
+| `metric` | `euclidean \| chebyshev`（默认 `euclidean`）；`sphere`/`cylinder`/`emanation` | 距离度量 |
 | `sizeFt` | 正整数 5–100、5 的倍数；仅 `cube` 必填 | 立方体边长 |
 | `direction` | `N \| E \| S \| W \| aimed`；仅 `cube` 必填 | 立方体朝向 |
-| `lengthFt` | 正整数 5–150、5 的倍数；仅 `cone` 必填 | 锥形长度 |
-| `axisDeg` | 0–359 整数或 `aimed`/`towardTarget`；仅 `cone` 必填 | 锥形轴线角，0°=北、顺时针 |
+| `lengthFt` | 正整数 5–150（line 至 200）、5 的倍数；`cone`/`line` 必填 | 锥形/直线长度 |
+| `axisDeg` | 0–359 整数或 `aimed`/`towardTarget`；`cone`/`line` 必填 | 轴向角，0°=北、顺时针 |
+| `elevationDeg` | -89..89 整数（可选，默认 0）；`cone`/`line` | 仰角（正值向上） |
 | `spreadDeg` | 1–180 整数；仅 `cone` 必填 | 锥形总散射角，判定用半角 |
-| `includeOrigin` | 布尔（默认 `false`）；仅 `cone` | 是否包含 POI 格 |
+| `includeOrigin` | 布尔（默认 `false`）；`cone`/`line` | 是否包含 POI 格 |
+| `widthFt` | 正整数 5–30、5 的倍数（默认 5）；仅 `line` | 直线区域宽度 |
+| `heightFt` | 正整数 5–200、5 的倍数；仅 `cylinder` | 圆柱高度 |
 
 几何约定：
 
-- POI 为格中心 `(x+0.5, y+0.5)`；`point` 为 1 格并包含 origin；`sphere` 使用格中心距离并按 `metric` 判定；`cube` 从 POI 近面外沿四正向展开（不包含 origin，偶数边长向右侧偏一格）；`cone` 使用格中心欧氏距离 ≤ `lengthFt` 且与轴线夹角 ≤ `spreadDeg/2`，`includeOrigin` 决定是否含 origin。
+- 3D 格点高度取所在层 `elevationFt`；`point` 为 origin 单格；`sphere` 比较 3D 距离（`euclidean`→xyz L2，`chebyshev`→3D Chebyshev）；`cube` 水平从 origin 前方按四正向展开，垂直覆盖 `[originElevationFt, originElevationFt+sizeFt)` 内的层；`cone` 以 origin 为顶点、由 `axisDeg`（水平方位）与 `elevationDeg`（仰角）合成 3D 轴，判定 3D 距离 ≤ `lengthFt` 且与轴夹角 ≤ `spreadDeg/2`，`includeOrigin` 决定是否含 origin 格。
 - `towardTarget` 由 POI 格中心指向触发目标格中心求 0–359 角度；`aimed` 由命令给出 `axisDeg` 或 `direction`。
 - 区域单位：active 生物按 `position` 是否落入足迹筛选，按 unit id 升序去重，最多 64 个；`allies`/`enemies` 依据来源单位与目标 `faction` 比较。区域格数 ≤ 4096。
-- `AreaContext`（`$area`）：`origin`、`cells[]`（y 再 x 升序）、`units[]`、`shape`、`count`、`effectInstanceId`、`direction`、`axisDeg`、`spreadDeg`；仅在 `target: "area"` 的 actions 执行期间可见，不参与 trigger 条件。
+- `AreaContext`（`$area`）：`origin`、`cells[]`（带 z，按 z/y/x 升序）、`units[]`、`shape`、`count`、`effectInstanceId`、`direction`、`axisDeg`、`elevationDeg`、`spreadDeg`；仅在 `target: "area"` 的 actions 执行期间可见，不参与 trigger 条件。
 
 ## 内联、引用与运行时实例
 

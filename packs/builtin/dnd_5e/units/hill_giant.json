@@ -1,0 +1,70 @@
+{
+  "kind": "unit",
+  "schemaVersion": 9,
+  "id": "dnd_5e.unit.hill_giant",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Hill Giant",
+  "description": "SRD 5.2.1 base stat block for Hill Giant (fields representable by the current unit schema; unsupported traits and special actions are omitted).",
+  "size": "huge",
+  "creatureType": "giant",
+  "tags": [],
+  "abilities": {
+    "str": 21,
+    "dex": 8,
+    "con": 19,
+    "int": 5,
+    "wis": 9,
+    "cha": 6
+  },
+  "challenge": {
+    "rating": 5,
+    "xp": 1800
+  },
+  "proficiencyOverride": null,
+  "baseMaxHp": 105,
+  "defenses": {
+    "naturalAc": 13,
+    "resistances": [],
+    "immunities": [],
+    "vulnerabilities": [],
+    "damageThreshold": null
+  },
+  "speed": {
+    "walk": 40,
+    "fly": 0,
+    "swim": 0,
+    "climb": 0,
+    "burrow": 0,
+    "hover": false
+  },
+  "senses": [],
+  "languages": [
+    "giant"
+  ],
+  "saveProficiencies": [],
+  "skillProficiencies": [
+    {
+      "skill": "perception",
+      "proficient": true,
+      "expertise": false
+    }
+  ],
+  "armorProficiencies": [],
+  "weaponProficiencies": [
+    "simple",
+    "martial"
+  ],
+  "equipment": [
+    {
+      "slot": "mainHand",
+      "itemId": "dnd_5e.item.hill_giant_tree_club"
+    },
+    {
+      "slot": "offHand",
+      "itemId": "dnd_5e.item.hill_giant_trash_lob"
+    }
+  ],
+  "actions": [],
+  "spellcasting": null
+}

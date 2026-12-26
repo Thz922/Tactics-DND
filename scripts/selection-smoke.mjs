@@ -28,7 +28,6 @@ function assert(condition, message) {
 const map = {
   id: 'test.map',
   version: 1,
-  layerZ: 1,
   width: 8,
   height: 8,
   tileFt: 5,
@@ -36,7 +35,17 @@ const map = {
   diagonalCorners: 'blocked',
   groundTiles: [],
   wallTiles: [],
-  layer: { z: 1, ground: [], horizontalWalls: [], verticalWalls: [] },
+  layers: [
+    {
+      z: 1,
+      name: null,
+      heightFt: 10,
+      elevationFt: 0,
+      ground: [],
+      horizontalWalls: [],
+      verticalWalls: [],
+    },
+  ],
 };
 const units = [
   { id: 'hero', position: { x: 7, y: 7 }, faction: 'party' },
@@ -52,12 +61,22 @@ const baseContext = {
   axisDeg: null,
 };
 
+const directAim = (x, y) => ({
+  method: 'ranged',
+  requested: { x, y, z: 1 },
+  impact: { x, y, z: 1 },
+  impactEdge: null,
+  blockedBy: null,
+  trajectory: [{ x, y, z: 1 }],
+  targetIds: [],
+});
 const attack = {
   rangeCells: [
     { x: 1, y: 0 },
     { x: 1, y: 1 },
   ],
   targets: ['goblin'],
+  aims: [directAim(1, 0), directAim(1, 1)],
 };
 const attackVisuals = buildSelectionVisuals({ kind: 'attack', option: attack }, baseContext);
 assert(
@@ -74,6 +93,100 @@ assert(
     (group) => group.tone === 'hostile' && group.unitIds.includes('goblin'),
   ),
   'attack targets should be red hostile units',
+);
+
+const aimedAttack = {
+  ...attack,
+  aims: [
+    {
+      method: 'ranged',
+      requested: { x: 3, y: 2, z: 1 },
+      impact: { x: 3, y: 1, z: 1 },
+      impactEdge: { axis: 'horizontal', x: 3, y: 2 },
+      blockedBy: { kind: 'wall', cell: null, edge: { axis: 'horizontal', x: 3, y: 2 } },
+      trajectory: [{ x: 3, y: 1, z: 1 }],
+      targetIds: [],
+    },
+  ],
+};
+const aimedVisuals = buildSelectionVisuals(
+  { kind: 'attack', option: aimedAttack },
+  { ...baseContext, selectedAim: { x: 3, y: 2, z: 1 } },
+);
+assert(
+  aimedVisuals.aims?.length === 1 &&
+    aimedVisuals.aims[0].selected &&
+    aimedVisuals.aims[0].requested.x === 3 &&
+    aimedVisuals.aims[0].requested.y === 2 &&
+    aimedVisuals.aims[0].impact.y === 1 &&
+    aimedVisuals.aims[0].blockedBy.kind === 'wall' &&
+    aimedVisuals.aims[0].impactEdge.axis === 'horizontal',
+  'selected attack aim projection carries requested/impact/blockedBy/impactEdge',
+);
+
+
+// 战争迷雾：完全实时可见且直达的格保持实线；部分可见/记忆/未探索格与落点修正格为虚线黄框。
+const fogView = {
+  cells: [
+    { x: 1, y: 0, z: 1, state: 'visible', coverage: 1 },
+    { x: 1, y: 1, z: 1, state: 'visible', coverage: 0.5 },
+    { x: 3, y: 2, z: 1, state: 'remembered', coverage: 0 },
+  ],
+  units: [
+    { unitId: 'hero', knowledge: 'visible', profile: { position: { x: 7, y: 7, z: 1 } } },
+    { unitId: 'goblin', knowledge: 'remembered', profile: { position: { x: 3, y: 2, z: 1 } } },
+  ],
+  objects: [],
+  knownInitiative: ['hero', 'goblin'],
+  revealedInitiative: ['goblin'],
+};
+const foggedAttackVisuals = buildSelectionVisuals(
+  { kind: 'attack', option: attack },
+  { ...baseContext, fog: fogView, fullVision: false },
+);
+const certainCells = foggedAttackVisuals.cells.find((group) => group.tone === 'selectable')?.cells ?? [];
+const uncertainCells = foggedAttackVisuals.cells.find((group) => group.tone === 'uncertain')?.cells ?? [];
+assert(
+  certainCells.length === 1 && certainCells[0].x === 1 && certainCells[0].y === 0,
+  'fully visible direct cell stays solid yellow',
+);
+assert(
+  uncertainCells.length === 1 && uncertainCells[0].x === 1 && uncertainCells[0].y === 1,
+  'partially visible cell is marked uncertain (dashed yellow)',
+);
+assert(
+  !foggedAttackVisuals.units.some((group) => group.unitIds.includes('goblin')),
+  'remembered/hidden enemy target is not marked as live hostile under fog',
+);
+const concealedVisuals = buildSelectionVisuals(
+  { kind: 'attack', option: aimedAttack },
+  {
+    ...baseContext,
+    fog: fogView,
+    fullVision: false,
+    selectedAim: { x: 3, y: 2, z: 1 },
+  },
+);
+assert(
+  concealedVisuals.aims?.[0].impact.x === 3 &&
+    concealedVisuals.aims[0].impact.y === 2 &&
+    concealedVisuals.aims[0].blockedBy === null &&
+    concealedVisuals.aims[0].trajectory.length === 0,
+  'hidden aim preview is redacted to requested cell under fog',
+);
+const revealedAimVisuals = buildSelectionVisuals(
+  { kind: 'attack', option: aimedAttack },
+  {
+    ...baseContext,
+    fog: fogView,
+    fullVision: true,
+    selectedAim: { x: 3, y: 2, z: 1 },
+  },
+);
+assert(
+  revealedAimVisuals.aims?.[0].impact.y === 1 &&
+    revealedAimVisuals.aims[0].blockedBy.kind === 'wall',
+  'full vision keeps corrected aim preview',
 );
 
 const singleHarm = {
@@ -254,8 +367,8 @@ const expectedCone = resolveAreaCells(
     spreadDeg: 53,
     includeOrigin: false,
   },
-  { width: map.width, height: map.height, tileFt: map.tileFt, layerZ: map.layerZ },
-  { x: 0, y: 0, z: map.layerZ },
+  { width: map.width, height: map.height, tileFt: map.tileFt, layers: map.layers.map((l) => ({ z: l.z, elevationFt: l.elevationFt, heightFt: l.heightFt })) },
+  { x: 0, y: 0, z: 1 },
 );
 assert(expectedCone.ok, 'reference cone geometry resolves');
 const coneCells =

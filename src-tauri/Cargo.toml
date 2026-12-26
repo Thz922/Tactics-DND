@@ -1,17 +1,17 @@
 [package]
-name = "app"
-version = "0.1.0"
-description = "A Tauri App"
-authors = ["you"]
+name = "TacticsDND"
+version = "0.0.1"
+description = "TacticsDND desktop shell"
+authors = ["Tactics DND"]
 license = "MIT"
-repository = ""
+repository = "https://github.com/Thz922/Tactics-DND"
 edition = "2024"
 rust-version = "1.92"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
 [lib]
-name = "app_lib"
+name = "tactics_dnd_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

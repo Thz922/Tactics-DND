@@ -1,0 +1,66 @@
+{
+  "kind": "unit",
+  "schemaVersion": 9,
+  "id": "dnd_5e.unit.kobold_warrior",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Kobold Warrior",
+  "description": "SRD 5.2.1 base stat block for Kobold Warrior (fields representable by the current unit schema; unsupported traits and special actions are omitted).",
+  "size": "small",
+  "creatureType": "dragon",
+  "tags": [],
+  "abilities": {
+    "str": 7,
+    "dex": 15,
+    "con": 9,
+    "int": 8,
+    "wis": 7,
+    "cha": 8
+  },
+  "challenge": {
+    "rating": 0.125,
+    "xp": 25
+  },
+  "proficiencyOverride": null,
+  "baseMaxHp": 7,
+  "defenses": {
+    "naturalAc": 14,
+    "resistances": [],
+    "immunities": [],
+    "vulnerabilities": [],
+    "damageThreshold": null
+  },
+  "speed": {
+    "walk": 30,
+    "fly": 0,
+    "swim": 0,
+    "climb": 0,
+    "burrow": 0,
+    "hover": false
+  },
+  "senses": [
+    {
+      "kind": "darkvision",
+      "rangeFt": 60
+    }
+  ],
+  "languages": [
+    "common",
+    "draconic"
+  ],
+  "saveProficiencies": [],
+  "skillProficiencies": [],
+  "armorProficiencies": [],
+  "weaponProficiencies": [
+    "simple",
+    "martial"
+  ],
+  "equipment": [
+    {
+      "slot": "mainHand",
+      "itemId": "dnd_5e.item.dagger"
+    }
+  ],
+  "actions": [],
+  "spellcasting": null
+}

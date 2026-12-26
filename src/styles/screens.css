@@ -1373,6 +1373,105 @@
   min-height: 0;
 }
 
+.battle-left-shell {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+}
+
+.battle-left-shell .battle-left {
+  flex: 1;
+}
+
+.layer-selector {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  pointer-events: none;
+}
+
+.layer-selector-title {
+  pointer-events: auto;
+  padding: 2px 5px;
+  border: 1px solid var(--gold-dark);
+  background: rgba(18, 13, 9, 0.88);
+  color: var(--gold-light);
+  font-family: var(--font-pixel);
+  font-size: 9px;
+  letter-spacing: 0.08em;
+}
+
+.layer-rail {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 46px;
+  padding: 4px;
+  border: 2px solid var(--gold-dark);
+  background:
+    linear-gradient(180deg, rgba(36, 27, 19, 0.96), rgba(18, 13, 9, 0.96));
+  box-shadow: inset 0 0 0 1px rgba(240, 217, 138, 0.12), 2px 2px 0 rgba(0, 0, 0, 0.45);
+  touch-action: none;
+  user-select: none;
+}
+
+.layer-stop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  width: 100%;
+  min-height: 28px;
+  padding: 3px 2px;
+  border: 2px solid transparent;
+  background: rgba(45, 33, 24, 0.78);
+  color: #c9b998;
+  font-family: var(--font-pixel);
+  font-size: 9px;
+  line-height: 1.15;
+  cursor: pointer;
+}
+
+.layer-stop:hover {
+  border-color: rgba(201, 162, 58, 0.55);
+  color: var(--gold-light);
+}
+
+.layer-stop.is-unit-layer {
+  border-color: #7fb3ff;
+  box-shadow: inset 0 0 0 1px rgba(127, 179, 255, 0.45), 0 0 0 1px rgba(127, 179, 255, 0.35);
+}
+
+.layer-stop.is-focused {
+  border-color: var(--gold-light);
+  background: var(--gold-dark);
+  color: #1d150f;
+  box-shadow: inset 0 0 0 1px rgba(255, 244, 200, 0.45);
+}
+
+.layer-stop.is-focused.is-unit-layer {
+  border-color: #7fb3ff;
+}
+
+.layer-stop-z {
+  font-weight: 700;
+}
+
+.layer-stop-name {
+  max-width: 36px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.8;
+}
+
 .battle-left .battle-column-content {
   display: flex;
   flex-direction: column;
@@ -1438,6 +1537,11 @@
   font-family: var(--font-pixel);
   font-size: 11px;
   pointer-events: none;
+}
+
+.layer-selector + .board-hint {
+  left: 68px;
+  max-width: calc(100% - 76px);
 }
 
 .battle-overlay {
@@ -1867,24 +1971,46 @@
   gap: 6px;
 }
 
-.weapon-card {
+.weapon-card,
+.spell-card {
   padding: 7px 8px;
   border: 1px solid #4a3a28;
   border-left: 3px solid var(--gold-dark);
   background: var(--wood-dark);
 }
 
-.weapon-card-head {
+.weapon-card-head,
+.spell-card-head {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 8px;
 }
 
-.weapon-card-head strong {
+.weapon-card-head strong,
+.spell-card-head strong,
+.spell-card-head h4 {
   font-family: var(--font-pixel);
   font-size: 11px;
   color: var(--gold-light);
+}
+
+.spell-card-head h4 {
+  margin: 0;
+  line-height: 1.35;
+}
+
+.spell-card-sub {
+  margin: 2px 0 0;
+  font-size: 10px;
+  color: #a89573;
+}
+
+.spell-card-desc {
+  margin: 3px 0 0;
+  font-size: 11px;
+  line-height: 1.35;
+  color: #c4b594;
 }
 
 .weapon-attack-bonus {
@@ -1894,29 +2020,39 @@
   white-space: nowrap;
 }
 
-.weapon-stats {
+.weapon-stats,
+.spell-card-stats {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 4px 8px;
   margin: 5px 0 4px;
 }
 
-.weapon-stats div {
+.spell-card-stats {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.weapon-stats div,
+.spell-card-stats div {
   display: flex;
   flex-direction: column;
   gap: 1px;
 }
 
-.weapon-stats dt {
+.weapon-stats dt,
+.spell-card-stats dt {
   font-family: var(--font-pixel);
   font-size: 8px;
   color: #8f816a;
 }
 
-.weapon-stats dd {
+.weapon-stats dd,
+.spell-card-stats dd {
   margin: 0;
   font-size: 11px;
   color: var(--parchment);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
 }
 
 .weapon-traits {
@@ -1993,7 +2129,9 @@
 }
 
 .choice-card:hover:not(:disabled) .weapon-card,
-.choice-card:focus-visible .weapon-card {
+.choice-card:focus-visible .weapon-card,
+.choice-card:hover:not(:disabled) .spell-card,
+.choice-card:focus-visible .spell-card {
   border-color: var(--gold);
   background: #2d2218;
 }
@@ -2015,30 +2153,13 @@
 }
 
 .spell-choice-card {
-  padding: 7px 8px;
-  border: 1px solid #4a3a28;
-  border-left: 3px solid var(--gold-dark);
-  background: var(--wood-dark);
+  padding: 0;
+  border: 0;
+  background: none;
 }
 
-.spell-choice-card:hover:not(:disabled),
 .spell-choice-card:focus-visible {
-  border-color: var(--gold);
-  background: #2d2218;
   outline: none;
-}
-
-.spell-choice-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 8px;
-}
-
-.spell-choice-head strong {
-  font-family: var(--font-pixel);
-  font-size: 11px;
-  color: var(--gold-light);
 }
 
 .spell-choice-ring {
@@ -2046,43 +2167,6 @@
   font-size: 9px;
   color: #f0c75e;
   white-space: nowrap;
-}
-
-.spell-choice-sub {
-  font-size: 10px;
-  color: #a89573;
-}
-
-.spell-choice-desc {
-  font-size: 11px;
-  line-height: 1.35;
-  color: #c4b594;
-}
-
-.spell-choice-stats {
-  margin: 2px 0 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.spell-choice-stats div {
-  display: flex;
-  gap: 6px;
-  font-size: 10px;
-}
-
-.spell-choice-stats dt {
-  flex: 0 0 30px;
-  color: #8f816a;
-  font-family: var(--font-pixel);
-  font-size: 9px;
-}
-
-.spell-choice-stats dd {
-  margin: 0;
-  color: var(--parchment);
-  line-height: 1.35;
 }
 
 .spell-detail-constraints {
@@ -2333,6 +2417,10 @@
   color: var(--gold-light);
 }
 
+.spell-detail .spell-card-head h4 {
+  margin: 0;
+}
+
 .spell-target-list {
   display: flex;
   flex-wrap: wrap;
@@ -2567,4 +2655,32 @@
 
 .result-log {
   max-height: 220px;
+}
+
+/* 战争迷雾与实装规则 */
+.rule-reserved-badge.is-active {
+  border-color: var(--accent, #7fa05a);
+  color: #bfe09a;
+}
+
+.fog-blurred-name {
+  filter: blur(3px);
+  opacity: 0.82;
+  user-select: none;
+  letter-spacing: 0.04em;
+}
+
+.equipment-card.is-fogged {
+  background: linear-gradient(135deg, rgba(30, 28, 24, 0.7), rgba(18, 17, 15, 0.6));
+}
+
+.pixel-initiative-row.is-remembered {
+  opacity: 0.64;
+  filter: saturate(0.6);
+}
+
+.unit-inspector--enemy .ability-cell-value,
+.unit-inspector--enemy .ability-mod,
+.unit-inspector--enemy .ability-save {
+  color: var(--gold-light, #d9c58a);
 }

@@ -26,6 +26,7 @@ import {
   waitForEngineReady,
 } from './tauriBridge.ts';
 import { useSettings, type UiSettings } from '../state/settings.ts';
+import { readFogRules, type FogRuleOptions } from '../fog/view.ts';
 import {
   useBattleSession,
   type BattleConnection,
@@ -82,10 +83,14 @@ export interface AppFlow {
   updateSetting: <K extends keyof UiSettings>(key: K, value: UiSettings[K]) => void;
   catalog: EngineCatalog | null;
   catalogLoading: boolean;
+  playerStateLoading: boolean;
+  /** 启动 Loading 遮罩是否可以淡出（目录与玩家状态均已完成加载/失败回退）。 */
+  bootReady: boolean;
   catalogError: string;
   catalogFallback: boolean;
   reloadCatalog: () => void;
   playerState: PlayerState;
+  fogRules: FogRuleOptions;
   menuBusy: boolean;
   menuError: string;
   hostRoom: HostRoom | null;
@@ -128,6 +133,7 @@ export function useAppFlow(): AppFlow {
   const [screen, setScreen] = useState<ScreenId>('menu');
   const [catalog, setCatalog] = useState<EngineCatalog | null>(null);
   const [catalogLoading, setCatalogLoading] = useState(true);
+  const [playerStateLoading, setPlayerStateLoading] = useState(true);
   const [catalogError, setCatalogError] = useState('');
   const [catalogFallback, setCatalogFallback] = useState(false);
   const [playerState, setPlayerState] = useState<PlayerState>(() => defaultPlayerState());
@@ -140,7 +146,10 @@ export function useAppFlow(): AppFlow {
   const transitionSeq = useRef(0);
   const resultTransitionSeq = useRef(0);
   const transitionOriginRef = useRef<TransitionOrigin | null>(null);
-  const { state: session, actions: sessionActions } = useBattleSession(connection);
+  const fogRules = readFogRules(playerState.ruleOptions, '2024');
+  const { state: session, actions: sessionActions } = useBattleSession(connection, {
+    fullVision: fogRules.fullVision,
+  });
 
   const reloadCatalog = useCallback(() => {
     setCatalogLoading(true);
@@ -162,6 +171,7 @@ export function useAppFlow(): AppFlow {
 
   useEffect(() => {
     let cancelled = false;
+    setPlayerStateLoading(true);
     void loadPlayerState()
       .then((state) => {
         if (!cancelled) {
@@ -170,6 +180,11 @@ export function useAppFlow(): AppFlow {
       })
       .catch(() => {
         // 后端不可用时保留默认状态。
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setPlayerStateLoading(false);
+        }
       });
     return () => {
       cancelled = true;
@@ -698,6 +713,7 @@ export function useAppFlow(): AppFlow {
 
   const resultContentVisible =
     !resultTransition || resultTransition.stage === 'revealing';
+  const bootReady = !catalogLoading && !playerStateLoading;
 
   return {
     screen,
@@ -705,10 +721,13 @@ export function useAppFlow(): AppFlow {
     updateSetting,
     catalog,
     catalogLoading,
+    playerStateLoading,
+    bootReady,
     catalogError,
     catalogFallback,
     reloadCatalog,
     playerState,
+    fogRules,
     menuBusy,
     menuError,
     hostRoom,

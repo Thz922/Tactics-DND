@@ -14,14 +14,14 @@ export function WeaponSelectPanel({ options, onSelect, onHover }: Props) {
   return (
     <div className="choice-select-panel" data-testid="weapon-select-panel">
       <p className="choice-select-hint">
-        选择本次攻击使用的武器；确认后返回“选中对象”并在地图上选择目标（Esc 取消）。
+        选择本次攻击使用的武器；确认后返回“选中对象”，在棋盘淡黄范围内点击任意格点作为请求落点（Esc 取消）。
       </p>
       {options.length === 0 ? (
         <p className="pixel-muted small">当前没有可用的攻击动作。</p>
       ) : null}
       <div className="choice-card-list">
         {options.map((option) => {
-          const usable = option.available && option.targets.length > 0;
+          const usable = option.available && option.aims.length > 0;
           const preview: ChoicePreview = {
             kind: 'attack',
             actionId: option.actionId,

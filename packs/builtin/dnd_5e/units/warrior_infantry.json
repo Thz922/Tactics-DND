@@ -1,0 +1,60 @@
+{
+  "kind": "unit",
+  "schemaVersion": 9,
+  "id": "dnd_5e.unit.warrior_infantry",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Warrior Infantry",
+  "description": "SRD 5.2.1 base stat block for Warrior Infantry (fields representable by the current unit schema; unsupported traits and special actions are omitted).",
+  "size": "medium",
+  "creatureType": "humanoid",
+  "tags": [],
+  "abilities": {
+    "str": 13,
+    "dex": 11,
+    "con": 11,
+    "int": 8,
+    "wis": 11,
+    "cha": 8
+  },
+  "challenge": {
+    "rating": 0.125,
+    "xp": 25
+  },
+  "proficiencyOverride": null,
+  "baseMaxHp": 9,
+  "defenses": {
+    "naturalAc": 13,
+    "resistances": [],
+    "immunities": [],
+    "vulnerabilities": [],
+    "damageThreshold": null
+  },
+  "speed": {
+    "walk": 30,
+    "fly": 0,
+    "swim": 0,
+    "climb": 0,
+    "burrow": 0,
+    "hover": false
+  },
+  "senses": [],
+  "languages": [
+    "common"
+  ],
+  "saveProficiencies": [],
+  "skillProficiencies": [],
+  "armorProficiencies": [],
+  "weaponProficiencies": [
+    "simple",
+    "martial"
+  ],
+  "equipment": [
+    {
+      "slot": "mainHand",
+      "itemId": "dnd_5e.item.spear"
+    }
+  ],
+  "actions": [],
+  "spellcasting": null
+}

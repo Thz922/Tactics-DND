@@ -72,7 +72,7 @@ export const CatalogRulesetSchema = z
   .object({
     id: RulesetSchema,
     label: z.string().min(1),
-    rulesVersion: z.number().int().positive(),
+    rulesVersion: z.number().int().nonnegative(),
     scenarioVersion: z.number().int().positive(),
   })
   .strict();

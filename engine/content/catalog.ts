@@ -14,10 +14,21 @@ import {
 } from '../../shared/ruleset.ts';
 import type { PackContent } from './pack-content.ts';
 
-function authorOf(campaignPresentation: Record<string, unknown> | undefined, content: PackContent): string {
-  const explicit = campaignPresentation?.author;
-  if (typeof explicit === 'string' && explicit.trim().length > 0) {
-    return explicit.trim();
+function authorOf(
+  campaign: {
+    author?: string;
+    presentation?: Record<string, unknown>;
+  },
+  content: PackContent,
+): string {
+  const explicit = campaign.author?.trim();
+  if (explicit) {
+    return explicit;
+  }
+  // 兼容旧包：presentation.author 仍可作为回退。
+  const legacy = campaign.presentation?.author;
+  if (typeof legacy === 'string' && legacy.trim().length > 0) {
+    return legacy.trim();
   }
   return content.pack.authors.join(', ');
 }
@@ -88,7 +99,7 @@ export function buildEngineCatalog(content: PackContent): EngineCatalog {
       id: campaign.id,
       name: campaign.name,
       description: campaign.description ?? '',
-      author: authorOf(campaign.presentation, content),
+      author: authorOf(campaign, content),
       ruleset: campaign.ruleset ?? RULESET,
       tags: [...(campaign.tags ?? [])],
       map: {

@@ -1,0 +1,74 @@
+{
+  "kind": "unit",
+  "schemaVersion": 9,
+  "id": "dnd_5e.unit.goblin_minion",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Goblin Minion",
+  "description": "SRD 5.2.1 base stat block for Goblin Minion (fields representable by the current unit schema; unsupported traits and special actions are omitted).",
+  "size": "small",
+  "creatureType": "fey",
+  "tags": [
+    "goblinoid"
+  ],
+  "abilities": {
+    "str": 8,
+    "dex": 15,
+    "con": 10,
+    "int": 10,
+    "wis": 8,
+    "cha": 8
+  },
+  "challenge": {
+    "rating": 0.125,
+    "xp": 25
+  },
+  "proficiencyOverride": null,
+  "baseMaxHp": 7,
+  "defenses": {
+    "naturalAc": 12,
+    "resistances": [],
+    "immunities": [],
+    "vulnerabilities": [],
+    "damageThreshold": null
+  },
+  "speed": {
+    "walk": 30,
+    "fly": 0,
+    "swim": 0,
+    "climb": 0,
+    "burrow": 0,
+    "hover": false
+  },
+  "senses": [
+    {
+      "kind": "darkvision",
+      "rangeFt": 60
+    }
+  ],
+  "languages": [
+    "common",
+    "goblin"
+  ],
+  "saveProficiencies": [],
+  "skillProficiencies": [
+    {
+      "skill": "stealth",
+      "proficient": true,
+      "expertise": true
+    }
+  ],
+  "armorProficiencies": [],
+  "weaponProficiencies": [
+    "simple",
+    "martial"
+  ],
+  "equipment": [
+    {
+      "slot": "mainHand",
+      "itemId": "dnd_5e.item.dagger"
+    }
+  ],
+  "actions": [],
+  "spellcasting": null
+}

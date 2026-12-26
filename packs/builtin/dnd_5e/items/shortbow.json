@@ -1,0 +1,49 @@
+{
+  "kind": "item",
+  "schemaVersion": 9,
+  "id": "dnd_5e.item.shortbow",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Shortbow",
+  "description": "SRD 5.2.1 weapon: Shortbow.",
+  "category": "weapon",
+  "rarity": "common",
+  "cost": {
+    "amount": 25,
+    "unit": "gp"
+  },
+  "weight": 2,
+  "tags": [
+    "weapon",
+    "simple",
+    "ranged",
+    "two-handed"
+  ],
+  "equip": {
+    "slots": [
+      "mainHand",
+      "offHand"
+    ],
+    "hands": 2
+  },
+  "weapon": {
+    "kind": "ranged",
+    "category": "simple",
+    "ability": "dex",
+    "damage": {
+      "dice": "1d6",
+      "type": "piercing"
+    },
+    "rangeFt": 80,
+    "magicBonus": 0,
+    "properties": [
+      "two-handed"
+    ],
+    "longRangeFt": 320
+  },
+  "armor": null,
+  "shield": null,
+  "modifiers": [],
+  "effects": [],
+  "uses": null
+}

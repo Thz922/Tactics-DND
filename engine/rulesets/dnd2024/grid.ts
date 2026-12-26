@@ -1,9 +1,16 @@
-import type { CreatureState, GameState, Position, UnitState } from '../../../shared/state.ts';
+import type {
+  CreatureState,
+  GameState,
+  MovedPortalTraversal,
+  Position,
+  UnitState,
+} from '../../../shared/state.ts';
 import {
   layerOf,
   placementOf,
   type CompiledLayer,
   type CompiledMap,
+  type CompiledPortal,
   type MapRegistry,
   type PlacementEdge,
 } from '../../core/map/contract.ts';
@@ -12,7 +19,17 @@ export const FEET_PER_SQUARE = 5;
 
 export interface GridLocation {
   map: CompiledMap;
-  layer: CompiledLayer;
+}
+
+export interface PathResult {
+  path: Position[];
+  costFt: number;
+  portals: MovedPortalTraversal[];
+}
+
+/** 统一读取 z（兼容旧测试/旧数据中缺省 z）。 */
+export function zOf(position: { z?: number }): number {
+  return position.z ?? 1;
 }
 
 /** 8 向邻居，顺序固定，保证寻路结果可复现。 */
@@ -27,18 +44,13 @@ const DIRECTIONS: readonly { dx: number; dy: number }[] = [
   { dx: -1, dy: -1 },
 ];
 
-export interface PathResult {
-  path: Position[];
-  costFt: number;
-}
-
-/** 2024 规则：对角线按平直计费（Chebyshev）；默认格宽 5ft，地图可声明 tileFt。 */
+/** 2024 水平平面距离：Chebyshev；忽略 z（用于单层平面步进/传统距离）。 */
 export function distanceFt(a: Position, b: Position, tileFt = FEET_PER_SQUARE): number {
   const step = tileFt > 0 ? tileFt : FEET_PER_SQUARE;
   return Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) * step;
 }
 
-/** 射程在给定格宽下覆盖的格数：正射程向上取整，保证 5ft 触及在 10ft 格图上覆盖相邻格。 */
+/** 射程在给定格宽下覆盖的格数：正射程向上取整。 */
 export function rangeCellsForFt(rangeFt: number, tileFt = FEET_PER_SQUARE): number {
   if (rangeFt <= 0) {
     return 0;
@@ -47,15 +59,56 @@ export function rangeCellsForFt(rangeFt: number, tileFt = FEET_PER_SQUARE): numb
   return Math.ceil(rangeFt / step);
 }
 
-/** 目标是否在射程内（按 Chebyshev 格数；射程向上取整到整格）。 */
+export function layerForZ(map: CompiledMap, z: number): CompiledLayer | undefined {
+  return layerOf(map, z);
+}
+
+export function layerElevationFt(map: CompiledMap, z: number): number {
+  return layerOf(map, z)?.elevationFt ?? 0;
+}
+
+export function chebyshev3DFt(
+  a: Position,
+  b: Position,
+  tileFt: number,
+  map?: CompiledMap,
+): number {
+  const step = tileFt > 0 ? tileFt : FEET_PER_SQUARE;
+  const horizontal = Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) * step;
+  const vertical = map
+    ? Math.abs(layerElevationFt(map, zOf(a)) - layerElevationFt(map, zOf(b)))
+    : 0;
+  return Math.max(horizontal, vertical);
+}
+
+export function euclidean3DFt(
+  a: Position,
+  b: Position,
+  tileFt: number,
+  map?: CompiledMap,
+): number {
+  const step = tileFt > 0 ? tileFt : FEET_PER_SQUARE;
+  const dx = (a.x - b.x) * step;
+  const dy = (a.y - b.y) * step;
+  const dz = map ? layerElevationFt(map, zOf(b)) - layerElevationFt(map, zOf(a)) : 0;
+  return Math.hypot(dx, dy, dz);
+}
+
+/** 普通射程（攻击/单体法术/目标）：3D Chebyshev 格步；保留原射程向上取整到整格规则。 */
 export function withinRangeFt(
   a: Position,
   b: Position,
   rangeFt: number,
   tileFt = FEET_PER_SQUARE,
+  map?: CompiledMap,
 ): boolean {
-  const steps = Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
-  return steps <= rangeCellsForFt(rangeFt, tileFt);
+  const step = tileFt > 0 ? tileFt : FEET_PER_SQUARE;
+  const allowedSteps = rangeCellsForFt(rangeFt, step);
+  const horizontalSteps = Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+  const verticalSteps = map
+    ? Math.abs(layerElevationFt(map, zOf(a)) - layerElevationFt(map, zOf(b))) / step
+    : 0;
+  return Math.max(horizontalSteps, verticalSteps) <= allowedSteps + 1e-9;
 }
 
 /** 当前地图格宽；无地图时回退 5ft。 */
@@ -68,20 +121,16 @@ export function findUnit(state: GameState, unitId: string): UnitState | undefine
   return state.units.find((unit) => unit.id === unitId);
 }
 
-/** 从 GameState.map 解析当前地图与层；id/version 不匹配返回 null。 */
+/** 从 GameState.map 解析当前地图；id/version 不匹配返回 null。 */
 export function locateGrid(state: GameState, maps: MapRegistry): GridLocation | null {
   const map = maps.get(state.map.id);
   if (!map || map.definition.version !== state.map.version) {
     return null;
   }
-  const layer = layerOf(map, state.map.layerZ);
-  if (!layer) {
-    return null;
-  }
-  return { map, layer };
+  return { map };
 }
 
-function inBounds(layer: CompiledLayer, position: Position): boolean {
+function layerInBounds(layer: CompiledLayer, position: Position): boolean {
   return (
     position.x >= 0 &&
     position.y >= 0 &&
@@ -90,23 +139,27 @@ function inBounds(layer: CompiledLayer, position: Position): boolean {
   );
 }
 
+function inBounds(map: CompiledMap, position: Position): boolean {
+  const layer = layerOf(map, zOf(position));
+  return layer !== undefined && layerInBounds(layer, position);
+}
+
 function sameEdge(a: PlacementEdge, b: PlacementEdge): boolean {
   return a.axis === b.axis && a.x === b.x && a.y === b.y;
 }
 
-function groundTileAt(location: GridLocation, position: Position) {
-  const { map, layer } = location;
+function groundTileAt(map: CompiledMap, layer: CompiledLayer, position: Position) {
   const index = layer.ground[position.y * layer.width + position.x] ?? 0;
   return map.groundTiles[index];
 }
 
 function wallBlocksMovement(
-  location: GridLocation,
+  map: CompiledMap,
+  layer: CompiledLayer,
   axis: 'horizontal' | 'vertical',
   x: number,
   y: number,
 ): boolean {
-  const { map, layer } = location;
   if (axis === 'horizontal') {
     if (x < 0 || x >= layer.width || y < 0 || y > layer.height) {
       return true;
@@ -143,15 +196,16 @@ function closedEdgeObjectBlocks(
 
 function edgeBlocked(
   state: GameState,
-  location: GridLocation,
+  map: CompiledMap,
+  layer: CompiledLayer,
   axis: 'horizontal' | 'vertical',
   x: number,
   y: number,
 ): boolean {
-  if (wallBlocksMovement(location, axis, x, y)) {
+  if (wallBlocksMovement(map, layer, axis, x, y)) {
     return true;
   }
-  return closedEdgeObjectBlocks(state, location.layer, { axis, x, y });
+  return closedEdgeObjectBlocks(state, layer, { axis, x, y });
 }
 
 function cellObjectBlocks(
@@ -178,30 +232,33 @@ function unitOccupies(
   position: Position,
   exceptUnitId?: string,
 ): boolean {
+  const z = zOf(position);
   return state.units.some(
     (unit) =>
       unit.status === 'active' &&
       unit.id !== exceptUnitId &&
       unit.position.x === position.x &&
-      unit.position.y === position.y,
+      unit.position.y === position.y &&
+      zOf(unit.position) === z,
   );
 }
 
 /** 不含边墙/物件阻挡的地面可通行性 + 占位。 */
 function cellPassable(
   state: GameState,
-  location: GridLocation,
+  map: CompiledMap,
+  layer: CompiledLayer,
   position: Position,
   exceptUnitId?: string,
 ): boolean {
-  if (!inBounds(location.layer, position)) {
+  if (zOf(position) !== layer.z || !layerInBounds(layer, position)) {
     return false;
   }
-  const tile = groundTileAt(location, position);
+  const tile = groundTileAt(map, layer, position);
   if (!tile || !tile.walkable) {
     return false;
   }
-  if (cellObjectBlocks(state, location.layer, position)) {
+  if (cellObjectBlocks(state, layer, position)) {
     return false;
   }
   if (unitOccupies(state, position, exceptUnitId)) {
@@ -216,7 +273,7 @@ export function isInside(
   maps: MapRegistry,
 ): boolean {
   const location = locateGrid(state, maps);
-  return location !== null && inBounds(location.layer, position);
+  return location !== null && inBounds(location.map, position);
 }
 
 export function isOccupied(
@@ -229,15 +286,20 @@ export function isOccupied(
   if (!location) {
     return true;
   }
+  const layer = layerOf(location.map, zOf(position));
+  if (!layer) {
+    return true;
+  }
   return (
     unitOccupies(state, position, exceptUnitId) ||
-    cellObjectBlocks(state, location.layer, position)
+    cellObjectBlocks(state, layer, position)
   );
 }
 
 function canStep(
   state: GameState,
-  location: GridLocation,
+  map: CompiledMap,
+  layer: CompiledLayer,
   from: Position,
   to: Position,
   moverId: string,
@@ -247,28 +309,28 @@ function canStep(
   if (Math.abs(dx) > 1 || Math.abs(dy) > 1 || (dx === 0 && dy === 0)) {
     return false;
   }
-  if (!cellPassable(state, location, to, moverId)) {
+  if (!cellPassable(state, map, layer, to, moverId)) {
     return false;
   }
   if (dx !== 0 && dy !== 0) {
-    if (location.map.diagonalCorners === 'allowed') {
+    if (map.diagonalCorners === 'allowed') {
       return true;
     }
-    const sideX = { x: from.x + dx, y: from.y };
-    const sideY = { x: from.x, y: from.y + dy };
+    const sideX = { x: from.x + dx, y: from.y, z: layer.z };
+    const sideY = { x: from.x, y: from.y + dy, z: layer.z };
     if (
-      !cellPassable(state, location, sideX, moverId) ||
-      !cellPassable(state, location, sideY, moverId)
+      !cellPassable(state, map, layer, sideX, moverId) ||
+      !cellPassable(state, map, layer, sideY, moverId)
     ) {
       return false;
     }
     const verticalX = dx > 0 ? from.x + 1 : from.x;
     const horizontalY = dy > 0 ? from.y + 1 : from.y;
     if (
-      edgeBlocked(state, location, 'vertical', verticalX, from.y) ||
-      edgeBlocked(state, location, 'vertical', verticalX, to.y) ||
-      edgeBlocked(state, location, 'horizontal', from.x, horizontalY) ||
-      edgeBlocked(state, location, 'horizontal', to.x, horizontalY)
+      edgeBlocked(state, map, layer, 'vertical', verticalX, from.y) ||
+      edgeBlocked(state, map, layer, 'vertical', verticalX, to.y) ||
+      edgeBlocked(state, map, layer, 'horizontal', from.x, horizontalY) ||
+      edgeBlocked(state, map, layer, 'horizontal', to.x, horizontalY)
     ) {
       return false;
     }
@@ -276,94 +338,240 @@ function canStep(
   }
   if (dx !== 0) {
     const verticalX = dx > 0 ? from.x + 1 : from.x;
-    return !edgeBlocked(state, location, 'vertical', verticalX, from.y);
+    return !edgeBlocked(state, map, layer, 'vertical', verticalX, from.y);
   }
   const horizontalY = dy > 0 ? from.y + 1 : from.y;
-  return !edgeBlocked(state, location, 'horizontal', from.x, horizontalY);
+  return !edgeBlocked(state, map, layer, 'horizontal', from.x, horizontalY);
+}
+
+interface HeapItem {
+  index: number;
+  cost: number;
+  turns: number;
+}
+
+class MinHeap {
+  private readonly items: HeapItem[] = [];
+
+  get size(): number {
+    return this.items.length;
+  }
+
+  push(item: HeapItem): void {
+    this.items.push(item);
+    let i = this.items.length - 1;
+    while (i > 0) {
+      const p = (i - 1) >> 1;
+      if (!this.less(this.items[i]!, this.items[p]!)) {
+        break;
+      }
+      [this.items[i], this.items[p]] = [this.items[p]!, this.items[i]!];
+      i = p;
+    }
+  }
+
+  pop(): HeapItem | undefined {
+    const first = this.items[0];
+    const last = this.items.pop();
+    if (this.items.length > 0 && last) {
+      this.items[0] = last;
+      let i = 0;
+      for (;;) {
+        const l = i * 2 + 1;
+        const r = l + 1;
+        let best = i;
+        if (l < this.items.length && this.less(this.items[l]!, this.items[best]!)) {
+          best = l;
+        }
+        if (r < this.items.length && this.less(this.items[r]!, this.items[best]!)) {
+          best = r;
+        }
+        if (best === i) {
+          break;
+        }
+        [this.items[i], this.items[best]] = [this.items[best]!, this.items[i]!];
+        i = best;
+      }
+    }
+    return first;
+  }
+
+  private less(a: HeapItem, b: HeapItem): boolean {
+    return (
+      a.cost < b.cost ||
+      (a.cost === b.cost &&
+        (a.turns < b.turns || (a.turns === b.turns && a.index < b.index)))
+    );
+  }
+}
+
+interface NodeSpace {
+  layers: CompiledLayer[];
+  layerIndex: Map<number, number>;
+  nodes: Array<{ z: number; x: number; y: number }>;
+  indexOf: Map<string, number>;
+  portalsByNode: Map<number, CompiledPortal[]>;
+}
+
+function buildNodeSpace(map: CompiledMap): NodeSpace {
+  const layers = [...map.layers].sort((a, b) => a.z - b.z);
+  const layerIndex = new Map<number, number>();
+  const nodes: Array<{ z: number; x: number; y: number }> = [];
+  const indexOf = new Map<string, number>();
+  layers.forEach((layer, li) => {
+    layerIndex.set(layer.z, li);
+    for (let y = 0; y < layer.height; y += 1) {
+      for (let x = 0; x < layer.width; x += 1) {
+        const index = nodes.length;
+        nodes.push({ z: layer.z, x, y });
+        indexOf.set(`${layer.z},${x},${y}`, index);
+      }
+    }
+  });
+  const portalsByNode = new Map<number, CompiledPortal[]>();
+  for (const portal of map.portals) {
+    const fromIndex = indexOf.get(`${portal.from.z},${portal.from.x},${portal.from.y}`);
+    if (fromIndex === undefined) {
+      continue;
+    }
+    const list = portalsByNode.get(fromIndex) ?? [];
+    list.push(portal);
+    portalsByNode.set(fromIndex, list);
+  }
+  return { layers, layerIndex, nodes, indexOf, portalsByNode };
 }
 
 interface DijkstraResult {
+  space: NodeSpace;
   dist: number[];
+  turns: number[];
   previous: number[];
+  previousPortal: Array<string | null>;
+  startIndex: number;
 }
 
 function runDijkstra(
   state: GameState,
-  location: GridLocation,
+  map: CompiledMap,
   from: Position,
   maxCostFt: number,
   moverId: string,
 ): DijkstraResult {
-  const { layer } = location;
-  const cellCount = layer.width * layer.height;
-  const start = from.y * layer.width + from.x;
-  const dist = new Array<number>(cellCount).fill(Number.POSITIVE_INFINITY);
-  const turns = new Array<number>(cellCount).fill(Number.POSITIVE_INFINITY);
-  const lastDir = new Array<string>(cellCount).fill('');
-  const previous = new Array<number>(cellCount).fill(-1);
-  const visited = new Array<boolean>(cellCount).fill(false);
-
-  if (start < 0 || start >= cellCount) {
-    return { dist, previous };
+  const space = buildNodeSpace(map);
+  const count = space.nodes.length;
+  const dist = new Array<number>(count).fill(Number.POSITIVE_INFINITY);
+  const turns = new Array<number>(count).fill(Number.POSITIVE_INFINITY);
+  const previous = new Array<number>(count).fill(-1);
+  const previousPortal: Array<string | null> = new Array<string | null>(count).fill(null);
+  const lastDir: string[] = new Array<string>(count).fill('');
+  const startIndex = space.indexOf.get(`${zOf(from)},${from.x},${from.y}`) ?? -1;
+  if (startIndex < 0) {
+    return { space, dist, turns, previous, previousPortal, startIndex };
   }
-  dist[start] = 0;
-  turns[start] = 0;
+  dist[startIndex] = 0;
+  turns[startIndex] = 0;
+  const heap = new MinHeap();
+  heap.push({ index: startIndex, cost: 0, turns: 0 });
+  const settled = new Array<boolean>(count).fill(false);
 
-  for (;;) {
-    let best = -1;
-    let bestCost = Number.POSITIVE_INFINITY;
-    let bestTurns = Number.POSITIVE_INFINITY;
-    for (let i = 0; i < cellCount; i += 1) {
-      if (visited[i]) {
-        continue;
-      }
-      const cost = dist[i] ?? Number.POSITIVE_INFINITY;
-      const turnCount = turns[i] ?? Number.POSITIVE_INFINITY;
-      if (cost < bestCost || (cost === bestCost && turnCount < bestTurns)) {
-        best = i;
-        bestCost = cost;
-        bestTurns = turnCount;
-      }
-    }
-    if (best === -1 || !Number.isFinite(bestCost)) {
+  while (heap.size > 0) {
+    const top = heap.pop();
+    if (!top) {
       break;
     }
-    visited[best] = true;
-    const current: Position = {
-      x: best % layer.width,
-      y: Math.floor(best / layer.width),
+    const currentCost = dist[top.index] ?? Number.POSITIVE_INFINITY;
+    const currentTurns = turns[top.index] ?? Number.POSITIVE_INFINITY;
+    if (top.cost > currentCost || (top.cost === currentCost && top.turns > currentTurns)) {
+      continue;
+    }
+    if (settled[top.index]) {
+      continue;
+    }
+    settled[top.index] = true;
+    const node = space.nodes[top.index];
+    if (!node) {
+      continue;
+    }
+    const layerIndex = space.layerIndex.get(node.z);
+    if (layerIndex === undefined) {
+      continue;
+    }
+    const layer = space.layers[layerIndex];
+    if (!layer) {
+      continue;
+    }
+
+    const relax = (
+      nextIndex: number,
+      nextCost: number,
+      nextTurns: number,
+      stepKey: string,
+      portalId: string | null,
+    ): void => {
+      if (nextCost > maxCostFt || !Number.isFinite(nextCost)) {
+        return;
+      }
+      const oldCost = dist[nextIndex] ?? Number.POSITIVE_INFINITY;
+      const oldTurns = turns[nextIndex] ?? Number.POSITIVE_INFINITY;
+      if (
+        nextCost < oldCost ||
+        (nextCost === oldCost && nextTurns < oldTurns)
+      ) {
+        dist[nextIndex] = nextCost;
+        turns[nextIndex] = nextTurns;
+        lastDir[nextIndex] = stepKey;
+        previous[nextIndex] = top.index;
+        previousPortal[nextIndex] = portalId;
+        heap.push({ index: nextIndex, cost: nextCost, turns: nextTurns });
+      }
     };
 
     for (const direction of DIRECTIONS) {
-      const next = { x: current.x + direction.dx, y: current.y + direction.dy };
-      if (!canStep(state, location, current, next, moverId)) {
+      const next = {
+        x: node.x + direction.dx,
+        y: node.y + direction.dy,
+        z: node.z,
+      };
+      if (!canStep(state, map, layer, { x: node.x, y: node.y, z: node.z }, next, moverId)) {
         continue;
       }
-      const tile = groundTileAt(location, next);
-      const stepCost = tile?.costFt ?? location.map.tileFt;
-      const cost = bestCost + stepCost;
-      if (cost > maxCostFt) {
+      const tile = groundTileAt(map, layer, next);
+      const stepCost = tile?.costFt ?? map.tileFt;
+      const nextIndex = space.indexOf.get(`${node.z},${next.x},${next.y}`);
+      if (nextIndex === undefined) {
         continue;
       }
-      const nextIndex = next.y * layer.width + next.x;
       const stepKey = `${direction.dx},${direction.dy}`;
-      const currentDir = lastDir[best] ?? '';
+      const currentDir = lastDir[top.index] ?? '';
       const nextTurns =
-        bestTurns + (currentDir !== '' && currentDir !== stepKey ? 1 : 0);
-      const existingCost = dist[nextIndex] ?? Number.POSITIVE_INFINITY;
-      const existingTurns = turns[nextIndex] ?? Number.POSITIVE_INFINITY;
-      if (cost < existingCost || (cost === existingCost && nextTurns < existingTurns)) {
-        dist[nextIndex] = cost;
-        turns[nextIndex] = nextTurns;
-        lastDir[nextIndex] = stepKey;
-        previous[nextIndex] = best;
+        currentTurns + (currentDir !== '' && currentDir !== stepKey ? 1 : 0);
+      relax(nextIndex, top.cost + stepCost, nextTurns, stepKey, null);
+    }
+
+    for (const portal of space.portalsByNode.get(top.index) ?? []) {
+      const targetLayer = layerOf(map, portal.to.z);
+      if (!targetLayer) {
+        continue;
       }
+      if (!cellPassable(state, map, targetLayer, portal.to, moverId)) {
+        continue;
+      }
+      const nextIndex = space.indexOf.get(`${portal.to.z},${portal.to.x},${portal.to.y}`);
+      if (nextIndex === undefined || nextIndex === top.index) {
+        continue;
+      }
+      const stepKey = `portal:${portal.id}`;
+      const currentDir = lastDir[top.index] ?? '';
+      const nextTurns =
+        currentTurns + (currentDir !== '' && currentDir !== stepKey ? 1 : 0);
+      relax(nextIndex, top.cost + portal.costFt, nextTurns, stepKey, portal.id);
     }
   }
-  return { dist, previous };
+
+  return { space, dist, turns, previous, previousPortal, startIndex };
 }
 
-/** 最短路径；移动力不足、目标不可达或地图不可用时返回 null。路径不含起点、含终点。 */
+/** 最短路径；路径不含起点、含终点；跨层传送边记录在 portals。 */
 export function findPath(
   state: GameState,
   from: Position,
@@ -373,40 +581,90 @@ export function findPath(
   maps: MapRegistry,
 ): PathResult | null {
   const location = locateGrid(state, maps);
-  if (!location || !inBounds(location.layer, from) || !inBounds(location.layer, to)) {
+  if (!location) {
     return null;
   }
-  if (from.x === to.x && from.y === to.y) {
+  const map = location.map;
+  const fromZ = zOf(from);
+  const toZ = zOf(to);
+  const fromLayer = layerOf(map, fromZ);
+  const toLayer = layerOf(map, toZ);
+  if (!fromLayer || !toLayer || !layerInBounds(fromLayer, from) || !layerInBounds(toLayer, to)) {
     return null;
   }
-  if (!cellPassable(state, location, to, moverId)) {
+  if (from.x === to.x && from.y === to.y && fromZ === toZ) {
     return null;
   }
-  const start = from.y * location.layer.width + from.x;
-  const goal = to.y * location.layer.width + to.x;
-  const { dist, previous } = runDijkstra(state, location, from, maxCostFt, moverId);
+  if (!cellPassable(state, map, toLayer, to, moverId)) {
+    return null;
+  }
+  const { space, dist, previous, previousPortal, startIndex } = runDijkstra(
+    state,
+    map,
+    from,
+    maxCostFt,
+    moverId,
+  );
+  const goal = space.indexOf.get(`${toZ},${to.x},${to.y}`);
+  if (goal === undefined || startIndex < 0) {
+    return null;
+  }
   const total = dist[goal] ?? Number.POSITIVE_INFINITY;
   if (!Number.isFinite(total) || total > maxCostFt) {
     return null;
   }
 
-  const path: Position[] = [];
+  const reversed: number[] = [];
   let cursor = goal;
-  while (cursor !== start) {
-    path.push({
-      x: cursor % location.layer.width,
-      y: Math.floor(cursor / location.layer.width),
-    });
+  while (cursor !== startIndex) {
+    reversed.push(cursor);
     cursor = previous[cursor] ?? -1;
     if (cursor < 0) {
       return null;
     }
   }
-  path.reverse();
-  return { path, costFt: total };
+  reversed.reverse();
+  const path: Position[] = [];
+  const portals: MovedPortalTraversal[] = [];
+  let prevPos: Position = { x: from.x, y: from.y, z: fromZ };
+  for (const index of reversed) {
+    const node = space.nodes[index];
+    if (!node) {
+      continue;
+    }
+    const position: Position = { x: node.x, y: node.y, z: node.z };
+    const portalId = previousPortal[index];
+    if (portalId) {
+      portals.push({ portalId, from: prevPos, to: position });
+    }
+    path.push(position);
+    prevPos = position;
+  }
+  return { path, costFt: total, portals };
 }
 
-/** 射程内的全部地图格（按距离规则；includeOrigin 控制是否含施法者所在格）。 */
+/** 路径距离：同层按平面 Chebyshev 步距，跨层段叠加 |ΔelevationFt|。 */
+export function pathDistanceFt(
+  from: Position,
+  path: readonly Position[],
+  map: CompiledMap | undefined,
+  tileFt: number,
+): number {
+  let total = 0;
+  let previous = from;
+  for (const step of path) {
+    total += distanceFt(previous, step, tileFt);
+    if (map && zOf(previous) !== zOf(step)) {
+      total += Math.abs(
+        layerElevationFt(map, zOf(step)) - layerElevationFt(map, zOf(previous)),
+      );
+    }
+    previous = step;
+  }
+  return total;
+}
+
+/** 全部层上射程内格（普通射程：3D Chebyshev）。 */
 export function rangeCells(
   state: GameState,
   actor: Pick<CreatureState, 'position'>,
@@ -418,23 +676,29 @@ export function rangeCells(
   if (!location) {
     return [];
   }
-  const { layer } = location;
+  const { map } = location;
   const cells: Position[] = [];
-  for (let y = 0; y < layer.height; y += 1) {
-    for (let x = 0; x < layer.width; x += 1) {
-      const sameCell = actor.position.x === x && actor.position.y === y;
-      if (sameCell && !includeOrigin) {
-        continue;
-      }
-      if (withinRangeFt(actor.position, { x, y }, rangeFt, location.map.tileFt)) {
-        cells.push({ x, y });
+  for (const layer of [...map.layers].sort((a, b) => a.z - b.z)) {
+    for (let y = 0; y < layer.height; y += 1) {
+      for (let x = 0; x < layer.width; x += 1) {
+        const position: Position = { x, y, z: layer.z };
+        const sameCell =
+          actor.position.x === x &&
+          actor.position.y === y &&
+          zOf(actor.position) === layer.z;
+        if (sameCell && !includeOrigin) {
+          continue;
+        }
+        if (withinRangeFt(actor.position, position, rangeFt, map.tileFt, map)) {
+          cells.push(position);
+        }
       }
     }
   }
   return cells;
 }
 
-/** 当前移动力内所有可到达的空格（不含自身所在格），按格序返回。 */
+/** 当前移动力内所有可到达的空格（全部层，经由单向传送点参与跨层计算）。 */
 export function reachableCells(
   state: GameState,
   unit: CreatureState,
@@ -444,19 +708,25 @@ export function reachableCells(
   if (!location) {
     return [];
   }
-  const { layer } = location;
-  const { dist } = runDijkstra(
+  const map = location.map;
+  const { space, dist, startIndex } = runDijkstra(
     state,
-    location,
+    map,
     unit.position,
     unit.economy.movementFt,
     unit.id,
   );
   const cells: Position[] = [];
-  for (let i = 0; i < layer.width * layer.height; i += 1) {
+  for (let i = 0; i < space.nodes.length; i += 1) {
+    if (i === startIndex) {
+      continue;
+    }
     const cost = dist[i] ?? Number.POSITIVE_INFINITY;
-    if (Number.isFinite(cost) && cost > 0 && cost <= unit.economy.movementFt) {
-      cells.push({ x: i % layer.width, y: Math.floor(i / layer.width) });
+    if (Number.isFinite(cost) && cost <= unit.economy.movementFt) {
+      const node = space.nodes[i];
+      if (node) {
+        cells.push({ x: node.x, y: node.y, z: node.z });
+      }
     }
   }
   return cells;

@@ -8,12 +8,20 @@ import type {
   UnitState,
 } from '../../shared/state.ts';
 import { isCreature } from '../../shared/state.ts';
+import type { FogEquipmentName, FogUnitProfile } from '../../shared/fog.ts';
+import { formatRuntimeDuration } from '../../shared/duration.ts';
+import { conditionArtUrl } from '../render/conditionArt.ts';
+import type { UnitKnowledge } from '../fog/view.ts';
 import { PixelButton } from '../components/Pixel.tsx';
 import { WeaponCard } from '../components/WeaponCard.tsx';
 
 interface Props {
   unit: UnitState;
   sheet: DerivedSheet | null;
+  /** own：完整面板；敌方可见/最后目击：遮蔽 HP、属性、特性与法术详情。 */
+  knowledge?: UnitKnowledge;
+  /** 最后目击时的公开外观（含模糊装备名称与位置）。 */
+  fogProfile?: FogUnitProfile | null;
 }
 
 const ABILITY_ROWS: Array<{ key: AbilityKey; zh: string; en: string }> = [
@@ -119,8 +127,128 @@ function remainingSpellSlots(
     .slice(0, 10);
 }
 
-export function UnitPanel({ unit, sheet }: Props) {
+
+function EnemyKnowledgePanel({
+  unit,
+  knowledge,
+  fogProfile,
+}: {
+  unit: UnitState;
+  knowledge: UnitKnowledge;
+  fogProfile?: FogUnitProfile | null;
+}) {
+  const remembered = knowledge === 'enemy-remembered';
+  const position = fogProfile?.position ?? unit.position;
+  const equipment: FogEquipmentName[] = fogProfile
+    ? fogProfile.equipment
+    : isCreature(unit)
+      ? unit.equipment.map((item) => ({ slot: item.slot, name: item.name }))
+      : [];
+
+  return (
+    <div className="unit-inspector unit-inspector--enemy" data-testid="unit-panel">
+      <div className="inspector-heading">
+        <div>
+          <h3>{fogProfile?.name ?? unit.name}</h3>
+          <p className="pixel-muted small">
+            敌方{remembered ? ' · 最后目击' : ''}
+          </p>
+        </div>
+        <span className="pixel-chip chip-muted">{remembered ? '影像' : '可见'}</span>
+      </div>
+
+      <div className="hp-bar-large" data-testid="enemy-hp-unknown">
+        <div className="hp-bar-large-fill" style={{ width: '0%' }} />
+        <span>HP ?</span>
+      </div>
+
+      <dl className="pixel-stats">
+        <div>
+          <dt>AC</dt>
+          <dd>?</dd>
+        </div>
+        <div>
+          <dt>先攻</dt>
+          <dd>?</dd>
+        </div>
+        <div>
+          <dt>速度</dt>
+          <dd>?</dd>
+        </div>
+        <div>
+          <dt>位置</dt>
+          <dd>
+            ({position.x}, {position.y}, {position.z ?? 1})
+          </dd>
+        </div>
+      </dl>
+
+      <div className="inspector-block">
+        <h4>核心属性</h4>
+        <div className="ability-grid" data-testid="ability-grid">
+          {ABILITY_ROWS.map((row) => (
+            <div
+              key={row.key}
+              className="ability-cell is-unknown"
+              data-testid={`ability-cell-${row.key}`}
+            >
+              <span className="ability-cell-name">
+                {row.zh} <small>{row.en}</small>
+              </span>
+              <div className="ability-cell-divider">
+                <span className="ability-crystal">
+                  <span className="ability-mod">?</span>
+                  <span className="ability-sep">|</span>
+                  <span className="ability-save is-muted">?</span>
+                </span>
+              </div>
+              <strong className="ability-cell-value">?</strong>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="inspector-block" data-testid="enemy-equipment-section">
+        <h4>装备（模糊）</h4>
+        {equipment.length > 0 ? (
+          <div className="equipment-card-list">
+            {equipment.map((item, index) => (
+              <article
+                key={`${item.slot}-${index}`}
+                className="equipment-card is-fogged"
+                data-testid={`fog-equipment-card-${item.slot}`}
+              >
+                <header className="equipment-card-head">
+                  <strong className="fog-blurred-name" aria-label="模糊的装备名称">
+                    {item.name}
+                  </strong>
+                  <span className="equipment-slot">
+                    {SLOT_LABELS[item.slot] ?? item.slot}
+                  </span>
+                </header>
+                <p className="pixel-muted small">细节无法辨认</p>
+              </article>
+            ))}
+          </div>
+        ) : (
+          <p className="pixel-muted small">没有可辨认的装备。</p>
+        )}
+      </div>
+
+      <div className="inspector-block inspector-reserved">
+        <p className="pixel-muted small">
+          敌人属性、装备特性、武器数值、技能与法术详情均不可见。
+        </p>
+      </div>
+    </div>
+  );
+}
+
+export function UnitPanel({ unit, sheet, knowledge = 'own', fogProfile }: Props) {
   const [equipmentMode, setEquipmentMode] = useState<'detailed' | 'brief'>('detailed');
+  if (knowledge !== 'own') {
+    return <EnemyKnowledgePanel unit={unit} knowledge={knowledge} fogProfile={fogProfile} />;
+  }
   const maxHp = sheet?.maxHp.final ?? unit.baseMaxHp;
   const walk = sheet?.speed.walk?.final;
   const creature = isCreature(unit) ? unit : null;
@@ -174,7 +302,7 @@ export function UnitPanel({ unit, sheet }: Props) {
         <div>
           <dt>位置</dt>
           <dd>
-            ({unit.position.x},{unit.position.y})
+            ({unit.position.x}, {unit.position.y}, {unit.position.z ?? 1})
           </dd>
         </div>
         {sheet?.spellSaveDC ? (
@@ -385,6 +513,60 @@ export function UnitPanel({ unit, sheet }: Props) {
                   </li>
                 ))}
               </ul>
+            </div>
+          ) : null}
+
+          {(sheet?.conditions ?? []).length > 0 ? (
+            <div className="inspector-block" data-testid="conditions-section">
+              <h4>状态</h4>
+              <div className="condition-list">
+                {(sheet?.conditions ?? []).map((condition) => {
+                  const icon = conditionArtUrl(condition.icon);
+                  const modifierTexts = condition.modifiers.map((modifier) => {
+                    const summary = modifierSummary(modifier);
+                    return `${summary.name}（${summary.detail}）`;
+                  });
+                  return (
+                    <div
+                      key={condition.instanceId}
+                      className="condition-row"
+                      data-testid={`condition-row-${condition.conditionId}`}
+                      title={condition.description ?? undefined}
+                    >
+                      {icon ? (
+                        <img className="condition-icon" src={icon} alt="" width={20} height={20} />
+                      ) : (
+                        <span
+                          className="condition-color-dot"
+                          style={{ background: condition.color ?? '#999999' }}
+                        />
+                      )}
+                      <div className="condition-body">
+                        <strong>
+                          {condition.name}
+                          {condition.levelName &&
+                          condition.maxLevel > 1 &&
+                          condition.levelName !== condition.name
+                            ? ` · ${condition.levelName}`
+                            : ''}
+                        </strong>
+                        <small>
+                          {condition.maxLevel > 1
+                            ? `Lv.${condition.level}/${condition.maxLevel} · `
+                            : ''}
+                          {formatRuntimeDuration(condition.duration)}
+                          {condition.description ? ` · ${condition.description}` : ''}
+                        </small>
+                        {modifierTexts.length > 0 ? (
+                          <span className="condition-modifiers">
+                            {modifierTexts.join('；')}
+                          </span>
+                        ) : null}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           ) : null}
 

@@ -21,14 +21,21 @@ import {
   DEFAULT_ATTACK_PHASE_MS,
   DEFAULT_ATTACK_RAY_WIDTH_PX,
   DEFAULT_ATTACK_RESULT_AT,
+  DEFAULT_AREA_ATTACK_ALPHA,
+  defaultAreaAttackCellAlpha,
+  defaultAreaAttackCellRatios,
   defaultAttackColor,
   defaultAttackRayProgress,
   defaultAttackRaySegment,
+  isDefaultAreaAttack,
   resolveDefaultAttackTarget,
+  resolveDefaultAttackTargets,
 } from '../src/animations/defaultAttack.ts';
 import {
+  polylinePointAt,
   resolveAnchorPoints,
   sampleProjectilePoint,
+  smoothPolyline,
 } from '../src/animations/geometry.ts';
 
 function assert(condition, message) {
@@ -184,7 +191,11 @@ const content = loadBuiltinContent({ probes: dnd2024Probes });
     slotLevel: 1,
     slotPoolId: 'class.sorcerer',
     sourceId: 'sorcerer',
-    targets: ['npc.infantry_1', 'npc.infantry_2', 'npc.infantry_3'],
+    aims: [
+      missileState.units.find((unit) => unit.id === 'npc.infantry_1').position,
+      missileState.units.find((unit) => unit.id === 'npc.infantry_2').position,
+      missileState.units.find((unit) => unit.id === 'npc.infantry_3').position,
+    ],
   });
   assert(missile.accepted, `magic missile accepted: ${missile.reason}`);
   const cast = missile.events.find((event) => event.kind === 'SpellCast');
@@ -258,10 +269,11 @@ const content = loadBuiltinContent({ probes: dnd2024Probes });
       to: { x: 5, y: 4 },
     });
     assert(move.accepted, `move accepted: ${move.reason}`);
+    const goblinPosition = move.state.units.find((unit) => unit.id === GOBLIN_ID).position;
     const attack = engine.applyCommand(move.state, {
       kind: 'Attack',
       unitId: HERO_ID,
-      targetId: GOBLIN_ID,
+      target: goblinPosition,
     });
     assert(attack.accepted, `attack accepted: ${attack.reason}`);
     const triggered = attack.events.find((event) => event.kind === 'EffectTriggered');
@@ -485,6 +497,180 @@ const content = loadBuiltinContent({ probes: dnd2024Probes });
         cells: [],
       }) === null,
     'default ray target fallback priority target → poi → cell center → source → null',
+  );
+
+  // 6) 统一瞄准上下文：impact/requested 锚点、修正落点与折线轨迹
+  const aimContext = {
+    ...context,
+    aim: {
+      method: 'thrown',
+      requested: { x: 120, y: 20 },
+      impact: { x: 110, y: 20 },
+      impactEdge: null,
+      blockedBy: null,
+      trajectory: [
+        { x: 10, y: 20 },
+        { x: 60, y: 0 },
+        { x: 110, y: 20 },
+      ],
+    },
+  };
+  assert(
+    resolveAnchorPoints({ at: 'impact' }, aimContext)[0]?.x === 110 &&
+      resolveAnchorPoints({ at: 'requested' }, aimContext)[0]?.x === 120,
+    'impact/requested anchors resolve from aim context',
+  );
+  assert(
+    resolveAnchorPoints({ at: 'impact' }, context)[0]?.x === 110 &&
+      resolveAnchorPoints({ at: 'requested' }, context)[0]?.x === 110,
+    'impact/requested anchors fall back to existing target priority without aim',
+  );
+  assert(
+    resolveDefaultAttackTarget({
+      ...aimContext,
+      targets: [{ unitId: 'near', x: 30, y: 30 }],
+    })?.x === 30,
+    'default attack animation keeps original target priority (raw target first)',
+  );
+  assert(
+    resolveDefaultAttackTarget({
+      ...aimContext,
+      targets: [],
+      poi: null,
+      cells: [],
+    })?.x === 110,
+    'default attack falls back to aim impact when the aimed cell has no unit/area',
+  );
+  assert(
+    resolveDefaultAttackTarget({
+      ...aimContext,
+      targets: [],
+      cells: [],
+    })?.x === 60,
+    'default attack still prefers POI over aim impact',
+  );
+  const arcPath = [
+    { x: 0, y: 0 },
+    { x: 50, y: -20 },
+    { x: 100, y: 0 },
+  ];
+  assert(polylinePointAt(arcPath, 0.25)?.y === -10, 'polyline samples by arc length');
+  const smoothed = smoothPolyline(arcPath, 8);
+  assert(
+    smoothed.length === 17 &&
+      smoothed[0]?.x === 0 &&
+      smoothed[0]?.y === 0 &&
+      smoothed[8]?.x === 50 &&
+      Math.abs((smoothed[8]?.y ?? 0) + 20) < 1e-9 &&
+      smoothed[16]?.x === 100 &&
+      smoothed[16]?.y === 0 &&
+      (smoothed[4]?.y ?? 0) < 0,
+    'smoothPolyline produces a smooth curve through all waypoints and exact endpoints',
+  );
+  const straightAim = {
+    ...aimContext,
+    aim: {
+      ...aimContext.aim,
+      method: 'ray',
+    },
+  };
+  assert(
+    resolveDefaultAttackTarget({ ...straightAim, targets: [], poi: null, cells: [] })?.x === 110,
+    'ray aim context resolves target only as fallback for empty cells',
+  );
+}
+
+// 7) 默认攻击模板扩展：多目标同时多射线、范围覆盖与锥形 POI 放射
+{
+  const base = {
+    source: { unitId: 'caster', x: 10, y: 20 },
+    targets: [
+      { unitId: 't1', x: 110, y: 20 },
+      { unitId: 't2', x: 110, y: 80 },
+      { unitId: 't3', x: 60, y: 120 },
+    ],
+    poi: null,
+    cells: [],
+    objects: [],
+    orientationDeg: 0,
+    grid: { width: 12, height: 12, tileFt: 5, cellPx: 48 },
+  };
+  assert(
+    resolveDefaultAttackTargets(base).length === 3 &&
+      resolveDefaultAttackTargets(base).every(
+        (target, index) => target.x === base.targets[index].x,
+      ),
+    'multi-target default attack returns one ray target per unit simultaneously',
+  );
+  const singleFallback = resolveDefaultAttackTargets({
+    ...base,
+    targets: [],
+    aim: {
+      method: 'ranged',
+      requested: { x: 90, y: 90 },
+      impact: { x: 80, y: 80 },
+      impactEdge: null,
+      blockedBy: null,
+      trajectory: [],
+    },
+  });
+  assert(
+    singleFallback.length === 1 && singleFallback[0].x === 80 && singleFallback[0].y === 80,
+    'single target fallback keeps aim impact fallback',
+  );
+  const sphere = {
+    ...base,
+    targets: [],
+    area: { shape: 'sphere' },
+    poi: { x: 50, y: 50 },
+    cells: [
+      { x: 50, y: 50 },
+      { x: 70, y: 50 },
+      { x: 50, y: 70 },
+    ],
+  };
+  assert(isDefaultAreaAttack(sphere), 'sphere area spell uses default area animation');
+  assert(
+    !isDefaultAreaAttack({ ...sphere, area: null }) &&
+      !isDefaultAreaAttack({ ...sphere, area: { shape: 'point' } }),
+    'non-area/point contexts keep ray template',
+  );
+  const sphereRatios = defaultAreaAttackCellRatios(sphere);
+  assert(
+    sphereRatios.length === 3 && sphereRatios.every((ratio) => ratio === 0),
+    'non-cone area cells are revealed simultaneously',
+  );
+  assert(
+    Math.abs(defaultAreaAttackCellAlpha(0.5, 0, false) - DEFAULT_AREA_ATTACK_ALPHA) < 1e-9 &&
+      defaultAreaAttackCellAlpha(0, 0, false) === 0 &&
+      defaultAreaAttackCellAlpha(1, 0, false) === 0,
+    'non-cone area flash rises, holds at resultAt, and fades out',
+  );
+  const cone = {
+    ...sphere,
+    area: { shape: 'cone' },
+    poi: { x: 50, y: 50 },
+    cells: [
+      { x: 50, y: 50 },
+      { x: 70, y: 50 },
+      { x: 50, y: 100 },
+    ],
+  };
+  const ratios = defaultAreaAttackCellRatios(cone);
+  assert(
+    ratios[0] === 0 && ratios[1] > 0 && ratios[2] === 1 && ratios[1] < ratios[2],
+    'cone cells normalize radial distance from POI',
+  );
+  assert(
+    defaultAreaAttackCellAlpha(0.15, 0, true) > defaultAreaAttackCellAlpha(0.15, 1, true),
+    'cone radial wave covers near cells before far cells',
+  );
+  assert(
+    Math.abs(defaultAreaAttackCellAlpha(0.5, 1, true) - DEFAULT_AREA_ATTACK_ALPHA) < 1e-9 &&
+      defaultAreaAttackCellAlpha(0.5, 0, true) ===
+        defaultAreaAttackCellAlpha(0.5, 1, true) &&
+      defaultAreaAttackCellAlpha(1, 1, true) === 0,
+    'cone radial coverage completes by resultAt then fades uniformly',
   );
 }
 

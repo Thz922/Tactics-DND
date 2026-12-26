@@ -1,3 +1,4 @@
+import type { AimOption } from '../../../../shared/aim.ts';
 import type {
   CreatureState,
   GameState,
@@ -15,9 +16,8 @@ import type { SpellRegistry } from '../../../core/spells/contract.ts';
 import { abilityModValue, totalLevel } from '../derive/index.ts';
 import { locateGrid } from '../grid.ts';
 import { isHostile } from '../identity.ts';
-import { propagationOf, spellRangeCells } from '../propagation.ts';
 import { sourceSpellIds } from './access.ts';
-import { resolveSpellTargeting } from './targeting.ts';
+import { spellAimOptions, spellIdealCells } from './aim.ts';
 import { checkSpellComponents } from './vsm.ts';
 
 interface LegalGeometry {
@@ -25,6 +25,7 @@ interface LegalGeometry {
   areaOrigins: Position[];
   rangeCells: Position[];
   areaCandidates: string[];
+  aims: AimOption[];
   effectKind: SpellOption['effectKind'];
 }
 
@@ -48,17 +49,6 @@ function inferEffectKind(spell: SpellDefinition): SpellOption['effectKind'] {
     }
   }
   return harm ? 'harm' : heal ? 'heal' : 'other';
-}
-
-function isAimDependentArea(spell: SpellDefinition): boolean {
-  if (spell.targeting.kind !== 'area') {
-    return false;
-  }
-  const area = spell.targeting.area;
-  return (
-    (area.shape === 'cone' && area.axisDeg === 'aimed') ||
-    (area.shape === 'cube' && area.direction === 'aimed')
-  );
 }
 
 function areaCandidatesFor(
@@ -91,9 +81,9 @@ function legalGeometry(
   state: GameState,
   actor: CreatureState,
   spell: SpellDefinition,
-  sourceId: string,
-  abilityMod: number,
-  casterLevel: number,
+  _sourceId: string,
+  _abilityMod: number,
+  _casterLevel: number,
   maps: MapRegistry,
 ): LegalGeometry {
   const geometry: LegalGeometry = {
@@ -101,79 +91,62 @@ function legalGeometry(
     areaOrigins: [],
     rangeCells: [],
     areaCandidates: [],
+    aims: [],
     effectKind: inferEffectKind(spell),
   };
   const target = spell.targeting;
   if (target.kind === 'self') {
     return geometry;
   }
-  const requestBase = {
-    casterId: actor.id,
-    slotLevel: spell.level,
-    casterLevel,
-    sourceId,
-    abilityMod,
-  };
-  const propagation = propagationOf(spell);
-  if (target.kind === 'unit' || target.kind === 'units') {
-    geometry.rangeCells = spellRangeCells(
-      state,
-      actor,
-      target.rangeFt,
-      propagation,
-      maps,
-      true,
-    );
-    for (const unit of state.units) {
-      if (!isCreature(unit) || unit.status !== 'active') {
-        continue;
-      }
-      const resolved = resolveSpellTargeting(
-        state,
-        spell,
-        { ...requestBase, targets: [unit.id] },
-        { maps },
-      );
-      if (resolved.ok) {
-        geometry.targets.push(unit.id);
-      }
-    }
-    return geometry;
-  }
-  geometry.areaCandidates = areaCandidatesFor(state, actor, spell);
   const location = locateGrid(state, maps);
   if (!location) {
     return geometry;
   }
-  if (spell.targeting.kind === 'area' && isAimDependentArea(spell)) {
-    const area = spell.targeting.area;
-    if (area.origin.kind === 'selected' && area.rangeFt !== undefined) {
-      geometry.areaOrigins = spellRangeCells(
-        state,
-        actor,
-        area.rangeFt,
-        propagation,
-        maps,
-        true,
-      );
-    }
+  if (target.kind === 'unit' || target.kind === 'units') {
+    const cells = spellIdealCells(
+      state,
+      location.map,
+      actor.position,
+      spell,
+      target.rangeFt,
+      true,
+    );
+    const { aims } = spellAimOptions(
+      state,
+      location.map,
+      actor.position,
+      spell,
+      target.rangeFt,
+      cells,
+      true,
+    );
+    geometry.aims = aims;
+    geometry.rangeCells = aims.map((aim) => aim.requested);
+    const targetSet = new Set(aims.flatMap((aim) => aim.targetIds));
+    geometry.targets = state.units
+      .filter(
+        (unit) =>
+          isCreature(unit) && unit.status === 'active' && targetSet.has(unit.id),
+      )
+      .map((unit) => unit.id);
     return geometry;
   }
-  for (let y = 0; y < location.layer.height; y += 1) {
-    for (let x = 0; x < location.layer.width; x += 1) {
-      const resolved = resolveSpellTargeting(
-        state,
-        spell,
-        {
-          ...requestBase,
-          areaAim: { origin: { x, y, z: state.map.layerZ } },
-        },
-        { maps },
-      );
-      if (resolved.ok) {
-        geometry.areaOrigins.push({ x, y });
-      }
-    }
+  geometry.areaCandidates = areaCandidatesFor(state, actor, spell);
+  const area = target.area;
+  if (area.origin.kind === 'selected') {
+    const rangeFt = area.rangeFt ?? 0;
+    const cells = spellIdealCells(state, location.map, actor.position, spell, rangeFt, true);
+    const { aims } = spellAimOptions(
+      state,
+      location.map,
+      actor.position,
+      spell,
+      rangeFt,
+      cells,
+      true,
+    );
+    geometry.aims = aims;
+    geometry.areaOrigins = aims.map((aim) => aim.requested);
   }
   return geometry;
 }
@@ -182,10 +155,17 @@ function targetingProblem(
   spell: SpellDefinition,
   geometry: LegalGeometry,
 ): string | null {
-  if ((spell.targeting.kind === 'unit' || spell.targeting.kind === 'units') && geometry.targets.length === 0) {
-    return 'NO_VALID_TARGET';
+  if (
+    (spell.targeting.kind === 'unit' || spell.targeting.kind === 'units') &&
+    geometry.aims.length === 0
+  ) {
+    return 'NO_VALID_AIM';
   }
-  if (spell.targeting.kind === 'area' && geometry.areaOrigins.length === 0) {
+  if (
+    spell.targeting.kind === 'area' &&
+    spell.targeting.area.origin.kind === 'selected' &&
+    geometry.areaOrigins.length === 0
+  ) {
     return 'NO_VALID_ORIGIN';
   }
   return null;
@@ -195,9 +175,6 @@ function baseProblem(
   actor: CreatureState,
   spell: SpellDefinition,
 ): string | null {
-  if (spell.duration.kind !== 'instant') {
-    return 'SPELL_DURATION_UNSUPPORTED';
-  }
   if (spell.castingTime.kind === 'reaction') {
     return 'SPELL_CASTING_TIME_UNSUPPORTED';
   }
@@ -255,33 +232,39 @@ function optionArea(spell: SpellDefinition): SpellOption['area'] {
   const area = spell.targeting.area;
   const base = {
     shape: area.shape,
-    radiusFt: area.shape === 'sphere' ? area.radiusFt : null,
+    radiusFt:
+      area.shape === 'sphere' || area.shape === 'cylinder' || area.shape === 'emanation'
+        ? area.radiusFt
+        : null,
     sizeFt: area.shape === 'cube' ? area.sizeFt : null,
-    lengthFt: area.shape === 'cone' ? area.lengthFt : null,
+    lengthFt: area.shape === 'cone' || area.shape === 'line' ? area.lengthFt : null,
+    widthFt: area.shape === 'line' ? (area.widthFt ?? 5) : null,
+    heightFt: area.shape === 'cylinder' ? area.heightFt : null,
     affects: area.affects,
     originKind: area.origin.kind,
   };
   if (area.shape === 'cube') {
     return {
       ...base,
-      direction:
-        area.direction === 'aimed' ? null : area.direction,
+      direction: area.direction === 'aimed' ? null : area.direction,
       directionMode: area.direction === 'aimed' ? 'aimed' : 'fixed',
       axisDeg: null,
       axisMode: null,
+      elevationDeg: null,
       spreadDeg: null,
       includeOrigin: false,
       metric: null,
     };
   }
-  if (area.shape === 'cone') {
+  if (area.shape === 'cone' || area.shape === 'line') {
     return {
       ...base,
       direction: null,
       directionMode: null,
       axisDeg: typeof area.axisDeg === 'number' ? area.axisDeg : null,
       axisMode: typeof area.axisDeg === 'number' ? 'fixed' : area.axisDeg,
-      spreadDeg: area.spreadDeg,
+      elevationDeg: area.elevationDeg ?? 0,
+      spreadDeg: area.shape === 'cone' ? area.spreadDeg : null,
       includeOrigin: area.includeOrigin ?? false,
       metric: null,
     };
@@ -292,9 +275,13 @@ function optionArea(spell: SpellDefinition): SpellOption['area'] {
     directionMode: null,
     axisDeg: null,
     axisMode: null,
+    elevationDeg: null,
     spreadDeg: null,
     includeOrigin: false,
-    metric: area.shape === 'sphere' ? (area.metric ?? 'euclidean') : null,
+    metric:
+      area.shape === 'sphere' || area.shape === 'cylinder' || area.shape === 'emanation'
+        ? (area.metric ?? 'euclidean')
+        : null,
   };
 }
 
@@ -347,6 +334,7 @@ function optionFor(
     targets: geometry.targets,
     areaOrigins: geometry.areaOrigins,
     areaCandidates: geometry.areaCandidates,
+    aims: geometry.aims,
   };
 }
 

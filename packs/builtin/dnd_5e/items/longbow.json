@@ -1,0 +1,51 @@
+{
+  "kind": "item",
+  "schemaVersion": 9,
+  "id": "dnd_5e.item.longbow",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Longbow",
+  "description": "SRD 5.2.1 weapon: Longbow.",
+  "category": "weapon",
+  "rarity": "common",
+  "cost": {
+    "amount": 50,
+    "unit": "gp"
+  },
+  "weight": 2,
+  "tags": [
+    "weapon",
+    "martial",
+    "ranged",
+    "two-handed",
+    "heavy"
+  ],
+  "equip": {
+    "slots": [
+      "mainHand",
+      "offHand"
+    ],
+    "hands": 2
+  },
+  "weapon": {
+    "kind": "ranged",
+    "category": "martial",
+    "ability": "dex",
+    "damage": {
+      "dice": "1d8",
+      "type": "piercing"
+    },
+    "rangeFt": 150,
+    "magicBonus": 0,
+    "properties": [
+      "two-handed",
+      "heavy"
+    ],
+    "longRangeFt": 600
+  },
+  "armor": null,
+  "shield": null,
+  "modifiers": [],
+  "effects": [],
+  "uses": null
+}

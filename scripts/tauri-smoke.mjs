@@ -83,6 +83,8 @@ async function clickButton(text) {
 await send('Runtime.enable');
 await send('Page.enable');
 
+await waitFor("!document.querySelector('#boot-splash')", 'boot splash dismissed', 30000);
+
 await waitFor("!!document.querySelector('.menu-title')", 'main menu');
 await waitFor("document.querySelectorAll('.campaign-card').length > 0", 'catalog campaigns');
 await waitFor("!!document.querySelector('[data-testid=expedition-prep-card]')", 'prep card');

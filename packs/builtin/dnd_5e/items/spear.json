@@ -1,0 +1,57 @@
+{
+  "kind": "item",
+  "schemaVersion": 9,
+  "id": "dnd_5e.item.spear",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Spear",
+  "description": "SRD 5.2.1 weapon: Spear.",
+  "category": "weapon",
+  "rarity": "common",
+  "cost": {
+    "amount": 1,
+    "unit": "gp"
+  },
+  "weight": 3,
+  "tags": [
+    "weapon",
+    "simple",
+    "melee",
+    "thrown",
+    "versatile"
+  ],
+  "equip": {
+    "slots": [
+      "mainHand",
+      "offHand"
+    ],
+    "hands": 1
+  },
+  "weapon": {
+    "kind": "melee",
+    "category": "simple",
+    "ability": "str",
+    "damage": {
+      "dice": "1d6",
+      "type": "piercing"
+    },
+    "rangeFt": 5,
+    "magicBonus": 0,
+    "properties": [
+      "thrown",
+      "versatile"
+    ],
+    "versatile": {
+      "dice": "1d8"
+    },
+    "thrown": {
+      "normalFt": 20,
+      "longFt": 60
+    }
+  },
+  "armor": null,
+  "shield": null,
+  "modifiers": [],
+  "effects": [],
+  "uses": null
+}

@@ -66,7 +66,7 @@ function assert(condition, message) {
     createEncounter: (seed, ruleset) => createEncounterStart(seed, ruleset, content),
     mapView: (state) => {
       const map = content.maps.get(state.map.id);
-      return map ? buildMapView(map, state.map.layerZ) : null;
+      return map ? buildMapView(map) : null;
     },
     animations: content.animations,
   });
@@ -90,6 +90,12 @@ function assert(condition, message) {
     Array.isArray(inbox[0]?.payload?.animations) && inbox[0].payload.animations.length > 0,
     'Welcome includes animation definitions',
   );
+  assert(
+    Array.isArray(inbox[0]?.payload?.fog?.cells) &&
+      inbox[0].payload.fog.cells.length > 0 &&
+      Array.isArray(inbox[0].payload.fog.units),
+    'Welcome includes fog view projection',
+  );
 
   const initialReplay = hub.getReplay();
   assert(initialReplay.formatVersion === REPLAY_FORMAT_VERSION, 'format version');
@@ -107,13 +113,23 @@ function assert(condition, message) {
   // 拒绝：攻击不在射程内的目标（不应进入 steps）
   hub.handle('local', {
     kind: 'Command',
-    payload: { commandId: 'bad1', command: { kind: 'Attack', unitId: 'pc.hero', targetId: 'npc.goblin_2' } },
+    payload: { commandId: 'bad1', command: { kind: 'Attack', unitId: 'pc.hero', target: { x: 9, y: 2 } } },
   });
   // 接受：结束英雄回合
   hub.handle('local', {
     kind: 'Command',
     payload: { commandId: 'c2', command: { kind: 'EndTurn', unitId: 'pc.hero' } },
   });
+
+  const firstResult = inbox.find(
+    (message) => message.kind === 'Result' && message.payload?.commandId === 'c1',
+  );
+  assert(
+    firstResult &&
+      Array.isArray(firstResult.payload.fog?.cells) &&
+      Array.isArray(firstResult.payload.fogEvents),
+    'Result includes fog view and fog-projected events',
+  );
 
   let replay = hub.getReplay();
   assert(replay.steps.length === 2, `rejected command not recorded (got ${replay.steps.length})`);

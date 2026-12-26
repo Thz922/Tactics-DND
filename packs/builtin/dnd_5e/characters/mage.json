@@ -1,8 +1,8 @@
 {
   "kind": "character",
-  "schemaVersion": 8,
+  "schemaVersion": 9,
   "id": "dnd_5e.character.mage",
-  "version": 1,
+  "version": 2,
   "ruleset": "2024",
   "name": "Mage",
   "description": "Level 5 wizard template built on the human base body; carries sample spells for combat testing.",
@@ -85,13 +85,19 @@
           "dnd_5e.spell.fire_bolt",
           "dnd_5e.spell.chromatic_orb",
           "dnd_5e.spell.cure_wounds",
-          "dnd_5e.spell.fireball"
+          "dnd_5e.spell.fireball",
+          "dnd_5e.spell.darkness",
+          "dnd_5e.spell.gust_of_wind",
+          "dnd_5e.spell.ignite_floor"
         ],
         "prepared": [
           "dnd_5e.spell.fire_bolt",
           "dnd_5e.spell.chromatic_orb",
           "dnd_5e.spell.cure_wounds",
-          "dnd_5e.spell.fireball"
+          "dnd_5e.spell.fireball",
+          "dnd_5e.spell.darkness",
+          "dnd_5e.spell.gust_of_wind",
+          "dnd_5e.spell.ignite_floor"
         ]
       }
     ],

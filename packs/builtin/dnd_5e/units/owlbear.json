@@ -1,0 +1,69 @@
+{
+  "kind": "unit",
+  "schemaVersion": 9,
+  "id": "dnd_5e.unit.owlbear",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Owlbear",
+  "description": "SRD 5.2.1 base stat block for Owlbear (fields representable by the current unit schema; unsupported traits and special actions are omitted).",
+  "size": "large",
+  "creatureType": "monstrosity",
+  "tags": [],
+  "abilities": {
+    "str": 20,
+    "dex": 12,
+    "con": 17,
+    "int": 3,
+    "wis": 12,
+    "cha": 7
+  },
+  "challenge": {
+    "rating": 3,
+    "xp": 700
+  },
+  "proficiencyOverride": null,
+  "baseMaxHp": 59,
+  "defenses": {
+    "naturalAc": 13,
+    "resistances": [],
+    "immunities": [],
+    "vulnerabilities": [],
+    "damageThreshold": null
+  },
+  "speed": {
+    "walk": 40,
+    "fly": 0,
+    "swim": 0,
+    "climb": 40,
+    "burrow": 0,
+    "hover": false
+  },
+  "senses": [
+    {
+      "kind": "darkvision",
+      "rangeFt": 60
+    }
+  ],
+  "languages": [],
+  "saveProficiencies": [],
+  "skillProficiencies": [
+    {
+      "skill": "perception",
+      "proficient": true,
+      "expertise": true
+    }
+  ],
+  "armorProficiencies": [],
+  "weaponProficiencies": [
+    "simple",
+    "martial"
+  ],
+  "equipment": [
+    {
+      "slot": "mainHand",
+      "itemId": "dnd_5e.item.owlbear_rend"
+    }
+  ],
+  "actions": [],
+  "spellcasting": null
+}

@@ -13,12 +13,18 @@ import {
 import type { MapEdge } from '../../shared/object.ts';
 import {
   createMapRegistry,
+  lightingIndexOf,
   type CompiledLayer,
   type CompiledMap,
   type CompiledPlacement,
+  type CompiledPortal,
   type MapRegistry,
   type PlacementEdge,
 } from '../core/map/contract.ts';
+import {
+  evaluatePortalCost,
+  validatePortalCostExpr,
+} from '../core/map/portal-cost.ts';
 import { decodeTileFile } from './map-codec.ts';
 import type { ObjectRegistry } from './object-loader.ts';
 
@@ -94,6 +100,60 @@ function compileGroundPlane(
       data.fill(tileIndex, y * width + x1, y * width + x2 + 1);
     }
   });
+  return data;
+}
+
+
+function compileLightingPlane(
+  plane: GroundPlane | undefined,
+  layer: MapLayer,
+  ground: Uint16Array,
+  width: number,
+  height: number,
+  groundTiles: MapDefinition['tilesets']['ground'],
+  groundIndex: Map<string, number>,
+): Uint8Array {
+  const ambient = lightingIndexOf(layer.ambientLight);
+  const data = new Uint8Array(width * height);
+  data.fill(ambient);
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const tile = groundTiles[ground[y * width + x] ?? 0];
+      if (tile?.lighting !== undefined) {
+        data[y * width + x] = lightingIndexOf(tile.lighting);
+      }
+    }
+  }
+  if (!plane) {
+    return data;
+  }
+  for (const overlay of plane.overlays) {
+    if (overlay.lighting === undefined) {
+      continue;
+    }
+    if (!groundIndex.has(overlay.tile)) {
+      continue;
+    }
+    let x1: number;
+    let y1: number;
+    let x2: number;
+    let y2: number;
+    if ('at' in overlay) {
+      [x1, y1] = overlay.at;
+      x2 = x1;
+      y2 = y1;
+    } else {
+      [x1, y1] = overlay.from;
+      [x2, y2] = overlay.to;
+    }
+    if (x1 > x2 || y1 > y2 || !inBounds(x1, y1, width, height) || !inBounds(x2, y2, width, height)) {
+      continue;
+    }
+    const level = lightingIndexOf(overlay.lighting);
+    for (let y = y1; y <= y2; y += 1) {
+      data.fill(level, y * width + x1, y * width + x2 + 1);
+    }
+  }
   return data;
 }
 
@@ -254,7 +314,14 @@ export function compileMapDefinition(
   const compiledLayers: CompiledLayer[] = [];
   const placementIds = new Set<string>();
   const refs = options.refs;
+  const layerElevationByZ = new Map<number, { heightFt: number; elevationFt: number }>();
   let previousElevation = 0;
+  for (const layer of sortedLayers) {
+    const heightFt = layer.heightFt ?? 10;
+    const elevationFt = layer.elevationFt ?? previousElevation;
+    previousElevation = elevationFt + heightFt;
+    layerElevationByZ.set(layer.z, { heightFt, elevationFt });
+  }
 
   for (const layer of sortedLayers) {
     const layerPath = `layers[z=${layer.z}]`;
@@ -312,9 +379,18 @@ export function compileMapDefinition(
       }
     }
 
-    const heightFt = layer.heightFt ?? 10;
-    const elevationFt = layer.elevationFt ?? previousElevation;
-    previousElevation = elevationFt + heightFt;
+    const layerMeta = layerElevationByZ.get(layer.z) ?? { heightFt: 10, elevationFt: 0 };
+    const heightFt = layerMeta.heightFt;
+    const elevationFt = layerMeta.elevationFt;
+    const lighting = compileLightingPlane(
+      layer.ground,
+      layer,
+      ground,
+      width,
+      height,
+      definition.tilesets.ground,
+      groundIndex,
+    );
 
     const placements: CompiledPlacement[] = [];
     const occupiedCells = new Set<string>();
@@ -376,6 +452,8 @@ export function compileMapDefinition(
         baseMaxHp: objectDef.defenses.baseMaxHp,
         naturalAc: objectDef.defenses.naturalAc,
         immunities: [...objectDef.defenses.immunities],
+        material: objectDef.material,
+        damageThreshold: objectDef.defenses.damageThreshold,
         boundary,
       });
     }
@@ -407,10 +485,12 @@ export function compileMapDefinition(
       width,
       height,
       ground,
+      lighting,
       horizontalWalls,
       verticalWalls,
       spawns: spawns.map((spawn) => ({ ...spawn })),
       placements,
+      portals: [],
     });
   }
 
@@ -421,6 +501,77 @@ export function compileMapDefinition(
   const layerByZ = new Map<number, CompiledLayer>();
   for (const layer of compiledLayers) {
     layerByZ.set(layer.z, layer);
+  }
+
+  const portalIds = new Set<string>();
+  const allPortals: CompiledPortal[] = [];
+  for (const rawLayer of sortedLayers) {
+    const layer = layerByZ.get(rawLayer.z);
+    if (!layer) {
+      continue;
+    }
+    for (const [index, rawPortal] of (rawLayer.portals ?? []).entries()) {
+      const portalPath = `layers[z=${rawLayer.z}].portals[${index}]`;
+      if (portalIds.has(rawPortal.id)) {
+        errors.push(`${portalPath}.id: duplicate portal id ${rawPortal.id}`);
+        continue;
+      }
+      portalIds.add(rawPortal.id);
+      if (!inBounds(rawPortal.x, rawPortal.y, width, height)) {
+        errors.push(`${portalPath}: source out of bounds`);
+        continue;
+      }
+      const targetZ = rawPortal.target.z ?? rawLayer.z;
+      if (!inBounds(rawPortal.target.x, rawPortal.target.y, width, height)) {
+        errors.push(`${portalPath}.target: target out of bounds`);
+        continue;
+      }
+      const targetLayer = layerByZ.get(targetZ);
+      if (!targetLayer) {
+        errors.push(`${portalPath}.target.z: unknown layer z=${targetZ}`);
+        continue;
+      }
+      const sourceTile = definition.tilesets.ground[layer.ground[rawPortal.y * width + rawPortal.x] ?? 0];
+      const targetTile =
+        definition.tilesets.ground[targetLayer.ground[rawPortal.target.y * width + rawPortal.target.x] ?? 0];
+      if (!sourceTile || !sourceTile.walkable) {
+        errors.push(`${portalPath}: source cell is not walkable`);
+        continue;
+      }
+      if (!targetTile || !targetTile.walkable) {
+        errors.push(`${portalPath}.target: target cell is not walkable`);
+        continue;
+      }
+      const cost = rawPortal.cost ?? 0;
+      const validation = validatePortalCostExpr(cost);
+      if (validation) {
+        errors.push(`${portalPath}.cost: ${validation}`);
+        continue;
+      }
+      const layerHeight = Math.abs(targetLayer.elevationFt - layer.elevationFt);
+      const dxFt = (rawPortal.target.x - rawPortal.x) * definition.grid.tileFt;
+      const dyFt = (rawPortal.target.y - rawPortal.y) * definition.grid.tileFt;
+      const dzFt = targetLayer.elevationFt - layer.elevationFt;
+      const l2Distance = Math.hypot(dxFt, dyFt, dzFt);
+      const evaluated = evaluatePortalCost(cost, { layerHeight, l2Distance });
+      if (!evaluated.ok) {
+        errors.push(`${portalPath}.cost: ${evaluated.reason}`);
+        continue;
+      }
+      const compiled: CompiledPortal = {
+        id: rawPortal.id,
+        from: { x: rawPortal.x, y: rawPortal.y, z: layer.z },
+        to: { x: rawPortal.target.x, y: rawPortal.target.y, z: targetZ },
+        cost,
+        costFt: evaluated.value,
+      };
+      layer.portals.push(compiled);
+      allPortals.push(compiled);
+    }
+  }
+
+  if (errors.length > 0) {
+    throw new MapLoadError(errors);
   }
 
   return {
@@ -434,6 +585,7 @@ export function compileMapDefinition(
     wallTiles: definition.tilesets.walls.map((tile) => ({ ...tile })),
     layers: compiledLayers,
     layerByZ,
+    portals: allPortals,
   };
 }
 

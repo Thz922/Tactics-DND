@@ -1,0 +1,37 @@
+{
+  "kind": "condition",
+  "schemaVersion": 9,
+  "id": "dnd_5e.condition.paralyzed",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Paralyzed",
+  "description": "Incapacitated sample condition; blocks verbal/somatic spell components and sets walking speed to 0.",
+  "levels": [
+    {
+      "level": 1,
+      "name": "Paralyzed",
+      "description": "Incapacitated; speed is 0.",
+      "modifiers": [
+        {
+          "id": "condition.paralyzed.speed",
+          "target": "speed",
+          "value": 0,
+          "op": "set",
+          "bonusType": "untyped",
+          "appliesTo": "walk"
+        }
+      ],
+      "rules": []
+    }
+  ],
+  "stacking": {
+    "mode": "replace"
+  },
+  "defaultDuration": {
+    "kind": "untilDispelled"
+  },
+  "presentation": {
+    "color": "#6b4c8a",
+    "icon": "dnd_5e:condition.paralyzed"
+  }
+}

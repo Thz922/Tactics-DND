@@ -6,6 +6,7 @@ import type { ProbeContext, ProbeDefinition, ProbeValue } from '../../../core/pr
 import { maxHp } from '../derive/index.ts';
 import { distanceFt } from '../grid.ts';
 import { isHostile } from '../identity.ts';
+import { areaContainsCell, objectCell } from '../areas/members.ts';
 
 function stringArg(ctx: ProbeContext<GameState, GameEvent>, key: string): string {
   const value = ctx.args[key];
@@ -115,6 +116,90 @@ export const queryProbes: ProbeDefinition<GameState, GameEvent>[] = [
       const unit = unitArg(ctx);
       const conditionId = stringArg(ctx, 'conditionId');
       return isCreature(unit) && unit.conditions.some((entry) => entry.conditionId === conditionId);
+    },
+  },
+  {
+    id: 'engine.probe.conditionLevel',
+    kind: 'query',
+    listensTo: [],
+    params: z.object({
+      unit: z.string().min(1),
+      conditionId: z.string().min(1),
+    }),
+    returns: 'number',
+    initial: 0,
+    evaluate(_state, ctx) {
+      const unit = unitArg(ctx);
+      const conditionId = stringArg(ctx, 'conditionId');
+      if (!isCreature(unit)) {
+        return 0;
+      }
+      return unit.conditions.find((entry) => entry.conditionId === conditionId)?.level ?? 0;
+    },
+  },
+  {
+    id: 'engine.probe.unitInAreaEffect',
+    kind: 'query',
+    listensTo: [],
+    params: z.object({
+      unit: z.string().min(1),
+      areaInstanceId: z.string().min(1),
+    }),
+    returns: 'boolean',
+    initial: false,
+    evaluate(_state, ctx) {
+      const unit = unitArg(ctx);
+      const area = (ctx.state.map.areas ?? []).find(
+        (entry) => entry.id === stringArg(ctx, 'areaInstanceId'),
+      );
+      if (!area || !isCreature(unit) || unit.status !== 'active') {
+        return false;
+      }
+      return areaContainsCell(area, {
+        x: unit.position.x,
+        y: unit.position.y,
+        z: unit.position.z ?? 1,
+      });
+    },
+  },
+  {
+    id: 'engine.probe.objectInAreaEffect',
+    kind: 'query',
+    listensTo: [],
+    params: z.object({
+      objectId: z.string().min(1),
+      areaInstanceId: z.string().min(1),
+    }),
+    returns: 'boolean',
+    initial: false,
+    evaluate(_state, ctx) {
+      const object = ctx.state.map.objects.find(
+        (entry) => entry.id === stringArg(ctx, 'objectId'),
+      );
+      const area = (ctx.state.map.areas ?? []).find(
+        (entry) => entry.id === stringArg(ctx, 'areaInstanceId'),
+      );
+      if (!object || !area || object.status !== 'active') {
+        return false;
+      }
+      return areaContainsCell(area, objectCell(object));
+    },
+  },
+  {
+    id: 'engine.probe.areaEffectTag',
+    kind: 'query',
+    listensTo: [],
+    params: z.object({
+      areaInstanceId: z.string().min(1),
+      tag: z.string().min(1),
+    }),
+    returns: 'boolean',
+    initial: false,
+    evaluate(_state, ctx) {
+      const area = (ctx.state.map.areas ?? []).find(
+        (entry) => entry.id === stringArg(ctx, 'areaInstanceId'),
+      );
+      return area !== undefined && area.tags.includes(stringArg(ctx, 'tag'));
     },
   },
   {

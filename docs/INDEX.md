@@ -8,6 +8,8 @@
 | [data_format/SPELL_FORMAT.md](data_format/SPELL_FORMAT.md) | 法术内容、VSM、targeting/propagation、effects、升环与环位 |
 | [data_format/CAMPAIGN_FORMAT.md](data_format/CAMPAIGN_FORMAT.md) | 战役清单、玩家/敌人、spawn、requirements 与开局映射 |
 | [backend_logic/EFFECT_FORMAT.md](backend_logic/EFFECT_FORMAT.md) | Effect 结构、触发树、动作、持续时间、区域、叠加与实例 |
+| [backend_logic/CONDITION_FORMAT.md](backend_logic/CONDITION_FORMAT.md) | 状态效果（condition）结构、级别定义、规则与运行时实例 |
+| [backend_logic/AREA_EFFECT_FORMAT.md](backend_logic/AREA_EFFECT_FORMAT.md) | 区域效果云（area_effect）结构、规则、视野与运行时实例 |
 | [backend_logic/TRIGGER_PROBE.md](backend_logic/TRIGGER_PROBE.md) | Trigger 树、条件表达式、Probe 定义/运行时与事件接口 |
 | [backend_logic/GAME_LOOP.md](backend_logic/GAME_LOOP.md) | 战斗循环、命令、合法动作、Prompt/Respond 与事件同步契约 |
 | [backend_logic/RULESETS.md](backend_logic/RULESETS.md) | 规则集边界、通用战斗进程契约与接入方式 |
@@ -20,9 +22,7 @@
 
 其他入口：
 
-- [PROJECT_MAP.md](../PROJECT_MAP.md)：粗粒度目录、职责摘要与常用内容索引。
-- [RESERVED.md](../RESERVED.md)：待办事项唯一清单。
-- [CLAUDE.md](../CLAUDE.md)：最新进度、文档纪律、常用命令与硬规则。
+- 内部开发过程文档（仅 `dev` 分支）：[PROJECT_MAP.md](https://github.com/Thz922/Tactics-DND/blob/dev/PROJECT_MAP.md)（粗粒度目录、职责摘要与常用内容索引）、[RESERVED.md](https://github.com/Thz922/Tactics-DND/blob/dev/RESERVED.md)（待办事项唯一清单）、[CLAUDE.md](https://github.com/Thz922/Tactics-DND/blob/dev/CLAUDE.md)（最新进度、文档纪律、常用命令与硬规则）。
 - [README.md](../README.md)：项目简介、快速开始与授权。
 - [LICENSE](../LICENSE)：代码许可证（MIT）。
 - [CONTENT-LICENSE.md](../CONTENT-LICENSE.md)：原创文档与原创内容许可（CC BY-NC-SA 4.0）。

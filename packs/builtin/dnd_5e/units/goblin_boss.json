@@ -1,0 +1,78 @@
+{
+  "kind": "unit",
+  "schemaVersion": 9,
+  "id": "dnd_5e.unit.goblin_boss",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Goblin Boss",
+  "description": "SRD 5.2.1 base stat block for Goblin Boss (fields representable by the current unit schema; unsupported traits and special actions are omitted).",
+  "size": "small",
+  "creatureType": "fey",
+  "tags": [
+    "goblinoid"
+  ],
+  "abilities": {
+    "str": 10,
+    "dex": 15,
+    "con": 10,
+    "int": 10,
+    "wis": 8,
+    "cha": 10
+  },
+  "challenge": {
+    "rating": 1,
+    "xp": 200
+  },
+  "proficiencyOverride": null,
+  "baseMaxHp": 21,
+  "defenses": {
+    "naturalAc": 17,
+    "resistances": [],
+    "immunities": [],
+    "vulnerabilities": [],
+    "damageThreshold": null
+  },
+  "speed": {
+    "walk": 30,
+    "fly": 0,
+    "swim": 0,
+    "climb": 0,
+    "burrow": 0,
+    "hover": false
+  },
+  "senses": [
+    {
+      "kind": "darkvision",
+      "rangeFt": 60
+    }
+  ],
+  "languages": [
+    "common",
+    "goblin"
+  ],
+  "saveProficiencies": [],
+  "skillProficiencies": [
+    {
+      "skill": "stealth",
+      "proficient": true,
+      "expertise": true
+    }
+  ],
+  "armorProficiencies": [],
+  "weaponProficiencies": [
+    "simple",
+    "martial"
+  ],
+  "equipment": [
+    {
+      "slot": "mainHand",
+      "itemId": "dnd_5e.item.scimitar"
+    },
+    {
+      "slot": "offHand",
+      "itemId": "dnd_5e.item.shortbow"
+    }
+  ],
+  "actions": [],
+  "spellcasting": null
+}

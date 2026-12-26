@@ -3,8 +3,12 @@ import type {
   MapGroundTile,
   MapSpawn,
   MapView,
+  MapViewLayer,
   MapWallTile,
+  PortalCostExpr,
 } from '../../../shared/map.ts';
+import type { Cell } from '../../../shared/area.ts';
+import type { LightingLevel } from '../../../shared/fog.ts';
 import type {
   MapEdge,
   MapObjectState,
@@ -36,8 +40,37 @@ export interface CompiledPlacement {
   baseMaxHp: number;
   naturalAc: number | null;
   immunities: string[];
+  material: string;
+  damageThreshold: number | null;
   /** edge placement 对应的唯一边界坐标；cell placement 为 null。 */
   boundary: PlacementEdge | null;
+}
+
+export interface CompiledPortal {
+  id: string;
+  from: Cell;
+  to: Cell;
+  cost: PortalCostExpr;
+  costFt: number;
+}
+
+export const LIGHTING_LEVELS: readonly LightingLevel[] = ['bright', 'dim', 'dark'];
+
+export function lightingIndexOf(level: LightingLevel | undefined): number {
+  if (level === 'dim') {
+    return 1;
+  }
+  if (level === 'dark') {
+    return 2;
+  }
+  return 0;
+}
+
+export function lightingAt(layer: CompiledLayer, x: number, y: number): LightingLevel {
+  if (x < 0 || y < 0 || x >= layer.width || y >= layer.height) {
+    return 'bright';
+  }
+  return LIGHTING_LEVELS[layer.lighting[y * layer.width + x] ?? 0] ?? 'bright';
 }
 
 export interface CompiledLayer {
@@ -49,12 +82,15 @@ export interface CompiledLayer {
   height: number;
   /** 值 = 索引到 CompiledMap.groundTiles。 */
   ground: Uint16Array;
+  /** 逐格光照索引：0 bright / 1 dim / 2 dark，维度 width × height。 */
+  lighting: Uint8Array;
   /** 维度 width × (height+1)，值 = 索引到 CompiledMap.wallTiles。 */
   horizontalWalls: Uint16Array;
   /** 维度 (width+1) × height，值 = 索引到 CompiledMap.wallTiles。 */
   verticalWalls: Uint16Array;
   spawns: MapSpawn[];
   placements: CompiledPlacement[];
+  portals: CompiledPortal[];
 }
 
 /** 加载器产出的只读编译地图；规则代码只读它，不接触文件与作者 JSON。 */
@@ -69,6 +105,7 @@ export interface CompiledMap {
   wallTiles: MapWallTile[];
   layers: CompiledLayer[];
   layerByZ: Map<number, CompiledLayer>;
+  portals: CompiledPortal[];
 }
 
 export interface MapRegistry {
@@ -123,16 +160,20 @@ export function instantiateObject(placement: CompiledPlacement): MapObjectState 
   };
 }
 
-/** 快照用的只读静态地图投影。 */
-export function buildMapView(map: CompiledMap, layerZ: number): MapView | null {
-  const layer = layerOf(map, layerZ);
-  if (!layer) {
-    return null;
-  }
+/** 快照用的只读静态地图投影（全部层按 z 升序）。 */
+export function buildMapView(map: CompiledMap): MapView {
+  const layers: MapViewLayer[] = map.layers.map((layer) => ({
+    z: layer.z,
+    name: layer.name,
+    heightFt: layer.heightFt,
+    elevationFt: layer.elevationFt,
+    ground: Array.from(layer.ground),
+    horizontalWalls: Array.from(layer.horizontalWalls),
+    verticalWalls: Array.from(layer.verticalWalls),
+  }));
   return {
     id: map.definition.id,
     version: map.definition.version,
-    layerZ,
     width: map.width,
     height: map.height,
     tileFt: map.tileFt,
@@ -140,11 +181,6 @@ export function buildMapView(map: CompiledMap, layerZ: number): MapView | null {
     diagonalCorners: map.diagonalCorners,
     groundTiles: map.groundTiles.map((tile) => ({ ...tile })),
     wallTiles: map.wallTiles.map((tile) => ({ ...tile })),
-    layer: {
-      z: layer.z,
-      ground: Array.from(layer.ground),
-      horizontalWalls: Array.from(layer.horizontalWalls),
-      verticalWalls: Array.from(layer.verticalWalls),
-    },
+    layers,
   };
 }

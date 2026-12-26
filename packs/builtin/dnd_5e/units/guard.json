@@ -1,0 +1,66 @@
+{
+  "kind": "unit",
+  "schemaVersion": 9,
+  "id": "dnd_5e.unit.guard",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Guard",
+  "description": "SRD 5.2.1 base stat block for Guard (fields representable by the current unit schema; unsupported traits and special actions are omitted).",
+  "size": "medium",
+  "creatureType": "humanoid",
+  "tags": [],
+  "abilities": {
+    "str": 13,
+    "dex": 12,
+    "con": 12,
+    "int": 10,
+    "wis": 11,
+    "cha": 10
+  },
+  "challenge": {
+    "rating": 0.125,
+    "xp": 25
+  },
+  "proficiencyOverride": null,
+  "baseMaxHp": 11,
+  "defenses": {
+    "naturalAc": 16,
+    "resistances": [],
+    "immunities": [],
+    "vulnerabilities": [],
+    "damageThreshold": null
+  },
+  "speed": {
+    "walk": 30,
+    "fly": 0,
+    "swim": 0,
+    "climb": 0,
+    "burrow": 0,
+    "hover": false
+  },
+  "senses": [],
+  "languages": [
+    "common"
+  ],
+  "saveProficiencies": [],
+  "skillProficiencies": [
+    {
+      "skill": "perception",
+      "proficient": true,
+      "expertise": false
+    }
+  ],
+  "armorProficiencies": [],
+  "weaponProficiencies": [
+    "simple",
+    "martial"
+  ],
+  "equipment": [
+    {
+      "slot": "mainHand",
+      "itemId": "dnd_5e.item.spear"
+    }
+  ],
+  "actions": [],
+  "spellcasting": null
+}

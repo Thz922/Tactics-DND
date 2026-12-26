@@ -121,6 +121,8 @@ async function logText() {
 await send('Runtime.enable');
 await send('Page.enable');
 
+await waitFor("!document.querySelector('#boot-splash')", 'boot splash dismissed', 30000);
+
 await waitFor("!!document.querySelector('.menu-title')", 'main menu');
 await waitFor(
   "(() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent.includes('开始本地战斗')); return !!b && !b.disabled; })()",
@@ -148,11 +150,34 @@ await waitFor(
 );
 await sleep(300);
 
+if (await evaluate("!!document.querySelector('[data-testid=rules-toggle]')")) {
+  throw new Error('battle rules button should be removed');
+}
+
 console.log('status:', await evaluate("document.querySelector('[data-testid=app-status]')?.textContent"));
 console.log('room/seat:', await evaluate("document.querySelector('.topbar-title')?.innerText.replace(/\\n/g, ' | ')"));
 
-// 1) 英雄移动到哥布林相邻格 (4,5)，用于验证攻击选择流程
+// 1) 英雄移动到哥布林相邻格 (4,5)：点击蓝格只预览，按“移动”确认后才执行
+await waitFor(
+  "(() => { const b = [...document.querySelectorAll('.action-bar button')].find((x) => x.textContent.includes('移动')); return !!b && b.disabled; })()",
+  'move button disabled before preview',
+);
 await clickCell(4, 5);
+await waitFor(
+  "document.querySelector('[data-testid=mode-hint]')?.textContent?.includes('移动预览')",
+  'move preview hint',
+);
+await waitFor(
+  "(() => { const b = [...document.querySelectorAll('.action-bar button')].find((x) => x.textContent.includes('移动')); return !!b && !b.disabled; })()",
+  'move button enabled after preview',
+);
+await sleep(150);
+if ((await logText()).includes('Fighter 移动')) {
+  throw new Error('move was sent before confirming preview');
+}
+await evaluate(
+  "[...document.querySelectorAll('.action-bar button')].find((x) => x.textContent.includes('移动'))?.click()",
+);
 await waitFor("document.querySelector('[data-testid=log]')?.innerText?.includes('Fighter 移动')", 'fighter move');
 console.log('move ok');
 
@@ -186,7 +211,7 @@ await waitFor(
 const attackTitle = await evaluate(
   "document.querySelector('[data-testid=attack-panel] h4')?.textContent ?? ''",
 );
-if (!attackTitle.includes('Flaming Longsword') || !attackTitle.includes('武器攻击')) {
+if (!attackTitle.includes('Flaming Longsword') || !attackTitle.includes('攻击')) {
   throw new Error(`unexpected attack panel title: ${attackTitle}`);
 }
 if (!(await evaluate("document.querySelector('[data-testid=attack-confirm]')?.disabled === true"))) {
@@ -194,12 +219,12 @@ if (!(await evaluate("document.querySelector('[data-testid=attack-confirm]')?.di
 }
 await clickCell(5, 5);
 await waitFor(
-  "document.querySelector('[data-testid=attack-target]')?.textContent?.includes('Goblin')",
-  'attack target selected',
-);
-await waitFor(
   "document.querySelector('[data-testid=attack-confirm]')?.disabled === false",
   'attack confirm ready',
+);
+await waitFor(
+  "document.querySelector('[data-testid=attack-aim-coordinate]')?.textContent?.includes('(5, 5, 1)')",
+  'attack selected coordinate',
 );
 const logBeforeConfirm = await logText();
 if (logBeforeConfirm.includes('Fighter 攻击')) {
@@ -210,8 +235,17 @@ await waitFor("document.querySelector('[data-testid=log]')?.innerText?.includes(
 await waitFor("!document.querySelector('[data-testid=attack-panel-overlay]')", 'attack panel closed after result');
 console.log('weapon confirm ok');
 
-// 1.6) 移到火球范围外 (4,6)，避免被后续火球波及
+// 1.6) 移到火球范围外 (4,6)，避免被后续火球波及；点击预览后用 M 快捷键确认
 await clickCell(4, 6);
+await waitFor(
+  "document.querySelector('[data-testid=mode-hint]')?.textContent?.includes('移动预览')",
+  'second move preview hint',
+);
+await sleep(150);
+if ((await logText()).match(/Fighter 移动/g)?.length !== 1) {
+  throw new Error('second move was sent before confirming preview');
+}
+await evaluate("window.dispatchEvent(new KeyboardEvent('keydown', { key: 'm', bubbles: true }))");
 await waitFor(
   "(document.querySelector('[data-testid=log]')?.innerText.match(/Fighter 移动/g) ?? []).length >= 2",
   'fighter move away',
@@ -247,7 +281,7 @@ console.log('unit inspector ok');
 // 3) 选中宝箱地块 (4,4)
 await clickCell(4, 4);
 await waitFor(
-  "document.querySelector('[data-testid=tile-panel] .pixel-stats > div:first-child dd')?.textContent?.trim() === '(4, 4)'",
+  "document.querySelector('[data-testid=tile-panel] .pixel-stats > div:first-child dd')?.textContent?.trim() === '(4, 4, 1)'",
   'select tile',
 );
 const tileHeading = await evaluate(

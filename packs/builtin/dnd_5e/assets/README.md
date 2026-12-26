@@ -1,7 +1,14 @@
 # Sample assets
 
-These SVGs are simple CC0 placeholders generated for the sample pack. They are
-not final artwork and they do not participate in `contentHash`.
+Most SVGs in this directory are simple CC0 placeholders generated for the sample
+pack. The four unit tokens `tokens/tairitsu.svg`, `tokens/kokoro.svg`,
+`tokens/james_n.svg`, and `tokens/milk_d.svg` are original pixel-art character
+tokens drawn for the Muster Field Betrayal party. The two-story tower set
+(`tiles/tower_floor.svg`, `tiles/tower_upper.svg`, `tiles/tower_stairs.svg`,
+`tiles/tower_wall.svg`, `tiles/tower_pillar.svg`, `backgrounds/tower_interior.svg`,
+and `maps/two_story_tower.svg`) is original artwork drawn for the Two-Story
+Tower test map. All of these SVGs are released as CC0. Assets do not
+participate in `contentHash`.
 
 ## Key mapping
 
@@ -24,7 +31,8 @@ A theme may override any key without changing content or `contentHash`.
 
 ## License
 
-The placeholder SVGs in this directory are released as CC0.
+All SVGs in this directory, including the four custom Betrayal unit tokens and
+the two-story tower tiles, background, and thumbnail, are released as CC0.
 
 The declarative animation JSON files in `animations/` are original content
 licensed under CC BY-NC-SA 4.0 (see

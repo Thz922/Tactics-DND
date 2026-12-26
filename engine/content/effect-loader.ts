@@ -1,6 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import {
   EffectDefinitionSchema,
@@ -16,6 +15,8 @@ import { createEffectRegistry, type EffectRegistry } from '../core/effects/contr
 import { parseDiceExpression } from '../core/dice/index.ts';
 import { collectTriggerEvents } from '../core/effects/trigger.ts';
 import { checkValueScope } from './value-scope.ts';
+import { validateActionList } from './action-validation.ts';
+import { BUILTIN_PACK_DIR } from './pack-path.ts';
 
 export interface ProbeLookup {
   get(id: string): unknown;
@@ -23,6 +24,8 @@ export interface ProbeLookup {
 
 export interface LoadEffectsOptions {
   probes?: ProbeLookup;
+  conditionIds?: ReadonlySet<string>;
+  areaEffectIds?: ReadonlySet<string>;
 }
 
 const KNOWN_EVENTS = new Set<string>(KNOWN_EVENT_KINDS);
@@ -255,7 +258,7 @@ function checkActionScope(
 function validateDefinition(
   definition: EffectDefinition,
   source: string,
-  probes?: ProbeLookup,
+  options: LoadEffectsOptions,
 ): string[] {
   const errors: string[] = [];
   if (definition.ruleset !== '2024') {
@@ -273,14 +276,22 @@ function validateDefinition(
     0,
     { nodes: 0 },
     errors,
-    probes,
+    options.probes,
   );
   checkTriggerScope(definition.trigger, `${source}: trigger`, errors);
   const actionCounter = { actions: 0 };
   definition.actions.forEach((action, index) => {
-    checkAction(action, `${source}: actions[${index}]`, 0, actionCounter, errors, probes);
+    checkAction(action, `${source}: actions[${index}]`, 0, actionCounter, errors, options.probes);
     checkActionScope(action, `${source}: actions[${index}]`, new Set(), errors);
   });
+  errors.push(
+    ...validateActionList(definition.actions, `${source}: actions`, {
+      allowedRoots: EFFECT_ACTION_ROOTS,
+      probes: options.probes,
+      conditionIds: options.conditionIds,
+      areaEffectIds: options.areaEffectIds,
+    }),
+  );
   return errors;
 }
 
@@ -333,7 +344,7 @@ export function loadEffectDefinitionsFromDirectory(
       continue;
     }
     seen.set(definition.id, file);
-    errors.push(...validateDefinition(definition, file, options.probes));
+    errors.push(...validateDefinition(definition, file, options));
     definitions.push(definition);
   }
 
@@ -350,9 +361,7 @@ export function loadEffectRegistryFromDirectory(
   return createEffectRegistry(loadEffectDefinitionsFromDirectory(directory, options));
 }
 
-export const BUILTIN_EFFECTS_DIR = fileURLToPath(
-  new URL('../../packs/builtin/dnd_5e/effects', import.meta.url),
-);
+export const BUILTIN_EFFECTS_DIR = join(BUILTIN_PACK_DIR, 'effects');
 
 export function loadBuiltinEffectRegistry(options: LoadEffectsOptions = {}): EffectRegistry {
   return loadEffectRegistryFromDirectory(BUILTIN_EFFECTS_DIR, options);

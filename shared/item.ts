@@ -1,9 +1,11 @@
 import { z } from 'zod';
 
+import { AimParametersSchema } from './aim.ts';
+
 import { EquipmentSlotSchema, ModifierSchema } from './state.ts';
 
 /**
- * item 内容 schema（schemaVersion 8）。
+ * item 内容 schema（schemaVersion 9）。
  * 物品只描述静态定义；运行时装备 profile/动作由规则集实例化生成。
  */
 
@@ -77,6 +79,8 @@ export const ItemWeaponSchema = z
       })
       .strict()
       .optional(),
+    /** 攻击轨迹参数（投掷弧高、寻路形状等）；缺省用方式默认值。 */
+    parameters: AimParametersSchema.optional(),
     magicBonus: z.number().int().optional(),
     properties: z.array(z.string().min(1)).optional(),
     mastery: z.string().min(1).optional(),
@@ -130,7 +134,7 @@ export type ItemEffectEntry = z.infer<typeof ItemEffectEntrySchema>;
 export const ItemDefinitionSchema = z
   .object({
     kind: z.literal('item'),
-    schemaVersion: z.literal(8),
+    schemaVersion: z.literal(9),
     id: z.string().min(1),
     version: z.number().int().positive(),
     ruleset: z.enum(['2014', '2024']).optional(),

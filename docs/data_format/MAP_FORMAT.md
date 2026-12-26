@@ -1,6 +1,6 @@
 # MAP_FORMAT.md — 地图、Tile 平面与 `.tiles`
 
-本文件定义 `map`（`maps/*.json`）的 base+overlays 平面、边界墙、tileset、放置物/出生点引用与可选 `.tiles` 二进制负载。`schemaVersion = 8`、`.tiles` 的 `formatVersion = 1`。
+本文件定义 `map`（`maps/*.json`）的 base+overlays 平面、边界墙、tileset、放置物/出生点引用与可选 `.tiles` 二进制负载。`schemaVersion = 9`、`.tiles` 的 `formatVersion = 1`。
 
 结构概览：
 
@@ -9,7 +9,7 @@ map.json
 ├─ grid { width, height, tileFt, diagonal, diagonalCorners }
 ├─ background?
 ├─ tilesets { ground[], walls[] }
-├─ layers[] { z, name, heightFt, elevationFt, ground?, walls?, objects[], spawns[], triggers[], portals[] }
+├─ layers[] { z, name, ambientLight?, heightFt, elevationFt, ground?, walls?, objects[], spawns[], triggers[], portals[] }
 └─ tiles? { file, formatVersion, compression, hash }  // 与各层 ground/walls 二选一
 ```
 
@@ -38,6 +38,8 @@ map.json
 | `costFt` | 正整数（可选，缺省 `grid.tileFt`） | 进入该格移动消耗 |
 | `heightFt` | 非负整数或 `null` | 地面高度；`null` 表示到层净高 |
 | `blocksSight` | 布尔 | 是否阻挡视线/射线 |
+| `opaque` | 布尔（可选，默认 `true`） | 是否绘制不透明地面；`false` 为楼层空洞，可透出下层 |
+| `lighting` | `bright \| dim \| dark`（可选） | 该地面类型的光照；缺省继承层 `ambientLight` |
 | `tags` | 字符串数组（可选） | 地形标签（如 `difficult`） |
 
 `walls[]`：
@@ -57,6 +59,7 @@ map.json
 |---|---|---|
 | `z` | 正整数；全图唯一 | 层号，`0` 仅背景不参与网格 |
 | `name` | 字符串 | 层展示名 |
+| `ambientLight` | `bright \| dim \| dark`（可选，默认 `bright`） | 战争迷雾光照：明亮/昏暗普通视觉不限距，`dark` 按感官范围限距 |
 | `heightFt` | 正整数 | 层净高 |
 | `elevationFt` | 整数 | 层高程 |
 | `ground` | `Plane`（见下） | 地面平面（内联模式） |
@@ -64,7 +67,7 @@ map.json
 | `objects` | Placement 数组 | 放置物实例，字段见 [ITEM_OBJECT_FORMAT.md](ITEM_OBJECT_FORMAT.md) |
 | `spawns` | `{ x, y, ref: 字符/单位完整 id }[]` | 出生点引用 |
 | `triggers` | 对象数组 | 区域触发器数据 |
-| `portals` | 对象数组 | 跨层连接数据 |
+| `portals` | `MapPortal[]` | 单向传送点（可选路径边），见下 |
 
 ### Plane（base + overlays）
 
@@ -72,11 +75,12 @@ map.json
 |---|---|---|
 | `base` | 对应字典中的 `id` 字符串 | 初始填充值 |
 | `overlays` | 覆盖数组，按顺序应用 | 后写覆盖先写 |
-| 覆盖矩形 | `{ from: [x1,y1], to: [x2,y2], tile/wall: id }` | 闭区间矩形覆盖 |
-| 覆盖单点 | `{ at: [x,y], tile/wall: id }` | 1×1 覆盖 |
+| 覆盖矩形 | `{ from: [x1,y1], to: [x2,y2], tile/wall: id, lighting? }` | 闭区间矩形覆盖；地面覆盖可带 `lighting` |
+| 覆盖单点 | `{ at: [x,y], tile/wall: id, lighting? }` | 1×1 覆盖；地面覆盖可带 `lighting` |
 | 值字段 | 地面用 `tile`，墙用 `wall` | 引用字典 id |
+| 光照优先级 | 地面覆盖 `lighting` > 地面图块 `lighting` > 层 `ambientLight` > `bright` | 编译期解析为逐格 `lighting[]` |
 
-约束：坐标必须在范围内；`from ≤ to`；未知 id 拒绝。
+约束：坐标必须在范围内；`from ≤ to`；未知 id 拒绝。光照字段为 `schemaVersion = 9` 的向后兼容可选增量，现有地图缺省全明亮。
 
 ### 边界墙平面
 
@@ -95,7 +99,21 @@ map.json
 | 物件 placement 校验 | 引用存在；cell/edge 类型匹配；同格/同边/同 id 冲突拒绝 | 保持放置唯一 |
 | spawn 校验 | 范围内、地面 `walkable`、未被 cell 物件占据、ref 存在 | 保证开局位置合法 |
 | 背包深度 | ≤ 4 | 嵌套 Backpack 限制 |
-| 触发器/portal | `layers[].triggers[]` / `layers[].portals[]` 对象数组 | schema 保留该结构 |
+| 触发器 | `layers[].triggers[]` 对象数组 | schema 保留该结构 |
+| portal | `{ id, x, y, target: { x, y, z? }, cost? }` | 端点在图内且地面可通行、目标层存在、cost 求值为非负整数 |
+
+## 传送点（portals）
+
+传送点为**单向、可选路径边**：单位可以正常停留在起点，不必强制传送；寻路/可移动范围把它作为可选边加入同一层 8 向图与跨层图。
+
+| 名称 | 接收数值 | 简要职责 |
+|---|---|---|
+| `id` | 字符串，全图唯一 | 传送点标识 |
+| `x` / `y` | 非负整数 | 来源格（位于 portal 所属 layer，z = layer.z） |
+| `target` | `{ x, y, z? }` | 目标格；`z` 省略时等于来源 layer.z；目标层必须存在 |
+| `cost` | `PortalCostExpr`（可选，默认 `0`） | 移动速度消耗表达式，单位英尺，结果必须为非负整数 |
+
+`PortalCostExpr`：非负整数常量、`ref: "$layerHeight" | "$l2Distance"`、或 `{ op: "add"|"sub"|"mul"|"div"|"min"|"max"|"floor"|"ceil"|"round", args[] }`。`$layerHeight = |目标层 elevationFt - 来源层 elevationFt|`；`$l2Distance = hypot(dx*tileFt, dy*tileFt, ΔelevationFt)`（三维 L2）；除数为 0、负结果或非整数结果在加载期拒绝。
 
 ## 可选 `.tiles` 二进制
 

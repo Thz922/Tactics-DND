@@ -1,0 +1,40 @@
+{
+  "kind": "item",
+  "schemaVersion": 9,
+  "id": "dnd_5e.item.guard_captain_longsword",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Longsword",
+  "description": "SRD 5.2.1 monster attack profile for Longsword (base weapon damage only; additional riders are not implemented).",
+  "category": "weapon",
+  "rarity": "common",
+  "tags": [
+    "weapon",
+    "monster",
+    "slashing"
+  ],
+  "equip": {
+    "slots": [
+      "mainHand",
+      "offHand"
+    ],
+    "hands": 2
+  },
+  "weapon": {
+    "kind": "melee",
+    "category": "simple",
+    "ability": "str",
+    "damage": {
+      "dice": "2d10",
+      "type": "slashing"
+    },
+    "rangeFt": 5,
+    "magicBonus": 0,
+    "properties": []
+  },
+  "armor": null,
+  "shield": null,
+  "modifiers": [],
+  "effects": [],
+  "uses": null
+}

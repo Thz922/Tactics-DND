@@ -1,0 +1,73 @@
+{
+  "kind": "unit",
+  "schemaVersion": 9,
+  "id": "dnd_5e.unit.brown_bear",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Brown Bear",
+  "description": "SRD 5.2.1 base stat block for Brown Bear (fields representable by the current unit schema; unsupported traits and special actions are omitted).",
+  "size": "large",
+  "creatureType": "beast",
+  "tags": [],
+  "abilities": {
+    "str": 17,
+    "dex": 12,
+    "con": 15,
+    "int": 2,
+    "wis": 13,
+    "cha": 7
+  },
+  "challenge": {
+    "rating": 1,
+    "xp": 200
+  },
+  "proficiencyOverride": null,
+  "baseMaxHp": 22,
+  "defenses": {
+    "naturalAc": 11,
+    "resistances": [],
+    "immunities": [],
+    "vulnerabilities": [],
+    "damageThreshold": null
+  },
+  "speed": {
+    "walk": 40,
+    "fly": 0,
+    "swim": 0,
+    "climb": 30,
+    "burrow": 0,
+    "hover": false
+  },
+  "senses": [
+    {
+      "kind": "darkvision",
+      "rangeFt": 60
+    }
+  ],
+  "languages": [],
+  "saveProficiencies": [],
+  "skillProficiencies": [
+    {
+      "skill": "perception",
+      "proficient": true,
+      "expertise": false
+    }
+  ],
+  "armorProficiencies": [],
+  "weaponProficiencies": [
+    "simple",
+    "martial"
+  ],
+  "equipment": [
+    {
+      "slot": "mainHand",
+      "itemId": "dnd_5e.item.brown_bear_bite"
+    },
+    {
+      "slot": "offHand",
+      "itemId": "dnd_5e.item.brown_bear_claw"
+    }
+  ],
+  "actions": [],
+  "spellcasting": null
+}

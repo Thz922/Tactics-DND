@@ -97,7 +97,7 @@ export type ObjectInteraction = z.infer<typeof ObjectInteractionSchema>;
 export const ObjectDefinitionSchema = z
   .object({
     kind: z.literal('object'),
-    schemaVersion: z.literal(8),
+    schemaVersion: z.literal(9),
     id: z.string().min(1),
     version: z.number().int().positive(),
     ruleset: z.enum(['2014', '2024']).optional(),

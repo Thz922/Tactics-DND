@@ -25,9 +25,11 @@ of the Coast LLC. Dungeons & Dragons, D&D, and their respective logos are
 trademarks of Wizards of the Coast LLC. No Wizards of the Coast logos or
 official artwork are used by this project.
 
-## Placeholder assets
+## SVG assets
 
-The placeholder SVGs in `packs/builtin/dnd_5e/assets/` are released as CC0.
+The placeholder and original SVGs in `packs/builtin/dnd_5e/assets/` (including
+the Betrayal unit tokens and the Two-Story Tower tiles, background, and
+thumbnail) are released as CC0.
 
 ## Scope
 

@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <title>Two-Story Tower: Interior Backdrop</title>
+  <defs>
+    <radialGradient id="tower-glow" cx="50%" cy="44%" r="72%">
+      <stop offset="0%" stop-color="#35404d"/>
+      <stop offset="55%" stop-color="#1f2630"/>
+      <stop offset="100%" stop-color="#0d1015"/>
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#tower-glow)"/>
+  <!-- Faint masonry course lines. -->
+  <g stroke="#0b0e12" stroke-width="2" opacity="0.55">
+    <path d="M0 40H512M0 88H512M0 136H512M0 184H512M0 232H512M0 280H512M0 328H512M0 376H512M0 424H512M0 472H512"/>
+    <path d="M64 0V40M160 40V88M96 88V136M192 136V184M128 184V232M224 232V280M160 280V328M256 328V376M192 376V424M288 424V472M224 472V512"/>
+    <path d="M320 0V40M416 40V88M352 88V136M448 136V184M384 184V232M480 232V280M416 280V328M512 328V376"/>
+    <path d="M0 376V424M32 424V472M64 472V512"/>
+  </g>
+  <!-- Concentric tower floor-plan rings and eight stair spokes. -->
+  <g fill="none" stroke="#9fb1c9" opacity="0.12">
+    <circle cx="256" cy="226" r="88" stroke-width="3"/>
+    <circle cx="256" cy="226" r="154" stroke-width="2"/>
+    <circle cx="256" cy="226" r="220" stroke-width="2" stroke-dasharray="14 10"/>
+    <path d="M256 6V446M36 226H476M100 70L412 382M412 70L100 382" stroke-width="1"/>
+  </g>
+  <!-- Four warm torch glints just off the corners. -->
+  <g fill="#d9a14a" opacity="0.22">
+    <circle cx="70" cy="74" r="26"/>
+    <circle cx="442" cy="74" r="26"/>
+    <circle cx="70" cy="438" r="26"/>
+    <circle cx="442" cy="438" r="26"/>
+  </g>
+  <g fill="#f3cd7c" opacity="0.28">
+    <circle cx="70" cy="74" r="9"/>
+    <circle cx="442" cy="74" r="9"/>
+    <circle cx="70" cy="438" r="9"/>
+    <circle cx="442" cy="438" r="9"/>
+  </g>
+  <!-- Vignette frame. -->
+  <rect x="10" y="10" width="492" height="492" fill="none" stroke="#0a0c10" stroke-width="20" opacity="0.55"/>
+</svg>

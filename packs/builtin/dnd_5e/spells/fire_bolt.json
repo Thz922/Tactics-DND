@@ -1,6 +1,6 @@
 {
   "kind": "spell",
-  "schemaVersion": 8,
+  "schemaVersion": 9,
   "id": "dnd_5e.spell.fire_bolt",
   "version": 1,
   "ruleset": "2024",

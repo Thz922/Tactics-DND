@@ -1,0 +1,80 @@
+{
+  "kind": "unit",
+  "schemaVersion": 9,
+  "id": "dnd_5e.unit.bandit_captain",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Bandit Captain",
+  "description": "SRD 5.2.1 base stat block for Bandit Captain (fields representable by the current unit schema; unsupported traits and special actions are omitted).",
+  "size": "medium",
+  "creatureType": "humanoid",
+  "tags": [],
+  "abilities": {
+    "str": 15,
+    "dex": 16,
+    "con": 14,
+    "int": 14,
+    "wis": 11,
+    "cha": 14
+  },
+  "challenge": {
+    "rating": 2,
+    "xp": 450
+  },
+  "proficiencyOverride": null,
+  "baseMaxHp": 52,
+  "defenses": {
+    "naturalAc": 15,
+    "resistances": [],
+    "immunities": [],
+    "vulnerabilities": [],
+    "damageThreshold": null
+  },
+  "speed": {
+    "walk": 30,
+    "fly": 0,
+    "swim": 0,
+    "climb": 0,
+    "burrow": 0,
+    "hover": false
+  },
+  "senses": [],
+  "languages": [
+    "common",
+    "thieves' cant"
+  ],
+  "saveProficiencies": [
+    "str",
+    "dex",
+    "wis"
+  ],
+  "skillProficiencies": [
+    {
+      "skill": "athletics",
+      "proficient": true,
+      "expertise": false
+    },
+    {
+      "skill": "deception",
+      "proficient": true,
+      "expertise": false
+    }
+  ],
+  "armorProficiencies": [],
+  "weaponProficiencies": [
+    "simple",
+    "martial"
+  ],
+  "equipment": [
+    {
+      "slot": "mainHand",
+      "itemId": "dnd_5e.item.scimitar"
+    },
+    {
+      "slot": "offHand",
+      "itemId": "dnd_5e.item.pistol"
+    }
+  ],
+  "actions": [],
+  "spellcasting": null
+}

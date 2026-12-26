@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" shape-rendering="crispEdges">
+  <title>Two-Story Tower: Ground Floor Flagstone</title>
+  <rect width="64" height="64" fill="#5f5b52"/>
+  <!-- Staggered flagstones, kept close in value so grid boundaries stay subtle. -->
+  <rect x="0" y="0" width="30" height="20" fill="#7b766b"/>
+  <rect x="32" y="0" width="32" height="20" fill="#716d63"/>
+  <rect x="0" y="22" width="18" height="20" fill="#726e64"/>
+  <rect x="20" y="22" width="28" height="20" fill="#807b70"/>
+  <rect x="50" y="22" width="14" height="20" fill="#6d6960"/>
+  <rect x="0" y="44" width="38" height="20" fill="#787369"/>
+  <rect x="40" y="44" width="24" height="20" fill="#6f6b62"/>
+  <!-- Top-left bevel highlights and bottom-right shadows. -->
+  <rect x="0" y="0" width="30" height="2" fill="#928c7f"/>
+  <rect x="0" y="0" width="2" height="20" fill="#8b8579"/>
+  <rect x="28" y="2" width="2" height="18" fill="#67635a"/>
+  <rect x="32" y="0" width="32" height="2" fill="#857f74"/>
+  <rect x="32" y="0" width="2" height="20" fill="#807a70"/>
+  <rect x="62" y="2" width="2" height="18" fill="#5e5a52"/>
+  <rect x="0" y="22" width="18" height="2" fill="#878175"/>
+  <rect x="20" y="22" width="28" height="2" fill="#958f82"/>
+  <rect x="20" y="22" width="2" height="20" fill="#8d877b"/>
+  <rect x="46" y="24" width="2" height="18" fill="#69655c"/>
+  <rect x="50" y="22" width="14" height="2" fill="#827c71"/>
+  <rect x="0" y="44" width="38" height="2" fill="#8e887b"/>
+  <rect x="0" y="44" width="2" height="20" fill="#878175"/>
+  <rect x="36" y="46" width="2" height="18" fill="#635f57"/>
+  <rect x="40" y="44" width="24" height="2" fill="#857f74"/>
+  <rect x="62" y="44" width="2" height="20" fill="#666259"/>
+  <!-- Hairline cracks, chips and wear. -->
+  <path d="M8 10h6v1h-4v2H8z" fill="#69655c"/>
+  <path d="M40 11h7v1h-3v2h-2v-2h-2z" fill="#625e56"/>
+  <path d="M26 31h8v1h-4v3h-1v-3h-3z" fill="#6c685e"/>
+  <path d="M54 34h5v1h-3v2h-2z" fill="#625e56"/>
+  <path d="M12 52h8v1h-4v3h-2v-3h-2z" fill="#655f56"/>
+  <path d="M46 54h8v1h-5v2h-2z" fill="#625e56"/>
+  <rect x="5" y="4" width="4" height="1" fill="#a29b8d"/>
+  <rect x="38" y="26" width="5" height="1" fill="#a8a193"/>
+  <rect x="8" y="48" width="5" height="1" fill="#a29b8d"/>
+  <rect x="52" y="48" width="4" height="1" fill="#9a9385"/>
+</svg>

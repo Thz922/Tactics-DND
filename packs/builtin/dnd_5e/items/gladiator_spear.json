@@ -1,0 +1,40 @@
+{
+  "kind": "item",
+  "schemaVersion": 9,
+  "id": "dnd_5e.item.gladiator_spear",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Spear",
+  "description": "SRD 5.2.1 monster attack profile for Spear (base weapon damage only; additional riders are not implemented).",
+  "category": "weapon",
+  "rarity": "common",
+  "tags": [
+    "weapon",
+    "monster",
+    "piercing"
+  ],
+  "equip": {
+    "slots": [
+      "mainHand",
+      "offHand"
+    ],
+    "hands": 1
+  },
+  "weapon": {
+    "kind": "melee",
+    "category": "simple",
+    "ability": "str",
+    "damage": {
+      "dice": "2d6",
+      "type": "piercing"
+    },
+    "rangeFt": 5,
+    "magicBonus": 0,
+    "properties": []
+  },
+  "armor": null,
+  "shield": null,
+  "modifiers": [],
+  "effects": [],
+  "uses": null
+}

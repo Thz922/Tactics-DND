@@ -1,0 +1,69 @@
+{
+  "kind": "unit",
+  "schemaVersion": 9,
+  "id": "dnd_5e.unit.zombie",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Zombie",
+  "description": "SRD 5.2.1 base stat block for Zombie (fields representable by the current unit schema; unsupported traits and special actions are omitted).",
+  "size": "medium",
+  "creatureType": "undead",
+  "tags": [],
+  "abilities": {
+    "str": 13,
+    "dex": 6,
+    "con": 16,
+    "int": 3,
+    "wis": 6,
+    "cha": 5
+  },
+  "challenge": {
+    "rating": 0.25,
+    "xp": 50
+  },
+  "proficiencyOverride": null,
+  "baseMaxHp": 15,
+  "defenses": {
+    "naturalAc": 8,
+    "resistances": [],
+    "immunities": [
+      "poison"
+    ],
+    "vulnerabilities": [],
+    "damageThreshold": null
+  },
+  "speed": {
+    "walk": 20,
+    "fly": 0,
+    "swim": 0,
+    "climb": 0,
+    "burrow": 0,
+    "hover": false
+  },
+  "senses": [
+    {
+      "kind": "darkvision",
+      "rangeFt": 60
+    }
+  ],
+  "languages": [
+    "understands common and one other language (cannot speak)"
+  ],
+  "saveProficiencies": [
+    "wis"
+  ],
+  "skillProficiencies": [],
+  "armorProficiencies": [],
+  "weaponProficiencies": [
+    "simple",
+    "martial"
+  ],
+  "equipment": [
+    {
+      "slot": "mainHand",
+      "itemId": "dnd_5e.item.zombie_slam"
+    }
+  ],
+  "actions": [],
+  "spellcasting": null
+}

@@ -1,6 +1,9 @@
 import { useEffect, useRef, type RefObject } from 'react';
 
 import type { AnimationDefinition } from '../../shared/animation.ts';
+import type { AreaEffectView } from '../../shared/area-effect.ts';
+import type { ConditionView } from '../../shared/condition.ts';
+import type { FogView } from '../../shared/fog.ts';
 import type { MapView } from '../../shared/map.ts';
 import type {
   DerivedSheet,
@@ -24,19 +27,25 @@ export interface BoardView {
   legal: LegalActions | null;
   sheets: DerivedSheet[];
   animations: AnimationDefinition[];
+  conditionViews: ConditionView[];
+  areaEffectViews: AreaEffectView[];
   prompt: Prompt | null;
   selected: Selection;
   interactionMode: InteractionMode;
+  movePreview: Position | null;
   attackOptionId: string | null;
-  attackTargetId: string | null;
+  attackTarget: Position | null;
   spellOptionIndex: number | null;
-  spellTargets: string[];
+  spellAims: Position[];
   spellAreaOrigin: Position | null;
   spellAreaAxisDeg: number | null;
   preview: ChoicePreview | null;
+  layerFocusZ: number | null;
   enabled: boolean;
   actions: BattleSessionActions;
   settings: UiSettings;
+  fog: FogView | null;
+  fullVision: boolean;
 }
 
 /** 绑定 Phaser 棋盘生命周期；事件动画通过 session.setEventHandler 接入。 */
@@ -44,7 +53,7 @@ export function useBattleBoard(
   parentRef: RefObject<HTMLDivElement | null>,
   view: BoardView,
   options?: { onBoardReady?: () => void },
-): void {
+): RefObject<BoardController | null> {
   const controllerRef = useRef<BoardController | null>(null);
   const actionsRef = useRef(view.actions);
   const settingsRef = useRef(view.settings);
@@ -58,7 +67,7 @@ export function useBattleBoard(
   const map = view.map;
   const mapId = map?.id ?? null;
   const mapVersion = map?.version ?? null;
-  const mapLayer = map?.layerZ ?? null;
+  const mapLayersKey = map?.layers.map((layer) => layer.z).join(',') ?? null;
   const mapWidth = map?.width ?? null;
   const mapHeight = map?.height ?? null;
 
@@ -98,17 +107,23 @@ export function useBattleBoard(
         legal: current.legal,
         prompt: current.prompt,
         sheets: current.sheets,
+        conditionViews: current.conditionViews,
+        areaEffectViews: current.areaEffectViews,
         selected: current.selected,
         interactionMode: current.interactionMode,
+        movePreview: current.movePreview,
         attackOptionId: current.attackOptionId,
-        attackTargetId: current.attackTargetId,
+        attackTarget: current.attackTarget,
         spellOptionIndex: current.spellOptionIndex,
-        spellTargets: current.spellTargets,
+        spellAims: current.spellAims,
         spellAreaOrigin: current.spellAreaOrigin,
         spellAreaAxisDeg: current.spellAreaAxisDeg,
         preview: current.preview,
+        fog: current.fog,
+        fullVision: current.fullVision,
       });
       controller.setEnabled(current.enabled);
+      controller.setLayerFocus(current.layerFocusZ);
     }
     return () => {
       resizeObserver.disconnect();
@@ -118,7 +133,7 @@ export function useBattleBoard(
     };
     // map identity stable per battle session; refs carry latest callbacks/settings.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mapId, mapVersion, mapLayer, mapWidth, mapHeight]);
+  }, [mapId, mapVersion, mapLayersKey, mapWidth, mapHeight]);
 
   useEffect(() => {
     controllerRef.current?.setSettings(view.settings);
@@ -131,17 +146,23 @@ export function useBattleBoard(
   const snapshot = view.snapshot;
   const legal = view.legal;
   const sheets = view.sheets;
+  const conditionViews = view.conditionViews;
+  const areaEffectViews = view.areaEffectViews;
   const prompt = view.prompt;
   const selected = view.selected;
   const interactionMode = view.interactionMode;
+  const movePreview = view.movePreview;
   const attackOptionId = view.attackOptionId;
-  const attackTargetId = view.attackTargetId;
+  const attackTarget = view.attackTarget;
   const spellOptionIndex = view.spellOptionIndex;
-  const spellTargets = view.spellTargets;
+  const spellAims = view.spellAims;
   const spellAreaOrigin = view.spellAreaOrigin;
   const spellAreaAxisDeg = view.spellAreaAxisDeg;
   const preview = view.preview;
+  const layerFocusZ = view.layerFocusZ;
   const enabled = view.enabled;
+  const fog = view.fog;
+  const fullVision = view.fullVision;
 
   useEffect(() => {
     const controller = controllerRef.current;
@@ -153,15 +174,20 @@ export function useBattleBoard(
       legal,
       prompt,
       sheets,
+      conditionViews,
+      areaEffectViews,
       selected,
       interactionMode,
+      movePreview,
       attackOptionId,
-      attackTargetId,
+      attackTarget,
       spellOptionIndex,
-      spellTargets,
+      spellAims,
       spellAreaOrigin,
       spellAreaAxisDeg,
       preview,
+      fog,
+      fullVision,
     });
     controller.setEnabled(enabled);
   }, [
@@ -169,15 +195,26 @@ export function useBattleBoard(
     legal,
     prompt,
     sheets,
+    conditionViews,
+    areaEffectViews,
     selected,
     interactionMode,
+    movePreview,
     attackOptionId,
-    attackTargetId,
+    attackTarget,
     spellOptionIndex,
-    spellTargets,
+    spellAims,
     spellAreaOrigin,
     spellAreaAxisDeg,
     preview,
+    fog,
+    fullVision,
     enabled,
   ]);
+
+  useEffect(() => {
+    controllerRef.current?.setLayerFocus(layerFocusZ);
+  }, [layerFocusZ]);
+
+  return controllerRef;
 }

@@ -1,0 +1,66 @@
+{
+  "kind": "spell",
+  "schemaVersion": 9,
+  "id": "dnd_5e.spell.mass_healing_word",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Mass Healing Word",
+  "description": "Up to six creatures of your choice that you can see within range regain Hit Points equal to 2d4 plus your spellcasting ability modifier.",
+  "level": 3,
+  "school": "abjuration",
+  "castingTime": {
+    "kind": "bonusAction",
+    "count": 1
+  },
+  "components": {
+    "verbal": true,
+    "somatic": false,
+    "material": null
+  },
+  "targeting": {
+    "kind": "units",
+    "rangeFt": 60,
+    "maxTargets": 6
+  },
+  "duration": {
+    "kind": "instant"
+  },
+  "concentration": false,
+  "ritual": false,
+  "propagation": {
+    "mode": "ray"
+  },
+  "effects": [
+    {
+      "id": "heal",
+      "actions": [
+        {
+          "op": "forEach",
+          "over": {
+            "ref": "$targets"
+          },
+          "as": "unit",
+          "max": 6,
+          "actions": [
+            {
+              "op": "heal",
+              "target": {
+                "ref": "$unit"
+              },
+              "amount": {
+                "base": "2d4",
+                "bonus": {
+                  "ref": "$spell.abilityMod"
+                },
+                "scaling": {
+                  "metric": "slotLevel",
+                  "perStep": "1d4"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 
 import type { AnimationDefinition } from '../../shared/animation.ts';
+import type { AreaEffectView } from '../../shared/area-effect.ts';
+import type { ConditionView } from '../../shared/condition.ts';
 import type { CampaignSummary } from '../../shared/catalog.ts';
+import type { FogView } from '../../shared/fog.ts';
 import type { MapView } from '../../shared/map.ts';
 import type { ReplayFile } from '../../shared/replay.ts';
 import type {
@@ -16,6 +19,7 @@ import type {
 } from '../../shared/state.ts';
 import { hashState } from '../../shared/hash.ts';
 import { playerTag } from '../app/players.ts';
+import { actorVisibleUnderFog } from '../fog/view.ts';
 import { formatEvent } from '../sequencer/eventText.ts';
 import { WsTransport, type TransportStatus } from '../transport/ws.ts';
 
@@ -35,10 +39,10 @@ export interface BattleConnection {
 
 export type Selection =
   | { kind: 'unit'; unitId: string }
-  | { kind: 'tile'; x: number; y: number }
+  | { kind: 'tile'; x: number; y: number; z: number }
   | null;
 
-export type InteractionMode = 'inspect' | 'move' | 'attack' | 'spell';
+export type InteractionMode = 'inspect' | 'attack' | 'spell';
 
 /** 悬停“选择武器/选择法术”卡片时的预览来源；棋盘按 legal 选项构建视觉遮罩。 */
 export type ChoicePreview =
@@ -58,6 +62,8 @@ export interface BattleSessionState {
   map: MapView | null;
   sheets: DerivedSheet[];
   animations: AnimationDefinition[];
+  conditionViews: ConditionView[];
+  areaEffectViews: AreaEffectView[];
   legal: LegalActions | null;
   prompt: Prompt | null;
   seatId: string;
@@ -70,19 +76,25 @@ export interface BattleSessionState {
   snapshotHash: string;
   selected: Selection;
   interactionMode: InteractionMode;
+  /** 点击蓝色可移动格后的移动目标预览；按“移动”/M 确认后发送 Move。 */
+  movePreview: Position | null;
   /** 攻击模式下已选武器动作；null 表示正在“选择武器”阶段。 */
   attackOptionId: string | null;
-  /** 攻击目标选择阶段锁定的目标单位；null 表示尚未选择。 */
-  attackTargetId: string | null;
+  /** 攻击目标选择阶段锁定的请求落点格；null 表示尚未选择。 */
+  attackTarget: Position | null;
   /** 施法模式下已选法术选项；null 表示正在“选择法术”阶段。 */
   spellOptionIndex: number | null;
   /** 当前法术附增的环位/升环选项下标（slotOptions）；null 表示未选择。 */
   spellSlotIndex: number | null;
-  spellTargets: string[];
+  /** unit/units 法术已选请求目标点。 */
+  spellAims: Position[];
+  /** area 法术已选请求 POI。 */
   spellAreaOrigin: Position | null;
   /** aimed 锥形区域的当前朝向角（0..359；战斗 UI 以 10° 步进，引擎接受任意整数度）；非 aimed 锥形为 null。 */
   spellAreaAxisDeg: number | null;
   replay: ReplayFile | null;
+  /** 引擎计算的最新战争迷雾观察者视图。 */
+  fog: FogView | null;
 }
 
 export type BattleEventHandler = (events: GameEvent[]) => Promise<void>;
@@ -92,7 +104,9 @@ export interface BattleSessionActions {
   handleUnitClick(unitId: string): void;
   selectUnit(unitId: string): void;
   selectTile(position: Position): void;
-  enterMode(mode: 'move' | 'attack' | 'spell'): void;
+  /** 确认预览的移动目标并发送 Move 命令。 */
+  confirmMove(): void;
+  enterMode(mode: 'attack' | 'spell'): void;
   /** 攻击模式第一阶段：选择武器/攻击动作后进入选择目标。 */
   selectAttackOption(actionId: string): void;
   /** 确认已选目标并发送 Attack。 */
@@ -105,7 +119,7 @@ export interface BattleSessionActions {
   /** 在已选法术的附增环位/升环选项中选择施放环位。 */
   selectSpellSlotOption(slotIndex: number): void;
   setSpellAreaAxisDeg(deg: number): void;
-  toggleSpellTarget(unitId: string): void;
+  toggleSpellAim(position: Position): void;
   confirmSpell(): void;
   fetchReplay(): Promise<ReplayFile>;
   setEventHandler(handler: BattleEventHandler | null): void;
@@ -119,6 +133,8 @@ function initialState(): BattleSessionState {
     map: null,
     sheets: [],
     animations: [],
+    conditionViews: [],
+    areaEffectViews: [],
     legal: null,
     prompt: null,
     seatId: '',
@@ -131,14 +147,16 @@ function initialState(): BattleSessionState {
     snapshotHash: '',
     selected: null,
     interactionMode: 'inspect',
+    movePreview: null,
     attackOptionId: null,
-    attackTargetId: null,
+    attackTarget: null,
     spellOptionIndex: null,
     spellSlotIndex: null,
-    spellTargets: [],
+    spellAims: [],
     spellAreaOrigin: null,
     spellAreaAxisDeg: null,
     replay: null,
+    fog: null,
   };
 }
 
@@ -148,6 +166,7 @@ function noopActions(): BattleSessionActions {
     handleUnitClick: () => {},
     selectUnit: () => {},
     selectTile: () => {},
+    confirmMove: () => {},
     enterMode: () => {},
     selectAttackOption: () => {},
     confirmAttack: () => {},
@@ -158,7 +177,7 @@ function noopActions(): BattleSessionActions {
     selectSpellOption: () => {},
     selectSpellSlotOption: () => {},
     setSpellAreaAxisDeg: () => {},
-    toggleSpellTarget: () => {},
+    toggleSpellAim: () => {},
     confirmSpell: () => {},
     fetchReplay: () => Promise.reject(new Error('尚未连接')),
     setEventHandler: () => {},
@@ -166,14 +185,18 @@ function noopActions(): BattleSessionActions {
 }
 
 function samePosition(a: Position, b: Position): boolean {
-  return a.x === b.x && a.y === b.y;
+  return a.x === b.x && a.y === b.y && (a.z ?? 1) === (b.z ?? 1);
+}
+
+function normalizePosition(position: Position): Position {
+  return { x: position.x, y: position.y, z: position.z ?? 1 };
 }
 
 function buildCastCommand(
   actorId: string,
   option: NonNullable<LegalActions['spellOptions']>[number],
   slot: NonNullable<LegalActions['spellOptions']>[number]['slotOptions'][number],
-  targets: string[],
+  aims: Position[],
   areaOrigin: Position | null,
   areaAxisDeg: number | null,
 ): Extract<Command, { kind: 'CastSpell' }> | null {
@@ -193,35 +216,55 @@ function buildCastCommand(
     command.slotPoolId = slot.poolId;
   }
   if (option.targeting.kind === 'unit' || option.targeting.kind === 'units') {
-    const legalTargets = new Set(option.targets);
-    const chosen = targets.filter((id) => legalTargets.has(id));
+    const legalAims = new Set(option.aims.map((aim) => `${aim.requested.x},${aim.requested.y},${aim.requested.z ?? 1}`));
+    const chosen = aims
+      .filter((cell) => legalAims.has(`${cell.x},${cell.y},${cell.z ?? 1}`))
+      .map(normalizePosition);
     if (chosen.length === 0) {
       return null;
     }
     if (option.targeting.kind === 'unit' && chosen.length !== 1) {
       return null;
     }
-    command.targets = chosen;
+    if (option.targeting.kind === 'units' && chosen.length > (option.targeting.maxTargets ?? 1)) {
+      return null;
+    }
+    command.aims = chosen;
   } else if (option.targeting.kind === 'area') {
-    if (!areaOrigin) {
-      return null;
+    const needsOrigin = option.area?.originKind === 'selected';
+    const areaAim: NonNullable<Extract<Command, { kind: 'CastSpell' }>['areaAim']> = {};
+    if (needsOrigin) {
+      if (!areaOrigin) {
+        return null;
+      }
+      const legalOrigin = option.areaOrigins.some((cell) => samePosition(cell, areaOrigin));
+      if (!legalOrigin) {
+        return null;
+      }
+      areaAim.origin = normalizePosition(areaOrigin);
     }
-    const legalOrigin = option.areaOrigins.some((cell) => samePosition(cell, areaOrigin));
-    if (!legalOrigin) {
-      return null;
-    }
-    command.areaAim = { origin: { x: areaOrigin.x, y: areaOrigin.y } };
     if (option.area?.axisMode === 'aimed') {
       if (areaAxisDeg === null) {
         return null;
       }
-      command.areaAim.axisDeg = ((Math.round(areaAxisDeg) % 360) + 360) % 360;
+      areaAim.axisDeg = ((Math.round(areaAxisDeg) % 360) + 360) % 360;
+    }
+    if (Object.keys(areaAim).length > 0) {
+      command.areaAim = areaAim;
     }
   }
   return command;
 }
 
-export function useBattleSession(connection: BattleConnection | null): {
+export interface BattleViewOptions {
+  /** 规则“显示全图视野”：仅切换本地展示，不影响引擎迷雾记忆。 */
+  fullVision: boolean;
+}
+
+export function useBattleSession(
+  connection: BattleConnection | null,
+  viewOptions: BattleViewOptions = { fullVision: true },
+): {
   state: BattleSessionState;
   actions: BattleSessionActions;
 } {
@@ -233,6 +276,8 @@ export function useBattleSession(connection: BattleConnection | null): {
     Array<{ resolve: (replay: ReplayFile) => void; reject: (error: Error) => void; timer: number }>
   >([]);
   const transportRef = useRef<WsTransport | null>(null);
+  const viewOptionsRef = useRef(viewOptions);
+  viewOptionsRef.current = viewOptions;
 
   useEffect(() => {
     const commit = (patch: Partial<BattleSessionState>): void => {
@@ -313,11 +358,12 @@ export function useBattleSession(connection: BattleConnection | null): {
 
     const resetInteraction = {
       interactionMode: 'inspect' as const,
+      movePreview: null,
       attackOptionId: null,
-      attackTargetId: null,
+      attackTarget: null,
       spellOptionIndex: null,
       spellSlotIndex: null,
-      spellTargets: [],
+      spellAims: [],
       spellAreaOrigin: null,
       spellAreaAxisDeg: null,
     };
@@ -334,6 +380,7 @@ export function useBattleSession(connection: BattleConnection | null): {
           legal: payload.legal,
           prompt: payload.pendingPrompt,
           sheets: payload.sheets,
+          ...(payload.fog ? { fog: payload.fog } : {}),
         });
         return;
       }
@@ -342,11 +389,18 @@ export function useBattleSession(connection: BattleConnection | null): {
         commit({ busy: false, notice: '结果缺少快照' });
         return;
       }
-      for (const event of payload.events) {
+      const fogEvents = payload.fogEvents ?? payload.events;
+      const events = viewOptionsRef.current.fullVision ? payload.events : fogEvents;
+      for (const event of events) {
+        if (event.kind === 'AttackAimed' && event.targetId !== null) {
+          continue;
+        }
         appendLog(formatEvent(event, snapshot.units), event.kind);
       }
       commit({ busy: true, snapshotHash: payload.snapshotHash });
-      const events = payload.events;
+      if (payload.fog) {
+        commit({ fog: payload.fog });
+      }
       enqueue(async () => {
         commit({ busy: true });
         const handler = eventHandlerRef.current;
@@ -365,6 +419,7 @@ export function useBattleSession(connection: BattleConnection | null): {
           busy: false,
           notice: '',
           snapshotHash: payload.snapshotHash,
+          ...(payload.fog ? { fog: payload.fog } : {}),
           ...resetInteraction,
         });
       });
@@ -394,6 +449,8 @@ export function useBattleSession(connection: BattleConnection | null): {
         map: payload.map,
         sheets: payload.sheets,
         animations: payload.animations,
+        conditionViews: payload.conditions ?? [],
+        areaEffectViews: payload.areaEffects ?? [],
         legal: payload.legal,
         prompt: payload.pendingPrompt,
         seatId: payload.seatId,
@@ -405,6 +462,7 @@ export function useBattleSession(connection: BattleConnection | null): {
         snapshotHash: hashState(payload.snapshot),
         selected: activeId ? { kind: 'unit', unitId: activeId } : null,
         replay: null,
+        fog: payload.fog,
       });
       appendLog(`已连接：房间 ${payload.roomCode} · ${playerTag(payload.seatId)}`, 'Welcome');
     };
@@ -423,6 +481,7 @@ export function useBattleSession(connection: BattleConnection | null): {
         prompt: payload.pendingPrompt,
         busy: false,
         snapshotHash: payload.snapshotHash,
+        fog: payload.fog,
       });
       appendLog(`重同步完成 hash=${payload.snapshotHash}`, 'Snapshot');
     };
@@ -458,16 +517,16 @@ export function useBattleSession(connection: BattleConnection | null): {
         current.interactionMode !== 'attack' ||
         !option ||
         !option.available ||
-        option.targets.length === 0
+        option.aims.length === 0
       ) {
         return;
       }
       commit({
         attackOptionId: option.actionId,
-        attackTargetId: null,
+        attackTarget: null,
         spellOptionIndex: null,
         spellSlotIndex: null,
-        spellTargets: [],
+        spellAims: [],
         spellAreaOrigin: null,
         spellAreaAxisDeg: null,
       });
@@ -482,24 +541,23 @@ export function useBattleSession(connection: BattleConnection | null): {
         current.interactionMode !== 'attack' ||
         !current.legal?.actorId ||
         current.attackOptionId === null ||
-        current.attackTargetId === null
+        current.attackTarget === null
       ) {
         return;
       }
       const option = current.legal.attackOptions.find(
         (entry) => entry.actionId === current.attackOptionId,
       );
-      if (
-        !option ||
-        !option.available ||
-        !option.targets.includes(current.attackTargetId)
-      ) {
+      const validAim =
+        option?.available === true &&
+        option.aims.some((aim) => samePosition(aim.requested, current.attackTarget as Position));
+      if (!option || !validAim) {
         return;
       }
       send({
         kind: 'Attack',
         unitId: current.legal.actorId,
-        targetId: current.attackTargetId,
+        target: normalizePosition(current.attackTarget),
         actionId: option.actionId,
       });
     };
@@ -516,15 +574,15 @@ export function useBattleSession(connection: BattleConnection | null): {
       }
       const aimedCone =
         option.targeting.kind === 'area' &&
-        option.area?.shape === 'cone' &&
+        (option.area?.shape === 'cone' || option.area?.shape === 'line') &&
         option.area.axisMode === 'aimed';
       commit({
         interactionMode: 'spell',
         attackOptionId: null,
-        attackTargetId: null,
+        attackTarget: null,
         spellOptionIndex: index,
         spellSlotIndex: defaultSlotIndex,
-        spellTargets: [],
+        spellAims: [],
         spellAreaOrigin: null,
         spellAreaAxisDeg: aimedCone ? 0 : null,
       });
@@ -561,7 +619,7 @@ export function useBattleSession(connection: BattleConnection | null): {
       commit({ spellAreaAxisDeg: normalized });
     };
 
-    const toggleSpellTarget = (unitId: string): void => {
+    const toggleSpellAim = (position: Position): void => {
       const current = stateRef.current;
       const option =
         current.spellOptionIndex !== null
@@ -570,21 +628,22 @@ export function useBattleSession(connection: BattleConnection | null): {
       if (
         !option ||
         (option.targeting.kind !== 'unit' && option.targeting.kind !== 'units') ||
-        !option.targets.includes(unitId)
+        !option.rangeCells.some((cell) => samePosition(cell, position))
       ) {
         return;
       }
+      const normalized = normalizePosition(position);
       if (option.targeting.kind === 'unit') {
-        commit({ spellTargets: [unitId] });
+        commit({ spellAims: [normalized] });
         return;
       }
-      const selected = current.spellTargets;
-      if (selected.includes(unitId)) {
-        commit({ spellTargets: selected.filter((id) => id !== unitId) });
+      const selected = current.spellAims;
+      if (selected.some((cell) => samePosition(cell, normalized))) {
+        commit({ spellAims: selected.filter((cell) => !samePosition(cell, normalized)) });
         return;
       }
       if (selected.length < (option.targeting.maxTargets ?? 1)) {
-        commit({ spellTargets: [...selected, unitId] });
+        commit({ spellAims: [...selected, normalized] });
       }
     };
 
@@ -599,31 +658,55 @@ export function useBattleSession(connection: BattleConnection | null): {
       if (awaitingChoice) {
         return;
       }
+      if (current.interactionMode === 'attack' && current.attackOptionId !== null) {
+        const option = current.legal.attackOptions.find(
+          (entry) => entry.actionId === current.attackOptionId,
+        );
+        if (option?.available && option.aims.some((aim) => samePosition(aim.requested, position))) {
+          commit({ attackTarget: normalizePosition(position) });
+        }
+        return;
+      }
       if (current.interactionMode === 'spell') {
         const option =
           current.spellOptionIndex !== null
             ? current.legal.spellOptions[current.spellOptionIndex]
             : undefined;
         if (option?.targeting.kind === 'area') {
+          if (option.area?.originKind !== 'selected') {
+            return;
+          }
           const legalOrigin = option.areaOrigins.some((cell) => samePosition(cell, position));
           if (legalOrigin) {
-            commit({ spellAreaOrigin: { x: position.x, y: position.y } });
+            commit({ spellAreaOrigin: normalizePosition(position) });
           }
           return;
         }
-        commit({ selected: { kind: 'tile', x: position.x, y: position.y } });
+        if (option?.targeting.kind === 'unit' || option?.targeting.kind === 'units') {
+          toggleSpellAim(position);
+          return;
+        }
+        commit({ selected: { kind: 'tile', x: position.x, y: position.y, z: position.z } });
         return;
       }
       const legalMove = current.legal.moveCells.some((cell) => samePosition(cell, position));
-      if (
-        legalMove &&
-        (current.interactionMode === 'inspect' || current.interactionMode === 'move') &&
-        current.legal.actorId
-      ) {
-        send({ kind: 'Move', unitId: current.legal.actorId, to: position });
+      const actorAvailable = actorVisibleUnderFog(
+        current.legal.actorId,
+        current.fog,
+        viewOptionsRef.current.fullVision,
+      );
+      if (legalMove && actorAvailable && current.interactionMode === 'inspect' && current.legal.actorId) {
+        const normalized = normalizePosition(position);
+        commit({
+          movePreview: normalized,
+          selected: { kind: 'tile', x: normalized.x, y: normalized.y, z: normalized.z },
+        });
         return;
       }
-      commit({ selected: { kind: 'tile', x: position.x, y: position.y } });
+      commit({
+        movePreview: null,
+        selected: { kind: 'tile', x: position.x, y: position.y, z: position.z },
+      });
     };
 
     const handleUnitClick = (unitId: string): void => {
@@ -637,26 +720,77 @@ export function useBattleSession(connection: BattleConnection | null): {
       if (awaitingChoice) {
         return;
       }
-      commit({ selected: { kind: 'unit', unitId } });
-      if (
-        current.interactionMode === 'attack' &&
-        current.legal.actorId &&
-        current.attackOptionId !== null
-      ) {
+      commit({ selected: { kind: 'unit', unitId }, movePreview: null });
+      const remembered = current.fog?.units.find(
+        (entry) => entry.unitId === unitId && entry.knowledge === 'remembered',
+      );
+      const clicked = remembered
+        ? remembered.profile.position
+        : (current.snapshot?.units.find((unit) => unit.id === unitId)?.position ?? null);
+      if (current.interactionMode === 'attack' && current.attackOptionId !== null) {
+        if (!clicked) {
+          return;
+        }
         const option = current.legal.attackOptions.find(
           (entry) => entry.actionId === current.attackOptionId,
         );
-        if (option && option.available && option.targets.includes(unitId)) {
-          commit({ attackTargetId: unitId });
+        if (option?.available && option.aims.some((aim) => samePosition(aim.requested, clicked))) {
+          commit({ attackTarget: normalizePosition(clicked) });
         }
         return;
       }
-      if (current.interactionMode === 'spell') {
-        toggleSpellTarget(unitId);
+      if (current.interactionMode === 'spell' && clicked) {
+        const option =
+          current.spellOptionIndex !== null
+            ? current.legal.spellOptions[current.spellOptionIndex]
+            : undefined;
+        if (option?.targeting.kind === 'area') {
+          if (
+            option.area?.originKind === 'selected' &&
+            option.areaOrigins.some((cell) => samePosition(cell, clicked))
+          ) {
+            commit({ spellAreaOrigin: normalizePosition(clicked) });
+          }
+          return;
+        }
+        if (option?.targeting.kind === 'unit' || option?.targeting.kind === 'units') {
+          toggleSpellAim(clicked);
+        }
       }
     };
 
-    const enterMode = (mode: 'move' | 'attack' | 'spell'): void => {
+    const confirmMove = (): void => {
+      const current = stateRef.current;
+      if (
+        current.status !== 'ready' ||
+        current.busy ||
+        current.prompt ||
+        current.interactionMode !== 'inspect' ||
+        !current.legal?.actorId ||
+        !current.movePreview
+      ) {
+        return;
+      }
+      const actorAvailable = actorVisibleUnderFog(
+        current.legal.actorId,
+        current.fog,
+        viewOptionsRef.current.fullVision,
+      );
+      const legalMove =
+        actorAvailable &&
+        current.legal.moveCells.some((cell) => samePosition(cell, current.movePreview!));
+      if (!legalMove) {
+        commit({ movePreview: null });
+        return;
+      }
+      send({
+        kind: 'Move',
+        unitId: current.legal.actorId,
+        to: normalizePosition(current.movePreview),
+      });
+    };
+
+    const enterMode = (mode: 'attack' | 'spell'): void => {
       const current = stateRef.current;
       if (
         current.status !== 'ready' ||
@@ -671,13 +805,10 @@ export function useBattleSession(connection: BattleConnection | null): {
         commit(resetInteraction);
         return;
       }
-      if (mode === 'move' && current.legal.moveCells.length === 0) {
-        return;
-      }
       if (
         mode === 'attack' &&
         !current.legal.attackOptions.some(
-          (option) => option.available && option.targets.length > 0,
+          (option) => option.available && option.aims.length > 0,
         )
       ) {
         return;
@@ -718,7 +849,7 @@ export function useBattleSession(connection: BattleConnection | null): {
         current.legal.actorId,
         option,
         slot,
-        current.spellTargets,
+        current.spellAims,
         current.spellAreaOrigin,
         current.spellAreaAxisDeg,
       );
@@ -748,9 +879,14 @@ export function useBattleSession(connection: BattleConnection | null): {
     actionsRef.current = {
       handleCellClick,
       handleUnitClick,
-      selectUnit: (unitId) => commit({ selected: { kind: 'unit', unitId } }),
+      selectUnit: (unitId) =>
+        commit({ selected: { kind: 'unit', unitId }, movePreview: null }),
       selectTile: (position) =>
-        commit({ selected: { kind: 'tile', x: position.x, y: position.y } }),
+        commit({
+          selected: { kind: 'tile', x: position.x, y: position.y, z: position.z },
+          movePreview: null,
+        }),
+      confirmMove,
       enterMode,
       selectAttackOption,
       confirmAttack,
@@ -758,6 +894,7 @@ export function useBattleSession(connection: BattleConnection | null): {
       endTurn: () => {
         const current = stateRef.current;
         if (current.legal?.canEndTurn && current.legal.actorId) {
+          commit({ movePreview: null });
           send({ kind: 'EndTurn', unitId: current.legal.actorId });
         }
       },
@@ -774,7 +911,7 @@ export function useBattleSession(connection: BattleConnection | null): {
       selectSpellOption,
       selectSpellSlotOption,
       setSpellAreaAxisDeg,
-      toggleSpellTarget,
+      toggleSpellAim,
       confirmSpell,
       fetchReplay,
       setEventHandler: (handler) => {

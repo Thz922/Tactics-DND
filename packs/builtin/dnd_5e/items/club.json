@@ -1,0 +1,48 @@
+{
+  "kind": "item",
+  "schemaVersion": 9,
+  "id": "dnd_5e.item.club",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Club",
+  "description": "SRD 5.2.1 weapon: Club.",
+  "category": "weapon",
+  "rarity": "common",
+  "cost": {
+    "amount": 1,
+    "unit": "sp"
+  },
+  "weight": 2,
+  "tags": [
+    "weapon",
+    "simple",
+    "melee",
+    "light"
+  ],
+  "equip": {
+    "slots": [
+      "mainHand",
+      "offHand"
+    ],
+    "hands": 1
+  },
+  "weapon": {
+    "kind": "melee",
+    "category": "simple",
+    "ability": "str",
+    "damage": {
+      "dice": "1d4",
+      "type": "bludgeoning"
+    },
+    "rangeFt": 5,
+    "magicBonus": 0,
+    "properties": [
+      "light"
+    ]
+  },
+  "armor": null,
+  "shield": null,
+  "modifiers": [],
+  "effects": [],
+  "uses": null
+}

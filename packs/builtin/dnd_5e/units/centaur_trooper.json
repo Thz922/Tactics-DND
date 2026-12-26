@@ -1,0 +1,76 @@
+{
+  "kind": "unit",
+  "schemaVersion": 9,
+  "id": "dnd_5e.unit.centaur_trooper",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Centaur Trooper",
+  "description": "SRD 5.2.1 base stat block for Centaur Trooper (fields representable by the current unit schema; unsupported traits and special actions are omitted).",
+  "size": "large",
+  "creatureType": "fey",
+  "tags": [],
+  "abilities": {
+    "str": 18,
+    "dex": 14,
+    "con": 14,
+    "int": 9,
+    "wis": 13,
+    "cha": 11
+  },
+  "challenge": {
+    "rating": 2,
+    "xp": 450
+  },
+  "proficiencyOverride": null,
+  "baseMaxHp": 45,
+  "defenses": {
+    "naturalAc": 16,
+    "resistances": [],
+    "immunities": [],
+    "vulnerabilities": [],
+    "damageThreshold": null
+  },
+  "speed": {
+    "walk": 50,
+    "fly": 0,
+    "swim": 0,
+    "climb": 0,
+    "burrow": 0,
+    "hover": false
+  },
+  "senses": [],
+  "languages": [
+    "elvish",
+    "sylvan"
+  ],
+  "saveProficiencies": [],
+  "skillProficiencies": [
+    {
+      "skill": "athletics",
+      "proficient": true,
+      "expertise": false
+    },
+    {
+      "skill": "perception",
+      "proficient": true,
+      "expertise": false
+    }
+  ],
+  "armorProficiencies": [],
+  "weaponProficiencies": [
+    "simple",
+    "martial"
+  ],
+  "equipment": [
+    {
+      "slot": "mainHand",
+      "itemId": "dnd_5e.item.pike"
+    },
+    {
+      "slot": "offHand",
+      "itemId": "dnd_5e.item.longbow"
+    }
+  ],
+  "actions": [],
+  "spellcasting": null
+}

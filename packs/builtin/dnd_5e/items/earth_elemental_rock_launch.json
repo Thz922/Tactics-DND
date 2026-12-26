@@ -1,0 +1,40 @@
+{
+  "kind": "item",
+  "schemaVersion": 9,
+  "id": "dnd_5e.item.earth_elemental_rock_launch",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Rock Launch",
+  "description": "SRD 5.2.1 monster attack profile for Rock Launch (base weapon damage only; additional riders are not implemented).",
+  "category": "weapon",
+  "rarity": "common",
+  "tags": [
+    "weapon",
+    "monster",
+    "bludgeoning"
+  ],
+  "equip": {
+    "slots": [
+      "mainHand",
+      "offHand"
+    ],
+    "hands": 0
+  },
+  "weapon": {
+    "kind": "ranged",
+    "category": "simple",
+    "ability": "str",
+    "damage": {
+      "dice": "1d6",
+      "type": "bludgeoning"
+    },
+    "rangeFt": 60,
+    "magicBonus": 0,
+    "properties": []
+  },
+  "armor": null,
+  "shield": null,
+  "modifiers": [],
+  "effects": [],
+  "uses": null
+}

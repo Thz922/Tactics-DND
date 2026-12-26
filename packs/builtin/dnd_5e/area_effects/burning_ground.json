@@ -1,0 +1,125 @@
+{
+  "kind": "area_effect",
+  "schemaVersion": 9,
+  "id": "dnd_5e.area_effect.burning_ground",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Burning Ground",
+  "description": "Flames cover the ground. Creatures entering or starting their turn in the area catch Burning; flammable wooden objects in the area take fire damage.",
+  "tags": [
+    "fire",
+    "flame",
+    "ground_fire"
+  ],
+  "defaultDuration": {
+    "kind": "timed",
+    "amount": 1,
+    "unit": "minute"
+  },
+  "rules": [
+    {
+      "id": "ignite_creature_on_enter",
+      "trigger": {
+        "op": "all",
+        "args": [
+          {
+            "event": "AreaEntered",
+            "left": {
+              "ref": "$event.unitId"
+            },
+            "cmp": "neq",
+            "right": null
+          }
+        ]
+      },
+      "actions": [
+        {
+          "op": "applyCondition",
+          "target": {
+            "ref": "$event.unitId"
+          },
+          "conditionId": "dnd_5e.condition.burning",
+          "level": 1
+        }
+      ]
+    },
+    {
+      "id": "ignite_creature_on_turn_start",
+      "trigger": {
+        "op": "all",
+        "args": [
+          {
+            "event": "TurnStarted"
+          },
+          {
+            "event": "TurnStarted",
+            "probe": {
+              "id": "engine.probe.unitInAreaEffect",
+              "args": {
+                "unit": {
+                  "ref": "$event.unitId"
+                },
+                "areaInstanceId": {
+                  "ref": "$area.id"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "actions": [
+        {
+          "op": "applyCondition",
+          "target": {
+            "ref": "$event.unitId"
+          },
+          "conditionId": "dnd_5e.condition.burning",
+          "level": 1
+        }
+      ]
+    },
+    {
+      "id": "ignite_wood_object",
+      "trigger": {
+        "op": "all",
+        "args": [
+          {
+            "event": "AreaEntered",
+            "left": {
+              "ref": "$event.objectId"
+            },
+            "cmp": "neq",
+            "right": null
+          },
+          {
+            "event": "AreaEntered",
+            "left": {
+              "ref": "$event.material"
+            },
+            "cmp": "eq",
+            "right": "wood"
+          }
+        ]
+      },
+      "actions": [
+        {
+          "op": "damageObject",
+          "target": {
+            "ref": "$event.objectId"
+          },
+          "amount": "1d4",
+          "damageType": "fire"
+        }
+      ]
+    }
+  ],
+  "presentation": {
+    "label": "Burning Ground",
+    "color": "#b84a1f",
+    "accent": "#f3b04c",
+    "alpha": 0.44,
+    "pattern": "fire",
+    "icon": "dnd_5e:area.burning_ground",
+    "texture": "dnd_5e:area.burning_ground"
+  }
+}

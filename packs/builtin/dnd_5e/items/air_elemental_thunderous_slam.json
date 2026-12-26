@@ -1,0 +1,40 @@
+{
+  "kind": "item",
+  "schemaVersion": 9,
+  "id": "dnd_5e.item.air_elemental_thunderous_slam",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Thunderous Slam",
+  "description": "SRD 5.2.1 monster attack profile for Thunderous Slam (base weapon damage only; additional riders are not implemented).",
+  "category": "weapon",
+  "rarity": "common",
+  "tags": [
+    "weapon",
+    "monster",
+    "thunder"
+  ],
+  "equip": {
+    "slots": [
+      "mainHand",
+      "offHand"
+    ],
+    "hands": 0
+  },
+  "weapon": {
+    "kind": "melee",
+    "category": "simple",
+    "ability": "dex",
+    "damage": {
+      "dice": "2d8",
+      "type": "thunder"
+    },
+    "rangeFt": 10,
+    "magicBonus": 0,
+    "properties": []
+  },
+  "armor": null,
+  "shield": null,
+  "modifiers": [],
+  "effects": [],
+  "uses": null
+}

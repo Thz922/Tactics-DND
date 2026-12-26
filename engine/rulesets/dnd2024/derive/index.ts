@@ -2,6 +2,7 @@ import type {
   AbilityKey,
   CreatureState,
   DerivedBackpackEntry,
+  DerivedCondition,
   DerivedEquipment,
   DerivedEquipmentEffect,
   DerivedSheet,
@@ -15,6 +16,7 @@ import type {
   CharacterRegistry,
   ItemRegistry,
 } from '../../../core/actors/contract.ts';
+import type { ConditionRegistry } from '../../../core/conditions/contract.ts';
 import type { EffectRegistry } from '../../../core/effects/contract.ts';
 import {
   abilityMod,
@@ -34,12 +36,13 @@ import {
   attackBonus,
   damageBonus,
   weaponAction,
+  weaponMethod,
   weaponProjection,
   weaponRecord,
   type WeaponContentContext,
 } from './attack.ts';
 import { maxHp } from './hp.ts';
-import { combine, collectModifiers, combineParts, modifiersFor, type BasePart, type ModifierTarget } from './modifiers.ts';
+import { combine, collectModifiers, combineParts, modifiersFor, rollBonusEntries, type BasePart, type ModifierTarget } from './modifiers.ts';
 import { speedFor } from './speed.ts';
 
 export {
@@ -56,7 +59,7 @@ export {
   totalLevel,
 };
 export { armorClass };
-export { attackBonus, damageBonus, weaponAction, weaponProjection, weaponRecord };
+export { attackBonus, damageBonus, weaponAction, weaponMethod, weaponProjection, weaponRecord };
 export type { WeaponContentContext };
 export { maxHp };
 export { speedFor };
@@ -65,6 +68,7 @@ export {
   combine,
   combineParts,
   modifiersFor,
+  rollBonusEntries,
   type BasePart,
   type ModifierTarget,
 };
@@ -76,6 +80,30 @@ export interface DeriveContentContext extends WeaponContentContext {
   items?: ItemRegistry;
   effects?: EffectRegistry;
   characters?: CharacterRegistry;
+  conditions?: ConditionRegistry;
+}
+
+export function conditionRecords(
+  unit: CreatureState,
+  content: DeriveContentContext = {},
+): DerivedCondition[] {
+  return unit.conditions.map((instance) => {
+    const definition = content.conditions?.get(instance.conditionId);
+    const level = definition?.levels.find((entry) => entry.level === instance.level);
+    return {
+      instanceId: instance.id,
+      conditionId: instance.conditionId,
+      name: definition?.name ?? instance.conditionId,
+      level: instance.level,
+      maxLevel: definition?.levels.length ?? Math.max(instance.level, 1),
+      levelName: level?.name ?? null,
+      description: level?.description ?? definition?.description ?? null,
+      modifiers: instance.modifiers.map((modifier) => ({ ...modifier })),
+      duration: { ...instance.duration },
+      color: definition?.presentation?.color ?? null,
+      icon: definition?.presentation?.icon ?? null,
+    };
+  });
 }
 
 function shortEffectName(effectId: string): string {
@@ -249,6 +277,7 @@ export function derivedSheetFor(
       equipment: [],
       weapons: [],
       backpack: [],
+      conditions: [],
     };
   }
 
@@ -267,6 +296,7 @@ export function derivedSheetFor(
     equipment: equipmentRecord(unit, content),
     weapons: weaponRecord(unit, content),
     backpack: backpackRecord(unit, content),
+    conditions: conditionRecords(unit, content),
   };
 }
 

@@ -1,3 +1,4 @@
+import type { FogView } from '../../../shared/fog.ts';
 import type { RngState } from '../../../shared/rng.ts';
 import type { ProbeRuntime } from '../../../shared/probe.ts';
 import type { EffectRuntimeContext } from '../effects/contract.ts';
@@ -116,8 +117,17 @@ export interface Ruleset<
   /** 合法动作投影；通用层不解释它。 */
   legal(state: S): L;
 
+  /** 可选提交后钩子：在结算/自动推进/结局判定之后、哈希之前调用一次（如更新迷雾记忆）。 */
+  afterCommit?(previousState: S, state: S, events: E[]): S;
+
   /** 规则/显示投影（如 DerivedSheet），不进入状态哈希。 */
   sheets(state: S): unknown;
+
+  /** 可选观察者迷雾视图投影；由认证/组合根附加到协议载荷。 */
+  fogView?(state: S): FogView;
+
+  /** 可选迷雾事件投影：隐藏信息裁剪后的观察者事件流（完整事件由结果另行保留）。 */
+  fogEvents?(previousState: S, state: S, events: E[]): E[];
 
   /** 通用生命周期事件由规则集转成自己的事件联合。 */
   lifecycleEvent(event: LifecycleEvent): E;

@@ -1,11 +1,16 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import {
   AnimationLoadError,
   loadAnimationDefinitionsFromDirectory,
 } from './animation-loader.ts';
+import {
+  loadAreaEffectDefinitionsFromDirectory,
+} from './area-effect-loader.ts';
+import {
+  loadConditionDefinitionsFromDirectory,
+} from './condition-loader.ts';
 import {
   loadCharacterRegistryFromDirectory,
   loadUnitRegistryFromDirectory,
@@ -26,12 +31,19 @@ import type {
   UnitRegistry,
 } from '../core/actors/contract.ts';
 import type { CampaignRegistry } from '../core/campaigns/contract.ts';
+import type { AreaEffectRegistry } from '../core/areas/contract.ts';
+import { createAreaEffectRegistry } from '../core/areas/contract.ts';
+import type { ConditionRegistry } from '../core/conditions/contract.ts';
+import { createConditionRegistry } from '../core/conditions/contract.ts';
 import type { EffectRegistry } from '../core/effects/contract.ts';
 import type { MapRegistry } from '../core/map/contract.ts';
 import type { SpellRegistry } from '../core/spells/contract.ts';
 import type { ObjectDefinition } from '../../shared/object.ts';
 import type { AnimationDefinition } from '../../shared/animation.ts';
 import type { ObjectRegistry } from './object-loader.ts';
+import { BUILTIN_PACK_DIR, resolvePackDir } from './pack-path.ts';
+
+export { BUILTIN_PACK_DIR } from './pack-path.ts';
 
 export interface PackMetadata {
   id: string;
@@ -43,6 +55,8 @@ export interface PackMetadata {
 export interface PackContent {
   pack: PackMetadata;
   effects: EffectRegistry;
+  conditions: ConditionRegistry;
+  areaEffects: AreaEffectRegistry;
   items: ItemRegistry;
   units: UnitRegistry;
   characters: CharacterRegistry;
@@ -58,9 +72,10 @@ export interface LoadPackContentOptions extends LoadEffectsOptions {
   installedPacks?: ReadonlyMap<string, string>;
 }
 
-export const BUILTIN_PACK_DIR = fileURLToPath(
-  new URL('../../packs/builtin/dnd_5e', import.meta.url),
-);
+export interface LoadBuiltinContentOptions extends LoadPackContentOptions {
+  /** 外置资源包目录；缺省读取 TACTICS_DND_PACK_DIR 或仓库内置示例包。 */
+  packDirectory?: string;
+}
 
 function readPackIdentity(packDirectory: string): {
   id: string | null;
@@ -127,10 +142,32 @@ export function loadPackContent(
   packDirectory: string,
   options: LoadPackContentOptions = {},
 ): PackContent {
-  const effects = loadEffectRegistryFromDirectory(
-    join(packDirectory, 'effects'),
-    options,
-  );
+  if (!existsSync(join(packDirectory, 'pack.json'))) {
+    throw new Error(`PACK_NOT_FOUND: ${packDirectory}`);
+  }
+  const areaDir = join(packDirectory, 'area_effects');
+  const conditionDir = join(packDirectory, 'conditions');
+  const preliminaryAreas = loadAreaEffectDefinitionsFromDirectory(areaDir, {
+    probes: options.probes,
+  });
+  const areaIds = new Set(preliminaryAreas.map((definition) => definition.id));
+  const conditionDefinitions = loadConditionDefinitionsFromDirectory(conditionDir, {
+    probes: options.probes,
+    areaEffectIds: areaIds,
+  });
+  const conditionIds = new Set(conditionDefinitions.map((definition) => definition.id));
+  const areaDefinitions = loadAreaEffectDefinitionsFromDirectory(areaDir, {
+    probes: options.probes,
+    conditionIds,
+    areaEffectIds: areaIds,
+  });
+  const areaEffects = createAreaEffectRegistry(areaDefinitions);
+  const conditions = createConditionRegistry(conditionDefinitions);
+  const effects = loadEffectRegistryFromDirectory(join(packDirectory, 'effects'), {
+    ...options,
+    conditionIds,
+    areaEffectIds: areaIds,
+  });
   const items = loadItemRegistryFromDirectory(join(packDirectory, 'items'), {
     effects,
   });
@@ -145,6 +182,9 @@ export function loadPackContent(
     effects,
     itemIds,
     itemTags,
+    probes: options.probes,
+    conditionIds,
+    areaEffectIds: areaIds,
   });
 
   const units = loadUnitRegistryFromDirectory(join(packDirectory, 'units'), {
@@ -225,6 +265,8 @@ export function loadPackContent(
       authors: identity.authors.length > 0 ? identity.authors : ['Unknown'],
     },
     effects,
+    conditions,
+    areaEffects,
     items,
     units,
     characters,
@@ -237,7 +279,9 @@ export function loadPackContent(
 }
 
 export function loadBuiltinContent(
-  options: LoadPackContentOptions = {},
+  options: LoadBuiltinContentOptions = {},
 ): PackContent {
-  return loadPackContent(BUILTIN_PACK_DIR, options);
+  const { packDirectory, ...loadOptions } = options;
+  const directory = packDirectory ? resolvePackDir(packDirectory) : BUILTIN_PACK_DIR;
+  return loadPackContent(directory, loadOptions);
 }

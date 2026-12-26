@@ -5,8 +5,10 @@ target/
 engine/dist/
 src-tauri/target/
 src-tauri/gen/
-# 未来 SEA sidecar 打包产物
+# 发布打包产物
 src-tauri/binaries/
+release/
+sample_distribution/
 
 # 环境与密钥
 .env
@@ -18,3 +20,20 @@ src-tauri/binaries/
 *.tsbuildinfo
 Thumbs.db
 .DS_Store
+
+# 参考材料与本地开发包（不随仓库分发）
+refs/
+packs/local/
+
+# 编辑器 / 本地工具配置
+.vscode/
+.idea/
+.claude/
+
+# 临时文件
+.tmp-*
+*.tmp
+*.local
+*.pid
+coverage/
+test-results/

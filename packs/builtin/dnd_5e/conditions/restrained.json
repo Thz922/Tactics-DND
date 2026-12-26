@@ -1,0 +1,37 @@
+{
+  "kind": "condition",
+  "schemaVersion": 9,
+  "id": "dnd_5e.condition.restrained",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Restrained",
+  "description": "The creature's speed is 0 in this sample.",
+  "levels": [
+    {
+      "level": 1,
+      "name": "Restrained",
+      "description": "Speed is 0; further 2024 rider effects are not modelled yet.",
+      "modifiers": [
+        {
+          "id": "condition.restrained.speed",
+          "target": "speed",
+          "value": 0,
+          "op": "set",
+          "bonusType": "untyped",
+          "appliesTo": "walk"
+        }
+      ],
+      "rules": []
+    }
+  ],
+  "stacking": {
+    "mode": "replace"
+  },
+  "defaultDuration": {
+    "kind": "untilDispelled"
+  },
+  "presentation": {
+    "color": "#7a5c3e",
+    "icon": "dnd_5e:condition.restrained"
+  }
+}

@@ -1,16 +1,27 @@
 import { z } from 'zod';
 
+import { AimParametersSchema } from './aim.ts';
 import { AreaSpecSchema } from './area.ts';
 import { AbilityKeySchema } from './state.ts';
 import {
   AmountExprSchema,
+  ExtendedActionSchemas,
   ValueExprSchema,
   type AmountExpr,
+  type ApplyConditionAction,
+  type ChangeConditionLevelAction,
+  type CreateAreaEffectAction,
+  type DamageObjectAction,
+  type MoveAreaEffectAction,
+  type PushUnitAction,
+  type RemoveAreaEffectAction,
+  type RemoveConditionAction,
   type ValueExpr,
 } from './effect.ts';
+import { DurationSchema, type DurationSpec } from './duration.ts';
 
 /**
- * 法术内容 schemaVersion 8。
+ * 法术内容 schemaVersion 9。
  * 只定义内容结构与引用；VSM/环位/施法命令运行期契约见 docs/data_format/SPELL_FORMAT.md。
  */
 
@@ -94,20 +105,8 @@ export const SpellTargetingSchema = z.union([
 ]);
 export type SpellTargeting = z.infer<typeof SpellTargetingSchema>;
 
-export const SpellDurationSchema = z.union([
-  z.object({ kind: z.literal('instant') }).strict(),
-  z
-    .object({
-      kind: z.literal('timed'),
-      amount: z.number().int().positive(),
-      unit: z.enum(['round', 'turn', 'minute', 'hour', 'day']),
-    })
-    .strict(),
-  z.object({ kind: z.literal('untilDispelled') }).strict(),
-  z.object({ kind: z.literal('untilRest') }).strict(),
-  z.object({ kind: z.literal('permanent') }).strict(),
-]);
-export type SpellDuration = z.infer<typeof SpellDurationSchema>;
+export const SpellDurationSchema = DurationSchema;
+export type SpellDuration = DurationSpec;
 
 export const ScaledAmountSchema = z
   .object({
@@ -183,7 +182,18 @@ export type SpellForEachAction = {
   actions: SpellAction[];
 };
 
-export type SpellAction = SpellDamageAction | SpellHealAction | SpellForEachAction;
+export type SpellAction =
+  | SpellDamageAction
+  | SpellHealAction
+  | SpellForEachAction
+  | ApplyConditionAction
+  | ChangeConditionLevelAction
+  | RemoveConditionAction
+  | CreateAreaEffectAction
+  | MoveAreaEffectAction
+  | RemoveAreaEffectAction
+  | PushUnitAction
+  | DamageObjectAction;
 
 export const SpellDamagePartSchema: z.ZodType<SpellDamagePart> = z
   .object({
@@ -226,6 +236,7 @@ export const SpellActionSchema: z.ZodType<SpellAction> = z.lazy(() =>
     SpellDamageActionSchema,
     SpellHealActionSchema,
     SpellForEachActionSchema,
+    ...ExtendedActionSchemas,
   ]),
 );
 
@@ -238,6 +249,8 @@ export const SpellPropagationSchema = z
     mode: SpellPropagationModeSchema,
     /** 高度低于该值的墙不阻挡（缺省 0：所有标记阻挡的墙均生效）。 */
     ignoreWallsBelowFt: z.number().int().min(0).max(300).optional(),
+    /** 轨迹参数（弧高/寻路形状）；缺省用各方式默认值。 */
+    parameters: AimParametersSchema.optional(),
   })
   .strict();
 export type SpellPropagation = z.infer<typeof SpellPropagationSchema>;
@@ -265,7 +278,7 @@ export type SpellEffectClause = z.infer<typeof SpellEffectClauseSchema>;
 export const SpellDefinitionSchema = z
   .object({
     kind: z.literal('spell'),
-    schemaVersion: z.literal(8),
+    schemaVersion: z.literal(9),
     id: z.string().min(1),
     version: z.number().int().positive(),
     ruleset: z.enum(['2014', '2024']).optional(),

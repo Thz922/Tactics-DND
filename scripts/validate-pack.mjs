@@ -12,6 +12,8 @@ import { AnimationDefinitionSchema } from '../shared/animation.ts';
 import { UnitDefinitionSchema, CharacterDefinitionSchema } from '../shared/actor.ts';
 import { ItemDefinitionSchema } from '../shared/item.ts';
 import { CampaignDefinitionSchema } from '../shared/campaign.ts';
+import { ConditionDefinitionSchema } from '../shared/condition.ts';
+import { AreaEffectDefinitionSchema } from '../shared/area-effect.ts';
 
 /**
  * Sample resource-pack sanity checker.
@@ -36,6 +38,7 @@ const KINDS = {
   objects: 'object',
   spells: 'spell',
   conditions: 'condition',
+  area_effects: 'area_effect',
   maps: 'map',
   effects: 'effect',
   triggers: 'trigger',
@@ -68,6 +71,8 @@ const ASSET_DIRS = {
   map: 'maps',
   ui: 'ui',
   animation: 'animations',
+  area: 'areas',
+  condition: 'conditions',
 };
 
 const ASSET_EXTS = ['.svg', '.png', '.webp'];
@@ -425,6 +430,14 @@ for (const { entity, file, kind } of entities.values()) {
 
   if (kind === 'effect') {
     validateEffectEntity(entity, file);
+  }
+
+  if (kind === 'condition') {
+    validateConditionEntity(entity, file);
+  }
+
+  if (kind === 'area_effect') {
+    validateAreaEffectEntity(entity, file);
   }
 
   if (kind === 'spell') {
@@ -806,6 +819,8 @@ function validateSpellEntity(entity, file) {
       } else if (action.op === 'heal') {
         checkExpr(action.target, `${actionPath}.target`, vars);
         checkAmount(action.amount, `${actionPath}.amount`, vars);
+      } else if (validateSharedActionOp(action, file, actionPath)) {
+        // extended action op validated above
       } else if (action.op === 'forEach') {
         const over = action.over;
         const okOver =
@@ -864,6 +879,70 @@ function validateAmountExpr(amount, file, path) {
   addError('INVALID_AMOUNT_EXPR', 'amount must be a dice expression string or value expression object', file, path);
 }
 
+
+function validateSharedActionOp(action, file, path) {
+  if (!isPlainObject(action) || typeof action.op !== 'string') {
+    addError('INVALID_SCHEMA', 'action must be an object with op', file, path);
+    return true;
+  }
+  switch (action.op) {
+    case 'applyCondition':
+      if (typeof action.conditionId !== 'string') addError('INVALID_SCHEMA', 'applyCondition requires conditionId', file, `${path}.conditionId`);
+      else checkRef('condition', action.conditionId, file, `${path}.conditionId`);
+      if (isPlainObject(action.duration) && action.duration.kind === 'instant') {
+        addError('INVALID_SCHEMA', 'persistent condition duration cannot be instant', file, `${path}.duration`);
+      }
+      return true;
+    case 'changeConditionLevel':
+      if (typeof action.conditionId !== 'string') addError('INVALID_SCHEMA', 'changeConditionLevel requires conditionId', file, `${path}.conditionId`);
+      else checkRef('condition', action.conditionId, file, `${path}.conditionId`);
+      if (action.mode !== undefined && action.mode !== 'set' && action.mode !== 'add') addError('INVALID_SCHEMA', 'changeConditionLevel mode must be set or add', file, `${path}.mode`);
+      return true;
+    case 'removeCondition':
+      if (typeof action.conditionId !== 'string') addError('INVALID_SCHEMA', 'removeCondition requires conditionId', file, `${path}.conditionId`);
+      else checkRef('condition', action.conditionId, file, `${path}.conditionId`);
+      return true;
+    case 'createAreaEffect':
+      if (typeof action.areaId !== 'string') addError('INVALID_SCHEMA', 'createAreaEffect requires areaId', file, `${path}.areaId`);
+      else checkRef('area_effect', action.areaId, file, `${path}.areaId`);
+      if (action.duration && action.duration.kind === 'instant') addError('INVALID_SCHEMA', 'persistent area effect duration cannot be instant', file, `${path}.duration`);
+      return true;
+    case 'moveAreaEffect':
+    case 'removeAreaEffect':
+    case 'pushUnit':
+    case 'damageObject':
+      return true;
+    default:
+      return false;
+  }
+}
+
+function validateConditionEntity(entity, file) {
+  const parsed = reportZod(ConditionDefinitionSchema, entity, file, 'INVALID_CONDITION');
+  if (!parsed) return;
+  parsed.levels.forEach((level, levelIndex) => {
+    level.rules.forEach((rule, ruleIndex) => {
+      const path = `levels[${levelIndex}].rules[${ruleIndex}]`;
+      validateTriggerNode(rule.trigger, file, `${path}.trigger`);
+      walkActions(rule.actions, (action, actionPath) => {
+        validateSharedActionOp(action, file, actionPath);
+      }, `${path}.actions`);
+    });
+  });
+}
+
+function validateAreaEffectEntity(entity, file) {
+  const parsed = reportZod(AreaEffectDefinitionSchema, entity, file, 'INVALID_AREA_EFFECT');
+  if (!parsed) return;
+  parsed.rules.forEach((rule, ruleIndex) => {
+    const path = `rules[${ruleIndex}]`;
+    validateTriggerNode(rule.trigger, file, `${path}.trigger`);
+    walkActions(rule.actions, (action, actionPath) => {
+      validateSharedActionOp(action, file, actionPath);
+    }, `${path}.actions`);
+  });
+}
+
 function validateEffectEntity(entity, file) {
   validateTriggerNode(entity.trigger, file, 'trigger');
   if (!Array.isArray(entity.actions) || entity.actions.length === 0) {
@@ -902,6 +981,7 @@ function validateEffectEntity(entity, file) {
       checkRef('effect', action.effectId, file, `${path}.effectId`);
       return;
     }
+    if (validateSharedActionOp(action, file, path)) return;
     addError('UNSUPPORTED_ACTION', `unsupported effect action op ${action.op}`, file, `${path}.op`);
   });
 }

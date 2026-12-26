@@ -1,0 +1,41 @@
+{
+  "kind": "item",
+  "schemaVersion": 9,
+  "id": "dnd_5e.item.gnoll_warrior_bone_bow",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Bone Bow",
+  "description": "SRD 5.2.1 monster attack profile for Bone Bow (base weapon damage only; additional riders are not implemented).",
+  "category": "weapon",
+  "rarity": "common",
+  "tags": [
+    "weapon",
+    "monster",
+    "piercing"
+  ],
+  "equip": {
+    "slots": [
+      "mainHand",
+      "offHand"
+    ],
+    "hands": 2
+  },
+  "weapon": {
+    "kind": "ranged",
+    "category": "simple",
+    "ability": "dex",
+    "damage": {
+      "dice": "1d10",
+      "type": "piercing"
+    },
+    "rangeFt": 150,
+    "magicBonus": 0,
+    "properties": [],
+    "longRangeFt": 600
+  },
+  "armor": null,
+  "shield": null,
+  "modifiers": [],
+  "effects": [],
+  "uses": null
+}

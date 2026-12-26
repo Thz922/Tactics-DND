@@ -1,7 +1,10 @@
 import { z } from 'zod';
 
 import { AnimationDefinitionSchema } from './animation.ts';
+import { AreaEffectViewSchema } from './area-effect.ts';
 import { CampaignSummarySchema } from './catalog.ts';
+import { ConditionViewSchema } from './condition.ts';
+import { FogViewSchema } from './fog.ts';
 import { MapViewSchema } from './map.ts';
 import { CommandLogEntrySchema, ReplayFileSchema } from './replay.ts';
 import {
@@ -35,8 +38,22 @@ import {
  * v18：状态 schemaVersion 8；WeaponProfile 增加 damageType；DamageDealt.damageType 必填。
  * v19：SpellCast 增加 spellName/areaOrigin/areaCells；新增 EffectTriggered 事件；
  *      Welcome 增加 animations（资源包 assets/animations 声明式动画定义）。
+ * v20：多层地图与 3D 格点：Position/Cell 带 z；MapState 移除单一 layerZ；MapView 携带全部 layers；
+ *      Moved 带跨层 portals；SpellOptionArea 增加 elevationDeg；状态 schemaVersion 9。
+ * v21：统一瞄准：Attack 以 target 点请求，CastSpell 以 aims 点请求 areaAim.origin；
+ *      AttackOption/SpellOption 增加 aims 与 method；新增 AttackAimed 事件，SpellCast 增加 aims；
+ *      状态 schemaVersion 10（投掷动作与 method）；回放 formatVersion 2。
+ * v22：战争迷雾：Welcome/Result/Snapshot 增加 fog 视图，Result 增加 fogEvents；
+ *      状态 schemaVersion 11（fog 记忆）；回放 formatVersion 3。
+ * v23：连续瞄准：AimPoint 小数坐标、轨迹参数、单位阻挡/精确撞击、连续区域原点、
+ *      line/cylinder/emanation 面积与 self 原点；回放 formatVersion 4。
+ * v24：状态效果与区域效果云：GameState schemaVersion 12（conditionSeq/areaSeq、map.areas、
+ *      ConditionInstance level/duration、DerivedSheet.conditions）；新事件与 FogView.areas；
+ *      Welcome 增加 conditions/areaEffects 定义投影；回放 formatVersion 5。
+ * v25：AttackRolled/SpellAttackRolled/SavingThrowRolled 增加可选 bonusBreakdown
+ *      （检定加值来源与数值，供骰点动画逐项融入展示）。
  */
-export const PROTOCOL_VERSION = 19;
+export const PROTOCOL_VERSION = 25;
 
 export { CommandLogEntrySchema } from './replay.ts';
 export type { CommandLogEntry } from './replay.ts';
@@ -100,6 +117,9 @@ export const WelcomePayloadSchema = z.object({
   legal: LegalActionsSchema,
   sheets: z.array(DerivedSheetSchema),
   animations: z.array(AnimationDefinitionSchema),
+  conditions: z.array(ConditionViewSchema).default([]),
+  areaEffects: z.array(AreaEffectViewSchema).default([]),
+  fog: FogViewSchema,
 });
 export type WelcomePayload = z.infer<typeof WelcomePayloadSchema>;
 
@@ -135,6 +155,8 @@ export const ResultPayloadSchema = z.object({
   pendingPrompt: PromptSchema.nullable(),
   legal: LegalActionsSchema,
   sheets: z.array(DerivedSheetSchema),
+  fog: FogViewSchema,
+  fogEvents: z.array(GameEventSchema),
 });
 export type ResultPayload = z.infer<typeof ResultPayloadSchema>;
 
@@ -145,6 +167,7 @@ export const SnapshotPayloadSchema = z.object({
   pendingPrompt: PromptSchema.nullable(),
   legal: LegalActionsSchema,
   sheets: z.array(DerivedSheetSchema),
+  fog: FogViewSchema,
 });
 export type SnapshotPayload = z.infer<typeof SnapshotPayloadSchema>;
 

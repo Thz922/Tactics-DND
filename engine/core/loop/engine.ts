@@ -96,6 +96,7 @@ export function createBattleEngine<
   }
 
   function commit(
+    previousState: S,
     restPending: PendingFrame<D, P>[],
     outcome: Extract<RulesOutcome<S, E, P, D>, { accepted: true }>,
   ): { state: S; events: E[] } {
@@ -150,6 +151,10 @@ export function createBattleEngine<
       }
     }
 
+    if (ruleset.afterCommit) {
+      nextState = ruleset.afterCommit(previousState, nextState, events);
+    }
+
     return { state: nextState, events };
   }
 
@@ -174,6 +179,10 @@ export function createBattleEngine<
       }
     }
 
+    if (ruleset.afterCommit) {
+      nextState = ruleset.afterCommit(state, nextState, events);
+    }
+
     return { state: nextState, events };
   }
 
@@ -189,7 +198,7 @@ export function createBattleEngine<
     if (!outcome.accepted) {
       return rejected(state, outcome.reason);
     }
-    const committed = commit(state.pending, outcome);
+    const committed = commit(state, state.pending, outcome);
     return accepted(committed.state, committed.events);
   }
 
@@ -208,7 +217,7 @@ export function createBattleEngine<
     if (!outcome.accepted) {
       return rejected(state, outcome.reason);
     }
-    const committed = commit(restPending, outcome);
+    const committed = commit(state, restPending, outcome);
     return accepted(committed.state, committed.events);
   }
 

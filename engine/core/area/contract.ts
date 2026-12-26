@@ -1,18 +1,28 @@
 import type { AreaAffects, AreaMetric, Cell } from '../../../shared/area.ts';
+import type { AimPoint } from '../../../shared/point.ts';
 
 export type GeometryShape =
   | 'point'
   | 'sphere'
   | 'cube'
   | 'cone'
+  | 'line'
+  | 'cylinder'
+  | 'emanation'
   | 'rect'
   | 'circle';
+
+export interface AreaLayerInfo {
+  z: number;
+  elevationFt: number;
+  heightFt: number;
+}
 
 export interface AreaGrid {
   width: number;
   height: number;
   tileFt: number;
-  layerZ: number;
+  layers: AreaLayerInfo[];
 }
 
 export type CardinalDirection = 'N' | 'E' | 'S' | 'W';
@@ -25,8 +35,28 @@ export type ResolvedShape =
       shape: 'cone';
       lengthFt: number;
       axisDeg: number;
+      elevationDeg?: number;
       spreadDeg: number;
       includeOrigin: boolean;
+    }
+  | {
+      shape: 'line';
+      lengthFt: number;
+      widthFt: number;
+      axisDeg: number;
+      elevationDeg?: number;
+      includeOrigin: boolean;
+    }
+  | {
+      shape: 'cylinder';
+      radiusFt: number;
+      heightFt: number;
+      metric: AreaMetric;
+    }
+  | {
+      shape: 'emanation';
+      radiusFt: number;
+      metric: AreaMetric;
     }
   | { shape: 'rect'; x: number; y: number; width: number; height: number }
   | {
@@ -38,12 +68,15 @@ export type ResolvedShape =
     };
 
 export interface AreaGeometry {
-  origin: Cell | null;
+  origin: AimPoint | null;
   cells: Cell[];
   shape: GeometryShape;
   direction: CardinalDirection | null;
   axisDeg: number | null;
+  elevationDeg: number | null;
   spreadDeg: number | null;
+  widthFt?: number | null;
+  heightFt?: number | null;
 }
 
 export type GeometryResult =

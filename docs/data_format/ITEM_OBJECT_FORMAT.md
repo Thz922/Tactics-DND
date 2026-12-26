@@ -22,7 +22,7 @@
 | `destroyOnUse` | 布尔 | 使用后销毁标记 |
 | `presentation` | 对象 | 表现资源引用，不进哈希 |
 
-约束：`weapon/armor/shield` 类别必须带对应 trait；带三者之一必须有 `equip`；`effects[].effectId` 必须存在；`ruleset` 仅接受 `2024`。
+约束：`weapon/armor/shield` 类别必须带对应 trait；带三者之一必须有 `equip`；`effects[].effectId` 必须存在；`ruleset` 仅接受 `2024`。运行期武器动作投影带 `method: "melee"|"ranged"|"thrown"`（`thrown` 由 `weapon.thrown` 派生），轨迹/落点修正见 [GAME_LOOP.md](../backend_logic/GAME_LOOP.md)。
 
 ## equip 与 traits
 
@@ -45,7 +45,8 @@
 | `versatile` | `{ dice }` | 双手伤害骰 |
 | `rangeFt` | 正整数 | 触及或射程 |
 | `longRangeFt` | 正整数 | 最大射程 |
-| `thrown` | `{ normalFt: 正整数, longFt: 正整数 }` | 投掷射程 |
+| `thrown` | `{ normalFt: 正整数, longFt: 正整数 }` | 投掷射程；运行期额外派生投掷攻击动作（`method:"thrown"`，`normalFt` 为理想射程，`longFt` 仅展示） |
+| `parameters` | `AimParameters`（可选） | 武器攻击轨迹参数（`arcHeightRatio`、`path.style/curveTension/sampleStepFt`）；缺省用引擎默认 |
 | `magicBonus` | 整数；默认 `0` | 攻击/伤害魔法加值 |
 | `properties` | 字符串数组 | 武器属性关键字 |
 | `mastery` | 字符串 | 2024 武器精通标记 |

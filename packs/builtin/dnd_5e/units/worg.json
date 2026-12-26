@@ -1,0 +1,72 @@
+{
+  "kind": "unit",
+  "schemaVersion": 9,
+  "id": "dnd_5e.unit.worg",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Worg",
+  "description": "SRD 5.2.1 base stat block for Worg (fields representable by the current unit schema; unsupported traits and special actions are omitted).",
+  "size": "large",
+  "creatureType": "fey",
+  "tags": [],
+  "abilities": {
+    "str": 16,
+    "dex": 13,
+    "con": 13,
+    "int": 7,
+    "wis": 11,
+    "cha": 8
+  },
+  "challenge": {
+    "rating": 0.5,
+    "xp": 100
+  },
+  "proficiencyOverride": null,
+  "baseMaxHp": 26,
+  "defenses": {
+    "naturalAc": 13,
+    "resistances": [],
+    "immunities": [],
+    "vulnerabilities": [],
+    "damageThreshold": null
+  },
+  "speed": {
+    "walk": 50,
+    "fly": 0,
+    "swim": 0,
+    "climb": 0,
+    "burrow": 0,
+    "hover": false
+  },
+  "senses": [
+    {
+      "kind": "darkvision",
+      "rangeFt": 60
+    }
+  ],
+  "languages": [
+    "goblin",
+    "worg"
+  ],
+  "saveProficiencies": [],
+  "skillProficiencies": [
+    {
+      "skill": "perception",
+      "proficient": true,
+      "expertise": true
+    }
+  ],
+  "armorProficiencies": [],
+  "weaponProficiencies": [
+    "simple",
+    "martial"
+  ],
+  "equipment": [
+    {
+      "slot": "mainHand",
+      "itemId": "dnd_5e.item.worg_bite"
+    }
+  ],
+  "actions": [],
+  "spellcasting": null
+}

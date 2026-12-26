@@ -18,6 +18,7 @@ const BY_ID = new Map(DEFINITIONS.map((definition) => [definition.id, definition
 
 function eventRefs(event: GameEvent): ProbeEventRefs {
   switch (event.kind) {
+    case 'AttackAimed':
     case 'AttackRolled':
       return { source: event.attackerId, target: event.targetId };
     case 'SpellCast':
@@ -30,6 +31,24 @@ function eventRefs(event: GameEvent): ProbeEventRefs {
       return { source: event.sourceId, target: event.targetId };
     case 'EffectTriggered':
       return { source: event.sourceId ?? event.ownerId, target: event.targetId };
+    case 'ConditionApplied':
+    case 'ConditionLevelChanged':
+      return { source: event.sourceId ?? null, target: event.unitId };
+    case 'ConditionRemoved':
+      return { source: null, target: event.unitId };
+    case 'AreaEffectCreated':
+      return { source: event.sourceId, target: null };
+    case 'AreaEffectMoved':
+    case 'AreaEffectRemoved':
+      return { source: null, target: null };
+    case 'AreaEntered':
+    case 'AreaLeft':
+      return { source: event.unitId, target: null };
+    case 'AreaOverlapped':
+      return { source: event.areaInstanceId, target: event.otherAreaInstanceId };
+    case 'ObjectDamaged':
+    case 'ObjectDestroyed':
+      return { source: event.sourceId, target: event.objectId };
     case 'Moved':
     case 'TurnStarted':
     case 'TurnEnded':

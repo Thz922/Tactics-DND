@@ -12,8 +12,11 @@ import {
   DEFAULT_ATTACK_DURATION_MS,
   DEFAULT_ATTACK_RAY_WIDTH_PX,
   DEFAULT_ATTACK_RESULT_AT,
+  defaultAreaAttackCellAlpha,
+  defaultAreaAttackCellRatios,
   defaultAttackRaySegment,
-  resolveDefaultAttackTarget,
+  isDefaultAreaAttack,
+  resolveDefaultAttackTargets,
 } from './defaultAttack.ts';
 import {
   applyEasing,
@@ -113,7 +116,9 @@ export class AnimationPlayer {
 
   constructor(
     private readonly scene: Phaser.Scene,
-    private readonly getContainer: () => Phaser.GameObjects.Container | null,
+    private readonly getContainer: (
+      context?: AnimationContext,
+    ) => Phaser.GameObjects.Container | null,
     private readonly hooks: AnimationPlayerHooks,
   ) {}
 
@@ -134,7 +139,7 @@ export class AnimationPlayer {
     options: DefaultAttackPlayOptions,
   ): Promise<void> {
     const totalMs = this.hooks.duration(DEFAULT_ATTACK_DURATION_MS);
-    const container = this.getContainer();
+    const container = this.getContainer(context);
     const resultAt = options.resultAt;
     if (!container || totalMs <= 0) {
       await resultAt?.();
@@ -146,7 +151,10 @@ export class AnimationPlayer {
     const from = context.source
       ? { x: context.source.x, y: context.source.y }
       : null;
-    const to = resolveDefaultAttackTarget(context);
+    const areaMode = isDefaultAreaAttack(context);
+    const targets = resolveDefaultAttackTargets(context);
+    const cellRatios = areaMode ? defaultAreaAttackCellRatios(context) : [];
+    const radialCone = context.area?.shape === 'cone';
     const color = colorValue(options.color);
     const state = { t: 0 };
     let resultFired = false;
@@ -168,25 +176,52 @@ export class AnimationPlayer {
         fireResult();
       }
       graphics.clear();
-      if (!from || !to) {
+      if (areaMode) {
+        const size = Math.max(4, context.grid.cellPx - 4);
+        for (let index = 0; index < context.cells.length; index += 1) {
+          const cell = context.cells[index];
+          if (!cell) {
+            continue;
+          }
+          const alpha = defaultAreaAttackCellAlpha(
+            t,
+            cellRatios[index] ?? 0,
+            radialCone,
+          );
+          if (alpha <= 0) {
+            continue;
+          }
+          graphics.fillStyle(color, alpha);
+          graphics.fillRect(
+            cell.x - size / 2,
+            cell.y - size / 2,
+            size,
+            size,
+          );
+        }
         return;
       }
-      const segment = defaultAttackRaySegment(from, to, t);
-      if (
-        Math.hypot(
-          segment.head.x - segment.tail.x,
-          segment.head.y - segment.tail.y,
-        ) <= 0.01
-      ) {
+      if (!from || targets.length === 0) {
         return;
       }
       graphics.lineStyle(DEFAULT_ATTACK_RAY_WIDTH_PX, color, 0.95);
-      graphics.lineBetween(
-        segment.tail.x,
-        segment.tail.y,
-        segment.head.x,
-        segment.head.y,
-      );
+      for (const to of targets) {
+        const segment = defaultAttackRaySegment(from, to, t);
+        if (
+          Math.hypot(
+            segment.head.x - segment.tail.x,
+            segment.head.y - segment.tail.y,
+          ) <= 0.01
+        ) {
+          continue;
+        }
+        graphics.lineBetween(
+          segment.tail.x,
+          segment.tail.y,
+          segment.head.x,
+          segment.head.y,
+        );
+      }
     };
 
     draw(0);
@@ -230,7 +265,7 @@ export class AnimationPlayer {
       await options.resultAt?.();
       return;
     }
-    const container = this.getContainer();
+    const container = this.getContainer(context);
     const totalMs = this.hooks.duration(definition.durationMs);
     if (!container || totalMs <= 0) {
       await options.resultAt?.();

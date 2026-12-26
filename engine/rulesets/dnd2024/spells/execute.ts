@@ -1,4 +1,5 @@
 import type { AbilityKey, GameEvent, GameState } from '../../../../shared/state.ts';
+import type { Action } from '../../../../shared/effect.ts';
 import { isCreature } from '../../../../shared/state.ts';
 import type { JsonValue } from '../../../../shared/probe.ts';
 import type {
@@ -21,10 +22,14 @@ import {
   resolveScalingSteps,
 } from '../../../core/dice/index.ts';
 import { rollD20 } from '../../../../shared/rng.ts';
-import { armorClass, saveBonus } from '../derive/index.ts';
+import { armorClass, rollBonusEntries, saveBonus } from '../derive/index.ts';
 import { spellAttackBonus, spellSaveDcFor } from '../derive/spell.ts';
 import { dnd2024Probes } from '../probes/index.ts';
 import { dealDamageToUnit, healUnit } from '../effects/mutations.ts';
+import {
+  executeSharedAction,
+  type ActionServices,
+} from '../actions.ts';
 import type { ResolvedSpellTargeting } from './targeting.ts';
 
 export interface SpellExecutionInput {
@@ -41,6 +46,7 @@ export interface SpellExecutionInput {
   targeting: ResolvedSpellTargeting;
   castEvent: GameEvent;
   effects?: EffectRegistry;
+  services?: ActionServices;
 }
 
 export interface SpellExecutionResult {
@@ -57,6 +63,8 @@ interface SpellRuntime {
   casterLevel: number;
   baseVariables: Record<string, JsonValue>;
   rollCache: Map<string, { ok: true; values: number[] } | { ok: false; reason: string }>;
+  actionCount: number;
+  limitReached: boolean;
 }
 
 function isScaledAmount(amount: SpellAmountExpr): amount is ScaledAmount {
@@ -77,6 +85,7 @@ function contextFor(
     args: runtime.input.targeting.tokens.args as Record<string, JsonValue>,
     variables,
     probes: dnd2024Probes,
+    spellDuration: runtime.input.spell.duration,
   };
 }
 
@@ -209,8 +218,8 @@ function executeDamage(
     }
     const roll = rollD20(runtime.state.rng);
     runtime.state = { ...runtime.state, rng: roll.rng };
-    const bonus = spellAttackBonus(caster, runtime.input.ability).final;
-    const total = roll.value + bonus;
+    const bonus = spellAttackBonus(caster, runtime.input.ability);
+    const total = roll.value + bonus.final;
     const ac = armorClass(targetUnit).final;
     critical = roll.value === 20;
     const hit = critical || (roll.value !== 1 && total >= ac);
@@ -224,6 +233,7 @@ function executeDamage(
       ac,
       hit,
       critical,
+      bonusBreakdown: rollBonusEntries(bonus),
     });
     if (!hit) {
       return { ok: true };
@@ -234,10 +244,11 @@ function executeDamage(
     }
     const roll = rollD20(runtime.state.rng);
     runtime.state = { ...runtime.state, rng: roll.rng };
-    const bonus = saveBonus(targetUnit, resolution.ability).final;
-    const total = roll.value + bonus;
+    const bonus = saveBonus(targetUnit, resolution.ability);
+    const total = roll.value + bonus.final;
     const dc = spellSaveDcFor(caster, runtime.input.ability).final;
-    const success = total >= dc;
+    // 自然 1 无论加值必定大失败（豁免失败、不半伤）；其余按总值 vs DC。
+    const success = roll.value !== 1 && total >= dc;
     runtime.events.push({
       kind: 'SavingThrowRolled',
       casterId: caster.id,
@@ -248,6 +259,7 @@ function executeDamage(
       total,
       dc,
       success,
+      bonusBreakdown: rollBonusEntries(bonus),
     });
     if (success) {
       if (resolution.onSuccess === 'none') {
@@ -395,6 +407,24 @@ function executeAction(
       return executeHeal(action, ctx, runtime);
     case 'forEach':
       return executeForEach(action, ctx, runtime, pathKey);
+    default: {
+      const sharedRuntime = {
+        state: runtime.state,
+        events: runtime.events,
+        actionCount: runtime.actionCount,
+        limitReached: runtime.limitReached,
+      };
+      const result = executeSharedAction(
+        action as unknown as Action,
+        { ...ctx, state: runtime.state },
+        sharedRuntime,
+        runtime.input.services ?? {},
+      );
+      runtime.state = sharedRuntime.state;
+      runtime.actionCount = sharedRuntime.actionCount;
+      runtime.limitReached = sharedRuntime.limitReached;
+      return result;
+    }
   }
 }
 
@@ -462,6 +492,8 @@ export function executeSpellEffects(input: SpellExecutionInput): SpellExecutionR
     casterLevel: input.casterLevel,
     baseVariables: variables,
     rollCache: new Map(),
+    actionCount: 0,
+    limitReached: false,
   };
   for (const [clauseIndex, clause] of input.spell.effects.entries()) {
     const result = executeClause(clause, clauseIndex, runtime);

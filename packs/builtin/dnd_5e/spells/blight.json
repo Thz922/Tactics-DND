@@ -1,0 +1,62 @@
+{
+  "kind": "spell",
+  "schemaVersion": 9,
+  "id": "dnd_5e.spell.blight",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Blight",
+  "description": "A creature within range makes a Constitution saving throw, taking Necrotic damage on a failed save or half as much on a successful one.",
+  "level": 4,
+  "school": "necromancy",
+  "castingTime": {
+    "kind": "action",
+    "count": 1
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": null
+  },
+  "targeting": {
+    "kind": "unit",
+    "rangeFt": 30
+  },
+  "duration": {
+    "kind": "instant"
+  },
+  "concentration": false,
+  "ritual": false,
+  "propagation": {
+    "mode": "ray"
+  },
+  "effects": [
+    {
+      "id": "damage",
+      "actions": [
+        {
+          "op": "damage",
+          "target": {
+            "ref": "$target"
+          },
+          "parts": [
+            {
+              "damageType": "necrotic",
+              "amount": {
+                "base": "8d8",
+                "scaling": {
+                  "metric": "slotLevel",
+                  "perStep": "1d8"
+                }
+              }
+            }
+          ],
+          "resolution": {
+            "kind": "save",
+            "ability": "con",
+            "onSuccess": "half"
+          }
+        }
+      ]
+    }
+  ]
+}

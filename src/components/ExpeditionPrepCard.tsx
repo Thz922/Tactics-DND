@@ -112,8 +112,8 @@ export function ExpeditionPrepCard({
     <DecodedText text={text} decode={decode && hasCampaign} reducedMotion={reducedMotion} />
   );
 
-  const roomTyped = (text: string) =>
-    mode === 'room' && decode && hasCampaign ? (
+  const decodedTyped = (text: string) =>
+    decode && hasCampaign ? (
       <TypewriterText
         text={text}
         enabled={Boolean(decode && hasCampaign)}
@@ -150,7 +150,7 @@ export function ExpeditionPrepCard({
 
       <div className="prep-body">
         <p className="prep-description prep-description-body">
-          {mode === 'room' && decode && hasCampaign ? (
+          {decode && hasCampaign ? (
             <TypewriterText
               text={description}
               enabled={Boolean(decode && hasCampaign)}
@@ -186,16 +186,16 @@ export function ExpeditionPrepCard({
           <dl className="prep-info-list">
             <div>
               <dt>使用规则</dt>
-              <dd>{roomTyped(rulesetLabel)}</dd>
+              <dd>{decodedTyped(rulesetLabel)}</dd>
             </div>
             <div>
               <dt>战役作者</dt>
-              <dd>{roomTyped(author)}</dd>
+              <dd>{decodedTyped(author)}</dd>
             </div>
             <div>
               <dt>必要资源包</dt>
               <dd className="prep-resource-summary">
-                <span>{roomTyped(resourceSummary)}</span>
+                <span>{decodedTyped(resourceSummary)}</span>
                 {campaign ? (
                   <PixelButton
                     className="prep-details-button"

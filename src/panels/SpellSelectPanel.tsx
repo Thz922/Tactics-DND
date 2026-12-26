@@ -1,14 +1,7 @@
 import type { SpellOption } from '../../shared/state.ts';
-import {
-  castingTimeLabel,
-  componentsLabel,
-  disabledReasonLabel,
-  durationLabel,
-  spellResolutionLabel,
-  spellSchoolLabel,
-  spellTargetLabel,
-} from '../content/combatText.ts';
+import { disabledReasonLabel } from '../content/combatText.ts';
 import type { ChoicePreview } from '../state/useBattleSession.ts';
+import { SpellCard } from '../components/SpellCard.tsx';
 
 interface Props {
   options: SpellOption[];
@@ -42,7 +35,7 @@ export function SpellSelectPanel({ options, onSelect, onHover }: Props) {
   return (
     <div className="choice-select-panel" data-testid="spell-select-panel">
       <p className="choice-select-hint">
-        选择要施放的法术；确认后返回“选中对象”并选择目标或落点（Esc 取消）。
+        选择要施放的法术；确认后返回“选中对象”，在棋盘范围内点击任意请求目标点或落点（Esc 取消）。
       </p>
       {options.length === 0 ? (
         <p className="pixel-muted small">当前没有可用的施法选项。</p>
@@ -69,39 +62,16 @@ export function SpellSelectPanel({ options, onSelect, onHover }: Props) {
               onFocus={() => onHover(preview)}
               onBlur={() => onHover(null)}
             >
-              <span className="spell-choice-head">
-                <strong>{option.name}</strong>
-                <span className="spell-choice-ring">
-                  {ringLabel(option)}
-                  {levelSummary ? ` · ${levelSummary}` : ''}
-                </span>
-              </span>
-              <span className="spell-choice-sub">
-                {spellSchoolLabel(option.school)} · 施法时间 {castingTimeLabel(option)}
-              </span>
-              {option.description ? (
-                <span className="spell-choice-desc">{option.description}</span>
-              ) : null}
-              <dl className="spell-choice-stats">
-                <div>
-                  <dt>目标</dt>
-                  <dd>{spellTargetLabel(option)}</dd>
-                </div>
-                <div>
-                  <dt>约束</dt>
-                  <dd>
-                    成分 {componentsLabel(option)} · {spellResolutionLabel(option)}
-                  </dd>
-                </div>
-                <div>
-                  <dt>持续</dt>
-                  <dd>
-                    {durationLabel(option)}
-                    {option.concentration ? ' · 专注' : ''}
-                    {option.ritual ? ' · 仪式' : ''}
-                  </dd>
-                </div>
-              </dl>
+              <SpellCard
+                spell={option}
+                right={
+                  <span className="spell-choice-ring">
+                    {ringLabel(option)}
+                    {levelSummary ? ` · ${levelSummary}` : ''}
+                  </span>
+                }
+                showDescription
+              />
               {!usable ? (
                 <span className="choice-disabled-reason">
                   {disabledReasonLabel(option.disabledReason)}

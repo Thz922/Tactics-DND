@@ -1,9 +1,14 @@
 {
-  "name": "tactical5e",
+  "name": "TacticsDND",
   "version": "0.0.1",
   "private": true,
   "description": "D&D 5E tactics combat simulator",
+  "author": "Tactics DND",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Thz922/Tactics-DND.git"
+  },
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -25,10 +30,18 @@
     "app": "tauri dev",
     "app:build": "tauri build",
     "tauri": "tauri",
-    "engine:bundle": "esbuild engine/main.ts --bundle --platform=node --format=cjs --outfile=engine/dist/main.cjs",
+    "engine:bundle": "node scripts/build-engine.mjs",
+    "package:portable": "node scripts/package-portable.mjs",
     "smoke:selection": "node scripts/selection-smoke.mjs",
     "smoke:animation": "node scripts/animation-smoke.mjs",
-    "smoke:muster": "node scripts/muster-field-smoke.mjs"
+    "smoke:muster": "node scripts/muster-field-smoke.mjs",
+    "smoke:multilayer": "node scripts/multilayer-smoke.mjs",
+    "smoke:attack": "node scripts/attack-aim-smoke.mjs",
+    "smoke:fog": "node scripts/fog-smoke.mjs",
+    "smoke:continuous": "node scripts/continuous-aim-smoke.mjs",
+    "smoke:conditions": "node scripts/conditions-smoke.mjs",
+    "smoke:areas": "node scripts/area-effect-smoke.mjs",
+    "smoke:dice": "node scripts/dice-roll-smoke.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.13.0",

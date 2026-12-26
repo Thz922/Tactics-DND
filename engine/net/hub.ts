@@ -1,6 +1,15 @@
 import { hashState } from '../../shared/hash.ts';
 import type { AnimationDefinition } from '../../shared/animation.ts';
+import {
+  areaEffectViewOf,
+  type AreaEffectView,
+} from '../../shared/area-effect.ts';
 import type { CampaignSummary } from '../../shared/catalog.ts';
+import {
+  conditionViewOf,
+  type ConditionView,
+} from '../../shared/condition.ts';
+import type { FogView } from '../../shared/fog.ts';
 import type { MapView } from '../../shared/map.ts';
 import {
   PROTOCOL_VERSION,
@@ -27,6 +36,8 @@ import type {
   UnitState,
 } from '../../shared/state.ts';
 import type { BattleEngine, BattleResult } from '../core/loop/engine.ts';
+import type { AreaEffectRegistry } from '../core/areas/contract.ts';
+import type { ConditionRegistry } from '../core/conditions/contract.ts';
 
 export type GameEngine = BattleEngine<
   GameState,
@@ -51,6 +62,8 @@ export interface HubOptions {
   };
   mapView?: (state: GameState) => MapView | null;
   animations?: AnimationDefinition[];
+  conditions?: ConditionRegistry;
+  areaEffects?: AreaEffectRegistry;
 }
 
 interface Peer {
@@ -78,6 +91,8 @@ export class GameHub {
   private readonly engine: GameEngine;
   private readonly mapViewProvider: ((state: GameState) => MapView | null) | undefined;
   private readonly animations: AnimationDefinition[];
+  private readonly conditionViews: ConditionView[];
+  private readonly areaEffectViews: AreaEffectView[];
   private readonly peers = new Map<string, Peer>();
   private readonly commandLog: CommandLogEntry[] = [];
   private readonly results = new Map<string, ResultPayload>();
@@ -95,6 +110,14 @@ export class GameHub {
     this.engine = options.engine;
     this.mapViewProvider = options.mapView;
     this.animations = [...(options.animations ?? [])];
+    this.conditionViews = (options.conditions?.ids() ?? [])
+      .map((id) => options.conditions?.get(id))
+      .filter((definition): definition is NonNullable<typeof definition> => definition !== undefined)
+      .map(conditionViewOf);
+    this.areaEffectViews = (options.areaEffects?.ids() ?? [])
+      .map((id) => options.areaEffects?.get(id))
+      .filter((definition): definition is NonNullable<typeof definition> => definition !== undefined)
+      .map(areaEffectViewOf);
     const started = options.createEncounter(options.seed, options.ruleset);
     this.state = started.state;
     this.initialSnapshot = started.state;
@@ -189,6 +212,9 @@ export class GameHub {
         legal: this.engine.legal(this.state),
         sheets: this.engine.sheets(this.state) as ResultPayload['sheets'],
         animations: this.animations,
+        conditions: this.conditionViews,
+        areaEffects: this.areaEffectViews,
+        fog: this.fogView(),
       },
     });
 
@@ -219,6 +245,7 @@ export class GameHub {
             pendingPrompt: this.engine.prompt(this.state),
             legal: this.engine.legal(this.state),
             sheets: this.engine.sheets(this.state) as ResultPayload['sheets'],
+            fog: this.fogView(),
           },
         });
         break;
@@ -254,8 +281,15 @@ export class GameHub {
       return;
     }
 
+    const previousState = this.state;
     const result = this.engine.applyCommand(this.state, command);
     if (result.accepted) {
+      const fogEvents =
+        this.engine.ruleset.fogEvents?.(
+          previousState,
+          result.state,
+          result.events,
+        ) ?? result.events;
       this.state = result.state;
       this.stateHash = result.hash;
       const entry: CommandLogEntry = {
@@ -274,13 +308,13 @@ export class GameHub {
         snapshotHash: result.hash,
       });
 
-      const payload = this.resultPayload(commandId, result);
+      const payload = this.resultPayload(commandId, result, previousState, fogEvents);
       this.results.set(commandId, payload);
       this.broadcast({ kind: 'Result', payload });
       return;
     }
 
-    const payload = this.resultPayload(commandId, result);
+    const payload = this.resultPayload(commandId, result, previousState);
     this.results.set(commandId, payload);
     peer.send({ kind: 'Result', payload });
   }
@@ -298,11 +332,14 @@ export class GameHub {
       return;
     }
 
+    const previousState = this.state;
     const result = this.engine.respond(this.state, promptId, optionId);
     if (!result.accepted) {
-      peer.send({ kind: 'Result', payload: this.resultPayload(commandId, result) });
+      peer.send({ kind: 'Result', payload: this.resultPayload(commandId, result, previousState) });
       return;
     }
+    const fogEvents =
+      this.engine.ruleset.fogEvents?.(previousState, result.state, result.events) ?? result.events;
 
     this.state = result.state;
     this.stateHash = result.hash;
@@ -322,12 +359,21 @@ export class GameHub {
       snapshotHash: result.hash,
     });
 
-    const payload = this.resultPayload(commandId, result);
+    const payload = this.resultPayload(commandId, result, previousState, fogEvents);
     this.broadcast({ kind: 'Result', payload });
   }
 
-  private resultPayload(commandId: string, result: BattleResult<GameState, GameEvent, Prompt>): ResultPayload {
+  private resultPayload(
+    commandId: string,
+    result: BattleResult<GameState, GameEvent, Prompt>,
+    previousState: GameState,
+    fogEvents?: GameEvent[],
+  ): ResultPayload {
     if (result.accepted) {
+      const projected =
+        fogEvents ??
+        this.engine.ruleset.fogEvents?.(previousState, result.state, result.events) ??
+        result.events;
       return {
         commandId,
         accepted: true,
@@ -338,6 +384,8 @@ export class GameHub {
         pendingPrompt: result.pendingPrompt,
         legal: this.engine.legal(result.state),
         sheets: this.engine.sheets(result.state) as ResultPayload['sheets'],
+        fog: this.fogView(result.state),
+        fogEvents: projected,
       };
     }
 
@@ -355,7 +403,22 @@ export class GameHub {
       pendingPrompt: this.engine.prompt(this.state),
       legal: this.engine.legal(this.state),
       sheets: this.engine.sheets(this.state) as ResultPayload['sheets'],
+      fog: this.fogView(),
+      fogEvents: [],
     };
+  }
+
+  private fogView(state: GameState = this.state): FogView {
+    return (
+      this.engine.ruleset.fogView?.(state) ?? {
+        cells: [],
+        units: [],
+        objects: [],
+        areas: [],
+        knownInitiative: [],
+        revealedInitiative: [],
+      }
+    );
   }
 
   private currentMapView(): MapView | null {

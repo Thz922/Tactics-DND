@@ -16,6 +16,10 @@ import { evaluateDiceExpression } from '../../../core/dice/index.ts';
 import { collectTriggerEvents, evaluateTrigger } from '../../../core/effects/trigger.ts';
 import { resolveValueExpr } from '../../../core/effects/value.ts';
 import { dnd2024Probes } from '../probes/index.ts';
+import {
+  executeSharedAction,
+  type ActionServices,
+} from '../actions.ts';
 import { dealDamageToUnit, healUnit } from './mutations.ts';
 
 const MAX_EFFECTS_PER_EVENT = 64;
@@ -190,6 +194,7 @@ function executeAction(
   action: Action,
   ctx: EffectEvaluationContext<GameState, GameEvent>,
   runtime: ActionRuntime,
+  services: ActionServices,
 ): ActionResult {
   if (runtime.limitReached) {
     return { ok: false, reason: 'EFFECT_ACTION_LIMIT' };
@@ -206,7 +211,25 @@ function executeAction(
     case 'heal':
       return executeHeal(action, ctx, runtime);
     case 'forEach':
-      return executeForEach(action, ctx, runtime);
+      return executeForEach(action, ctx, runtime, services);
+    default: {
+      const sharedRuntime = {
+        state: runtime.state,
+        events: runtime.events,
+        actionCount: runtime.actionCount,
+        limitReached: runtime.limitReached,
+      };
+      const result = executeSharedAction(
+        action,
+        { ...ctx, state: runtime.state },
+        sharedRuntime,
+        services,
+      );
+      runtime.state = sharedRuntime.state;
+      runtime.actionCount = sharedRuntime.actionCount;
+      runtime.limitReached = sharedRuntime.limitReached;
+      return result;
+    }
   }
 }
 
@@ -214,6 +237,7 @@ function executeForEach(
   action: ForEachAction,
   ctx: EffectEvaluationContext<GameState, GameEvent>,
   runtime: ActionRuntime,
+  services: ActionServices,
 ): ActionResult {
   const over = resolveValueExpr(action.over, ctx);
   if (!over.ok) {
@@ -242,7 +266,7 @@ function executeForEach(
         ctx.target,
         variables,
       );
-      const result = executeAction(child, childContext, runtime);
+      const result = executeAction(child, childContext, runtime, services);
       if (!result.ok) {
         firstFailure ??= result.reason;
         break;
@@ -260,6 +284,7 @@ export function applyAttachedEffects(
   state: GameState,
   event: GameEvent,
   registry: EffectRegistry | undefined,
+  services: ActionServices = {},
 ): { state: GameState; events: GameEvent[] } {
   if (!registry || state.units.every((unit) => unit.effects.length === 0)) {
     return { state, events: [] };
@@ -363,7 +388,7 @@ export function applyAttachedEffects(
         refs.target,
         {},
       );
-      const actionResult = executeAction(action, actionContext, runtime);
+      const actionResult = executeAction(action, actionContext, runtime, services);
       if (!actionResult.ok) {
         pushEffectSkipped(runtime.events, definition.id, candidate.ownerId, actionResult.reason);
       } else {

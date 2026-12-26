@@ -1,0 +1,50 @@
+{
+  "kind": "item",
+  "schemaVersion": 9,
+  "id": "dnd_5e.item.greatsword",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Greatsword",
+  "description": "SRD 5.2.1 weapon: Greatsword.",
+  "category": "weapon",
+  "rarity": "common",
+  "cost": {
+    "amount": 50,
+    "unit": "gp"
+  },
+  "weight": 6,
+  "tags": [
+    "weapon",
+    "martial",
+    "melee",
+    "two-handed",
+    "heavy"
+  ],
+  "equip": {
+    "slots": [
+      "mainHand",
+      "offHand"
+    ],
+    "hands": 2
+  },
+  "weapon": {
+    "kind": "melee",
+    "category": "martial",
+    "ability": "str",
+    "damage": {
+      "dice": "2d6",
+      "type": "slashing"
+    },
+    "rangeFt": 5,
+    "magicBonus": 0,
+    "properties": [
+      "two-handed",
+      "heavy"
+    ]
+  },
+  "armor": null,
+  "shield": null,
+  "modifiers": [],
+  "effects": [],
+  "uses": null
+}

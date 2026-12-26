@@ -1,0 +1,86 @@
+{
+  "kind": "unit",
+  "schemaVersion": 9,
+  "id": "dnd_5e.unit.scout",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Scout",
+  "description": "SRD 5.2.1 base stat block for Scout (fields representable by the current unit schema; unsupported traits and special actions are omitted).",
+  "size": "medium",
+  "creatureType": "humanoid",
+  "tags": [],
+  "abilities": {
+    "str": 11,
+    "dex": 14,
+    "con": 12,
+    "int": 11,
+    "wis": 13,
+    "cha": 11
+  },
+  "challenge": {
+    "rating": 0.5,
+    "xp": 100
+  },
+  "proficiencyOverride": null,
+  "baseMaxHp": 16,
+  "defenses": {
+    "naturalAc": 13,
+    "resistances": [],
+    "immunities": [],
+    "vulnerabilities": [],
+    "damageThreshold": null
+  },
+  "speed": {
+    "walk": 30,
+    "fly": 0,
+    "swim": 0,
+    "climb": 0,
+    "burrow": 0,
+    "hover": false
+  },
+  "senses": [],
+  "languages": [
+    "common",
+    "one other language"
+  ],
+  "saveProficiencies": [],
+  "skillProficiencies": [
+    {
+      "skill": "nature",
+      "proficient": true,
+      "expertise": true
+    },
+    {
+      "skill": "perception",
+      "proficient": true,
+      "expertise": true
+    },
+    {
+      "skill": "stealth",
+      "proficient": true,
+      "expertise": true
+    },
+    {
+      "skill": "survival",
+      "proficient": true,
+      "expertise": true
+    }
+  ],
+  "armorProficiencies": [],
+  "weaponProficiencies": [
+    "simple",
+    "martial"
+  ],
+  "equipment": [
+    {
+      "slot": "mainHand",
+      "itemId": "dnd_5e.item.shortsword"
+    },
+    {
+      "slot": "offHand",
+      "itemId": "dnd_5e.item.longbow"
+    }
+  ],
+  "actions": [],
+  "spellcasting": null
+}

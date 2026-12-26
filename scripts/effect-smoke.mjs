@@ -45,7 +45,8 @@ function attackOnce(engine, state) {
   const move = engine.applyCommand(next, { kind: 'Move', unitId: HERO_ID, to: { x: 5, y: 4 } });
   assert(move.accepted, `move rejected: ${move.reason ?? ''}`);
   next = move.state;
-  const attack = engine.applyCommand(next, { kind: 'Attack', unitId: HERO_ID, targetId: GOBLIN_ID });
+  const goblinPos = next.units.find((unit) => unit.id === GOBLIN_ID).position;
+  const attack = engine.applyCommand(next, { kind: 'Attack', unitId: HERO_ID, target: goblinPos });
   assert(attack.accepted, `attack rejected: ${attack.reason ?? ''}`);
   return attack;
 }
@@ -120,7 +121,7 @@ assert(effects.ids().includes('dnd_5e.effect.cavalry_charge'), 'builtin cavalry_
 {
   const extra = parseEffect({
     kind: 'effect',
-    schemaVersion: 8,
+    schemaVersion: 9,
     id: 'demo.effect.multi_trigger_damage',
     version: 1,
     ruleset: '2024',
@@ -205,7 +206,7 @@ assert(effects.ids().includes('dnd_5e.effect.cavalry_charge'), 'builtin cavalry_
 {
   const heal = parseEffect({
     kind: 'effect',
-    schemaVersion: 8,
+    schemaVersion: 9,
     id: 'demo.effect.hit_heal',
     version: 1,
     ruleset: '2024',
@@ -230,11 +231,65 @@ assert(effects.ids().includes('dnd_5e.effect.cavalry_charge'), 'builtin cavalry_
   console.log('healing event:', JSON.stringify(healed));
 }
 
+// 3.5) 零值伤害/治疗仍产生事件（0 点伤害与满血治疗）
+{
+  const zero = parseEffect({
+    kind: 'effect',
+    schemaVersion: 9,
+    id: 'demo.effect.zero_result',
+    version: 1,
+    ruleset: '2024',
+    name: 'Zero Result',
+    trigger: { event: 'AttackRolled', probe: 'engine.probe.isHit' },
+    actions: [
+      {
+        op: 'damage',
+        target: { ref: '$target' },
+        parts: [{ damageType: 'fire', amount: 0 }],
+      },
+      { op: 'heal', target: { ref: '$self' }, amount: 20 },
+    ],
+  });
+  const registry = combineRegistry(effects, [zero]);
+  const engine = engineWith(registry);
+  let state = encounter();
+  state = {
+    ...state,
+    units: state.units.map((unit) =>
+      unit.id === GOBLIN_ID ? { ...unit, hp: 50, baseMaxHp: 50 } : unit,
+    ),
+  };
+  state = attached(state, registry, zero.id, HERO_ID, HERO_ID);
+  const attack = attackOnce(engine, state);
+  const zeroDamage = attack.events.find(
+    (event) => event.kind === 'DamageDealt' && event.damageType === 'fire',
+  );
+  assert(zeroDamage && zeroDamage.amount === 0, 'zero-value damage still emits DamageDealt');
+  const zeroHeal = attack.events.find(
+    (event) => event.kind === 'HealingDone' && event.targetId === HERO_ID,
+  );
+  assert(
+    zeroHeal && zeroHeal.amount === 0,
+    'healing at full HP still emits HealingDone with amount 0',
+  );
+  const goblin = attack.state.units.find((unit) => unit.id === GOBLIN_ID);
+  const priorDamage = attack.events
+    .slice(0, attack.events.indexOf(zeroDamage))
+    .reverse()
+    .find((event) => event.kind === 'DamageDealt');
+  assert(
+    !priorDamage || priorDamage.hpAfter === zeroDamage.hpAfter,
+    'zero-value damage leaves target HP unchanged',
+  );
+  assert(goblin, 'goblin exists after zero-result attack');
+  console.log('zero events:', JSON.stringify({ zeroDamage, zeroHeal }));
+}
+
 // 4) 引用/目标失败 -> EffectSkipped，不抛异常
 {
   const broken = parseEffect({
     kind: 'effect',
-    schemaVersion: 8,
+    schemaVersion: 9,
     id: 'demo.effect.broken_target',
     version: 1,
     ruleset: '2024',

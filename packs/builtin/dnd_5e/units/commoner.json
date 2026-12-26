@@ -1,0 +1,60 @@
+{
+  "kind": "unit",
+  "schemaVersion": 9,
+  "id": "dnd_5e.unit.commoner",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Commoner",
+  "description": "SRD 5.2.1 base stat block for Commoner (fields representable by the current unit schema; unsupported traits and special actions are omitted).",
+  "size": "medium",
+  "creatureType": "humanoid",
+  "tags": [],
+  "abilities": {
+    "str": 10,
+    "dex": 10,
+    "con": 10,
+    "int": 10,
+    "wis": 10,
+    "cha": 10
+  },
+  "challenge": {
+    "rating": 0,
+    "xp": 10
+  },
+  "proficiencyOverride": null,
+  "baseMaxHp": 4,
+  "defenses": {
+    "naturalAc": 10,
+    "resistances": [],
+    "immunities": [],
+    "vulnerabilities": [],
+    "damageThreshold": null
+  },
+  "speed": {
+    "walk": 30,
+    "fly": 0,
+    "swim": 0,
+    "climb": 0,
+    "burrow": 0,
+    "hover": false
+  },
+  "senses": [],
+  "languages": [
+    "common"
+  ],
+  "saveProficiencies": [],
+  "skillProficiencies": [],
+  "armorProficiencies": [],
+  "weaponProficiencies": [
+    "simple",
+    "martial"
+  ],
+  "equipment": [
+    {
+      "slot": "mainHand",
+      "itemId": "dnd_5e.item.club"
+    }
+  ],
+  "actions": [],
+  "spellcasting": null
+}

@@ -1,4 +1,5 @@
 import type { Control, GameEvent, GameState, Ruleset, UnitState } from '../../shared/state.ts';
+import { emptyFogMemory } from '../../shared/fog.ts';
 import { isCreature } from '../../shared/state.ts';
 import { createBattleEngine } from '../core/loop/engine.ts';
 import {
@@ -67,7 +68,7 @@ export function createEncounterStartFromCampaign(
           id: actor.id,
           faction: actor.faction ?? 'party',
           control,
-          position: { x: spawn.x, y: spawn.y },
+          position: { x: spawn.x, y: spawn.y, z: spawn.z },
         },
         content,
       ),
@@ -90,22 +91,25 @@ export function createEncounterStartFromCampaign(
           id: actor.id,
           faction: actor.faction ?? 'enemy',
           control,
-          position: { x: spawn.x, y: spawn.y },
+          position: { x: spawn.x, y: spawn.y, z: spawn.z },
         },
         content,
       ),
     );
   });
-  const objects = layer.placements
+  const objects = map.layers
+    .flatMap((entry) => entry.placements)
     .map(instantiateObject)
     .sort((a, b) => a.id.localeCompare(b.id));
 
   let base: GameState = {
-    schemaVersion: 8,
+    schemaVersion: 12,
     ruleset,
     seed,
     rng: { seed, counter: 0 },
     effectSeq: 0,
+    conditionSeq: 0,
+    areaSeq: 0,
     phase: 'initiative',
     outcome: null,
     round: 1,
@@ -117,11 +121,12 @@ export function createEncounterStartFromCampaign(
     map: {
       id: map.definition.id,
       version: map.definition.version,
-      layerZ: campaign.map.layerZ,
       objects,
+      areas: [],
     },
     units,
     pending: [],
+    fog: emptyFogMemory(),
   };
   for (const unit of base.units) {
     if (!isCreature(unit)) {
@@ -153,6 +158,8 @@ export function createEncounterStartFromCampaign(
       maps: content.maps,
       spells: content.spells,
       effects: content.effects,
+      conditions: content.conditions,
+      areaEffects: content.areaEffects,
       items: content.items,
       characters: content.characters,
     }),

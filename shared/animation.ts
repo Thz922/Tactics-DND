@@ -18,6 +18,8 @@ export const ANIMATION_ANCHOR_KINDS = [
   'caster',
   'target',
   'targets',
+  'impact',
+  'requested',
   'poi',
   'cells',
   'cellCenter',

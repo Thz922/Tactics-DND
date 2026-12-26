@@ -3,7 +3,7 @@
 | 项 | 值 |
 |---|---|
 | 定位 | 面向新制作者的简洁入门；详细目录/资产规范见 [RESOURCE_PACK.md](RESOURCE_PACK.md) |
-| 当前版本 | `packFormat: 1`、内容 `schemaVersion: 8`、`astVersion: 4`；当前规则集 `2024` |
+| 当前版本 | `packFormat: 1`、内容 `schemaVersion: 9`、`astVersion: 5`；当前规则集 `2024` |
 | 示例包 | [packs/builtin/dnd_5e/](../../packs/builtin/dnd_5e/README.md) |
 | 校验命令 | `npm run validate:pack`（示例包）；`npm run validate:pack -- packs/local/<id>`（自定义包） |
 | 实际加载器 | `engine/content/pack-content.ts` 及其各 `*-loader.ts` |
@@ -49,13 +49,13 @@ packs/local/<packId>/        # 开发期本地包
 | 效果 | `effects/*.json` | `effect` | `shared/effect.ts` `EffectDefinitionSchema` | `effect-loader.ts` | 事件驱动的 TriggerNode + actions；item/object/spell 共用 |
 | 战役（开局清单） | `campaigns/*.json` | `campaign` | `shared/campaign.ts` `CampaignDefinitionSchema` | `campaign-loader.ts` | 引用 map/character/unit；见 [CAMPAIGN_FORMAT.md](../data_format/CAMPAIGN_FORMAT.md) |
 | 状态/触发器 | `conditions/`、`triggers/` | `condition`/`trigger` | 见对应格式文档 | 无 | 目录可缺省 |
-| 资源 | `assets/{tokens,tiles,walls,backgrounds,items,objects,spells,maps,ui,animations}/` | — | 图片无 schema；动画 JSON 用 `formatVersion: 1`（见 `docs/frontend/ANIMATION_FORMAT.md`） | `validate-pack.mjs` 检查 | 不进 `contentHash` |
+| 资源 | `assets/{tokens,tiles,walls,backgrounds,items,objects,spells,maps,ui,animations,areas,conditions}/` | — | 图片无 schema；动画 JSON 用 `formatVersion: 1`（见 `docs/frontend/ANIMATION_FORMAT.md`） | `validate-pack.mjs` 检查 | 不进 `contentHash` |
 
 要点：
 
 - 一文件一实体；实体必须放在与 `kind` 对应的目录。
 - 当前加载器只支持 `ruleset: "2024"`（实体 `ruleset` 可省略；若写必须为 `2024`）。
-- 每个实体的 `schemaVersion` 必须与 `pack.json` 一致（当前 `8`）。
+- 每个实体的 `schemaVersion` 必须与 `pack.json` 一致（当前 `9`）。
 - 目录缺省视为空；不需要创建空目录。
 
 ---
@@ -83,7 +83,7 @@ packs/local/<packId>/        # 开发期本地包
 ```json
 {
   "packFormat": 1,
-  "schemaVersion": 8,
+  "schemaVersion": 9,
   "astVersion": 4,
   "id": "mypack",
   "version": "0.1.0",
@@ -114,7 +114,7 @@ packs/local/<packId>/        # 开发期本地包
 ```json
 {
   "kind": "item",
-  "schemaVersion": 8,
+  "schemaVersion": 9,
   "id": "mypack.item.longsword",
   "version": 1,
   "ruleset": "2024",
@@ -194,6 +194,8 @@ packs/local/<packId>/        # 开发期本地包
 | `map.` | `assets/maps/` | 地图缩略图 |
 | `ui.` | `assets/ui/` | UI 图标/装饰 |
 | `animation.` | `assets/animations/` | 声明式战斗动画 JSON（`.json`） |
+| `area.` | `assets/areas/` | 区域云纹理/图标 |
+| `condition.` | `assets/conditions/` | 状态图标 |
 
 - 文件名 `name` 使用 `snake_case`；静态图片白名单 `.svg`、`.png`、`.webp`。
 - 资产缺失只应产生 warning，不应阻止内容加载（`validate:pack` 当前会报告资产键问题）。
@@ -213,7 +215,7 @@ npm run validate:pack -- packs/local/mypack         # 校验自定义包
 | 现象 / 错误 | 常见原因 |
 |---|---|
 | `INVALID_ID` / 未知引用 | 实体 id 没带 `packId.kind.` 前缀，或引用写成了短名；必须写完整 id |
-| `INVALID_SCHEMA` / `schemaVersion` 不匹配 | 实体 `schemaVersion` 不是 8，或与 `pack.json` 不一致 |
+| `INVALID_SCHEMA` / `schemaVersion` 不匹配 | 实体 `schemaVersion` 不是 9，或与 `pack.json` 不一致 |
 | 重复 id | 同一包内两个文件用了同一个 id |
 | `unknown item` / `unknown effect` | 引用了未加载的 item/effect，或拼写/kind 错误 |
 | `unknown unit` / `unknown character` / `unknown map` | campaign/map/spawn 引用了不存在的实体 |
@@ -228,7 +230,7 @@ npm run validate:pack -- packs/local/mypack         # 校验自定义包
 
 - 开发期放 `packs/local/`；分发给其他用户时提供包目录或 `.zip`，并保留 `pack.json` 的 `license`/`authors`/`version`。
 - 许可写法与示例包说明见 [RESOURCE_PACK.md](RESOURCE_PACK.md)。
-- 示例包是 SRD 5.2.1 子集（CC-BY-4.0，署名 Wizards of the Coast LLC）；占位 SVG 为 CC0；不收录 SRD 之外的产品内容。
+- 示例包是 SRD 5.2.1 子集（CC-BY-4.0，署名 Wizards of the Coast LLC）；占位与原创塔楼 SVG 为 CC0；不收录 SRD 之外的产品内容。
 
 延伸阅读：
 

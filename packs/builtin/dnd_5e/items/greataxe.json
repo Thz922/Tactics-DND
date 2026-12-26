@@ -1,0 +1,50 @@
+{
+  "kind": "item",
+  "schemaVersion": 9,
+  "id": "dnd_5e.item.greataxe",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Greataxe",
+  "description": "SRD 5.2.1 weapon: Greataxe.",
+  "category": "weapon",
+  "rarity": "common",
+  "cost": {
+    "amount": 30,
+    "unit": "gp"
+  },
+  "weight": 7,
+  "tags": [
+    "weapon",
+    "martial",
+    "melee",
+    "two-handed",
+    "heavy"
+  ],
+  "equip": {
+    "slots": [
+      "mainHand",
+      "offHand"
+    ],
+    "hands": 2
+  },
+  "weapon": {
+    "kind": "melee",
+    "category": "martial",
+    "ability": "str",
+    "damage": {
+      "dice": "1d12",
+      "type": "slashing"
+    },
+    "rangeFt": 5,
+    "magicBonus": 0,
+    "properties": [
+      "two-handed",
+      "heavy"
+    ]
+  },
+  "armor": null,
+  "shield": null,
+  "modifiers": [],
+  "effects": [],
+  "uses": null
+}

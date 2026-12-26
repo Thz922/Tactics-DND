@@ -28,9 +28,10 @@ export interface BoardController {
   showStatusEffect(targetId: string, label: string, options?: StatusEffectPopupOptions): void;
   setEnabled(enabled: boolean): void;
   setSettings(settings: UiSettings): void;
+  zoomAt(x: number, y: number, deltaY: number): void;
   resize(width: number, height: number): void;
-  setActiveLayer(z: number): boolean;
-  getActiveLayer(): number;
+  setLayerFocus(z: number | null): boolean;
+  getLayerFocus(): number | null;
   destroy(): void;
 }
 
@@ -85,6 +86,7 @@ export function createBoardGame(
     showStatusEffect: (targetId, label, options) => scene.showStatusEffect(targetId, label, options),
     setEnabled: (enabled) => scene.setEnabled(enabled),
     setSettings: (next) => scene.setSettings(next),
+    zoomAt: (x, y, deltaY) => scene.zoomAt(x, y, deltaY),
     resize: (nextWidth, nextHeight) => {
       if (nextWidth <= 0 || nextHeight <= 0) {
         return;
@@ -92,8 +94,8 @@ export function createBoardGame(
       game.scale.resize(nextWidth, nextHeight);
       scene.resizeViewport(nextWidth, nextHeight);
     },
-    setActiveLayer: (z) => scene.setActiveLayer(z),
-    getActiveLayer: () => scene.getActiveLayer(),
+    setLayerFocus: (z) => scene.setLayerFocus(z),
+    getLayerFocus: () => scene.getLayerFocus(),
     destroy: () => {
       game.destroy(true);
     },

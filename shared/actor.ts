@@ -16,7 +16,7 @@ import {
 
 /**
  * unit（敌人/NPC/基础身体）与 character（玩家角色模板）内容 schema。
- * schemaVersion 8；运行时实例化在 engine/rulesets/dnd2024/actors.ts。
+ * schemaVersion 9；运行时实例化在 engine/rulesets/dnd2024/actors.ts。
  */
 
 export const EquipmentEntrySchema = z
@@ -62,7 +62,7 @@ export const CharacterSpellcastingSchema = z
 export type CharacterSpellcasting = z.infer<typeof CharacterSpellcastingSchema>;
 
 const ActorBaseFields = {
-  schemaVersion: z.literal(8),
+  schemaVersion: z.literal(9),
   version: z.number().int().positive(),
   ruleset: z.enum(['2014', '2024']).optional(),
   name: z.string().min(1),

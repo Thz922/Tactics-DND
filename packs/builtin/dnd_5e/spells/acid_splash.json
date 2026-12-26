@@ -1,0 +1,89 @@
+{
+  "kind": "spell",
+  "schemaVersion": 9,
+  "id": "dnd_5e.spell.acid_splash",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Acid Splash",
+  "description": "A bubble of acid bursts at a point within range, harming each creature in a 5-foot-radius Sphere.",
+  "level": 0,
+  "school": "evocation",
+  "castingTime": {
+    "kind": "action",
+    "count": 1
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": null
+  },
+  "targeting": {
+    "kind": "area",
+    "area": {
+      "shape": "sphere",
+      "origin": {
+        "kind": "selected",
+        "selected": {
+          "ref": "$args.point"
+        }
+      },
+      "affects": "all",
+      "rangeFt": 60,
+      "radiusFt": 5,
+      "metric": "euclidean"
+    }
+  },
+  "duration": {
+    "kind": "instant"
+  },
+  "concentration": false,
+  "ritual": false,
+  "propagation": {
+    "mode": "ray"
+  },
+  "effects": [
+    {
+      "id": "damage",
+      "actions": [
+        {
+          "op": "forEach",
+          "over": {
+            "ref": "$area.units"
+          },
+          "as": "unit",
+          "max": 64,
+          "actions": [
+            {
+              "op": "damage",
+              "target": {
+                "ref": "$unit"
+              },
+              "parts": [
+                {
+                  "damageType": "acid",
+                  "amount": {
+                    "base": "1d6",
+                    "scaling": {
+                      "metric": "characterLevel",
+                      "thresholds": [
+                        5,
+                        11,
+                        17
+                      ],
+                      "perStep": "1d6"
+                    }
+                  }
+                }
+              ],
+              "resolution": {
+                "kind": "save",
+                "ability": "dex",
+                "onSuccess": "none"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

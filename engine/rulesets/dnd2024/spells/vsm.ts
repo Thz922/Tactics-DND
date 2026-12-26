@@ -17,16 +17,20 @@ const INCAPACITATING_CONDITIONS = new Set([
   'petrified',
 ]);
 
+function conditionShortName(conditionId: string): string {
+  return conditionId.split('.').at(-1) ?? conditionId;
+}
+
 function blocksVerbal(caster: CreatureState): boolean {
-  return caster.conditions.some(
-    (condition) =>
-      INCAPACITATING_CONDITIONS.has(condition.conditionId) || condition.conditionId === 'silenced',
-  );
+  return caster.conditions.some((condition) => {
+    const name = conditionShortName(condition.conditionId);
+    return INCAPACITATING_CONDITIONS.has(name) || name === 'silenced';
+  });
 }
 
 function blocksSomatic(caster: CreatureState): boolean {
   return caster.conditions.some((condition) =>
-    INCAPACITATING_CONDITIONS.has(condition.conditionId),
+    INCAPACITATING_CONDITIONS.has(conditionShortName(condition.conditionId)),
   );
 }
 

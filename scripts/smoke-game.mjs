@@ -98,7 +98,7 @@ await Promise.all([expectResult(a, 'A end'), expectResult(b, 'B sees end')]);
 
 b.send('Command', {
   commandId: 'smoke-attack',
-  command: { kind: 'Attack', unitId: GOBLIN_ID, targetId: HERO_ID },
+  command: { kind: 'Attack', unitId: GOBLIN_ID, target: { x: 4, y: 4 } },
 });
 const [attackA, attackB] = await Promise.all([
   expectResult(a, 'A sees attack'),

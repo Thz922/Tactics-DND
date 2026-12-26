@@ -1,0 +1,66 @@
+{
+  "kind": "spell",
+  "schemaVersion": 9,
+  "id": "dnd_5e.spell.gust_of_wind",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Gust of Wind",
+  "description": "A 60-foot-long, 10-foot-wide line of strong wind blows from you for 1 minute. Sample simplification: affected creatures are pushed 15 feet away without a saving throw; concentration is not enforced yet.",
+  "level": 2,
+  "school": "evocation",
+  "castingTime": {
+    "kind": "action",
+    "count": 1
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "a legume seed",
+      "costGp": 0,
+      "consumed": false
+    }
+  },
+  "targeting": {
+    "kind": "area",
+    "area": {
+      "shape": "line",
+      "origin": {
+        "kind": "self"
+      },
+      "affects": "all",
+      "lengthFt": 60,
+      "widthFt": 10,
+      "axisDeg": "aimed",
+      "elevationDeg": 0,
+      "includeOrigin": false
+    }
+  },
+  "duration": {
+    "kind": "timed",
+    "amount": 1,
+    "unit": "minute"
+  },
+  "concentration": false,
+  "ritual": false,
+  "propagation": {
+    "mode": "simultaneous"
+  },
+  "effects": [
+    {
+      "id": "create_wind",
+      "actions": [
+        {
+          "op": "createAreaEffect",
+          "areaId": "dnd_5e.area_effect.gust_of_wind",
+          "origin": {
+            "ref": "$area.origin"
+          },
+          "cells": {
+            "ref": "$area.cells"
+          }
+        }
+      ]
+    }
+  ]
+}

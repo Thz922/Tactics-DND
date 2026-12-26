@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import type { ValueExpr } from '../../shared/effect.ts';
+import type { Action, ValueExpr } from '../../shared/effect.ts';
 import {
   ScaledAmountSchema,
   SpellDefinitionSchema,
@@ -20,11 +20,16 @@ import {
   type SpellRegistry,
 } from '../core/spells/contract.ts';
 import { checkValueScope } from './value-scope.ts';
+import { validateActionList } from './action-validation.ts';
+import type { ProbeLookup } from './condition-loader.ts';
 
 export interface LoadSpellsOptions {
   effects: EffectRegistry;
   itemIds: ReadonlySet<string>;
   itemTags?: ReadonlyMap<string, ReadonlySet<string>>;
+  probes?: ProbeLookup;
+  conditionIds?: ReadonlySet<string>;
+  areaEffectIds?: ReadonlySet<string>;
 }
 
 export class SpellLoadError extends Error {
@@ -139,6 +144,7 @@ function checkSpellAction(
   spellLevel: number,
   vars: ReadonlySet<string>,
   errors: string[],
+  options: LoadSpellsOptions,
 ): void {
   switch (action.op) {
     case 'damage':
@@ -159,18 +165,18 @@ function checkSpellAction(
       break;
     case 'forEach': {
       const over = action.over;
-      const isAreaUnits =
+      const isAreaList =
         typeof over === 'object' &&
         over !== null &&
         'ref' in over &&
-        over.ref === '$area.units';
+        (over.ref === '$area.units' || over.ref === '$area.objects');
       const isTargets =
         typeof over === 'object' &&
         over !== null &&
         'ref' in over &&
         over.ref === '$targets';
-      if (!isAreaUnits && !isTargets) {
-        errors.push(`${path}.over: spell forEach requires $area.units or $targets`);
+      if (!isAreaList && !isTargets) {
+        errors.push(`${path}.over: spell forEach requires $area.units, $area.objects or $targets`);
       }
       checkValue(over, `${path}.over`, vars, errors);
       if (vars.has(action.as)) {
@@ -179,7 +185,27 @@ function checkSpellAction(
       const nextVars = new Set(vars);
       nextVars.add(action.as);
       action.actions.forEach((child, index) =>
-        checkSpellAction(child, `${path}.actions[${index}]`, spellLevel, nextVars, errors),
+        checkSpellAction(
+          child,
+          `${path}.actions[${index}]`,
+          spellLevel,
+          nextVars,
+          errors,
+          options,
+        ),
+      );
+      break;
+    }
+    default: {
+      errors.push(
+        ...validateActionList([action as unknown as Action], path, {
+          allowedRoots: SPELL_ROOTS,
+          boundVariables: vars,
+          probes: options.probes,
+          conditionIds: options.conditionIds,
+          areaEffectIds: options.areaEffectIds,
+          maxActions: 1,
+        }),
       );
       break;
     }
@@ -292,6 +318,7 @@ function validateDefinition(
           definition.level,
           new Set(),
           errors,
+          options,
         ),
       );
     }
@@ -301,6 +328,18 @@ function validateDefinition(
         errors.push(`${clausePath}.effectId: unknown effect ${clause.effectId}`);
       } else {
         checkEffectRefActions(referenced.actions, `${clausePath}.effect(${clause.effectId})`, errors);
+        errors.push(
+          ...validateActionList(
+            referenced.actions,
+            `${clausePath}.effect(${clause.effectId})`,
+            {
+              allowedRoots: new Set([...SPELL_ROOTS, 'event']),
+              probes: options.probes,
+              conditionIds: options.conditionIds,
+              areaEffectIds: options.areaEffectIds,
+            },
+          ),
+        );
       }
     }
   });

@@ -2,7 +2,7 @@
 
 | 项 | 值 |
 |---|---|
-| 状态 | 布局/资产指南；示例包 `packs/builtin/dnd_5e/`（0.4.0） |
+| 状态 | 布局/资产指南；示例包 `packs/builtin/dnd_5e/`（0.7.0） |
 | 规范来源 | manifest、信封、ID、AST、哈希以 [DATA_FORMAT.md](../data_format/DATA_FORMAT.md) 为准；本文只补充**布局、元素组织、资产命名** |
 | 示例 | [packs/builtin/dnd_5e/](../../packs/builtin/dnd_5e/README.md)（D&D 5E 2024 小子集） |
 | 校验 | `npm run validate:pack`（示例包 sanity check，不是正式 loader） |
@@ -24,7 +24,7 @@
 
 | 部分 | 内容 | 是否进入 `contentHash` |
 |---|---|---|
-| 内容 | `pack.json`、`units/`、`characters/`、`items/`、`objects/`、`spells/`、`conditions/`、`maps/`、`effects/`、`triggers/` | 是（按 `id@version` + ruleset + schema/AST 版本） |
+| 内容 | `pack.json`、`units/`、`characters/`、`items/`、`objects/`、`spells/`、`conditions/`、`area_effects/`、`maps/`、`effects/`、`triggers/` | 是（按 `id@version` + ruleset + schema/AST 版本） |
 | 资产 | `assets/` 下的 token、地砖、背景、图标、缩略图、动画定义（`assets/animations/*.json`）、音效 | 否 |
 | 说明 | 包根 `README.md`、`assets/README.md` | 否 |
 
@@ -58,6 +58,7 @@ packs/local/<packId>/       # 开发期本地包
 ├─ objects/                  # object：门/宝箱/杠杆等放置物件
 ├─ spells/                   # spell：法术定义与效果（见 SPELL_FORMAT.md）；可缺省
 ├─ conditions/               # condition：状态定义；可缺省
+├─ area_effects/             # area_effect：动态区域效果云定义；可缺省
 ├─ maps/                     # map：层、tile、placement、spawns、portal
 │  └─ *.tiles                # 可选二进制网格负载（仅 maps/）
 ├─ effects/                  # effect：宿主无关的可复用效果
@@ -99,6 +100,7 @@ packs/local/<packId>/       # 开发期本地包
 | `effects/` | `effect` | 在什么时机发生什么（可复用） | flaming on hit、fireball bead |
 | `spells/` | `spell` | 法术定义：VSM、目标、环位缩放与效果（见 [SPELL_FORMAT.md](../data_format/SPELL_FORMAT.md)） | fire_bolt、chromatic_orb、cure_wounds、fireball |
 | `conditions/` | `condition` | 状态定义 | — |
+| `area_effects/` | `area_effect` | 动态区域效果云 | — |
 | `triggers/` | `trigger` | 可复用触发片段 | — |
 | `campaigns/` | `campaign` | 一局遭遇的玩家/敌人/地图/依赖 | goblin warren |
 
@@ -121,7 +123,7 @@ packs/local/<packId>/       # 开发期本地包
 
 - `map` 引用 `object`（placement）、`trigger`（区域触发器）、`character`/`unit`（spawns），以及自己的 tilesets。
 - 地图结构、base+overlays、边界墙、placement、RLE `.tiles`、portal 见 [MAP_FORMAT.md](../data_format/MAP_FORMAT.md)。
-- 示例包地图为单层，不含区域触发器/portal 数据。
+- 示例包包含单层地图 `goblin_warren`/`muster_field` 与双层地图 `two_story_tower`；塔楼含 `portals` 楼梯与 `opaque:false` 上层空洞，仍不含区域触发器。
 - **`campaigns/`**：一局遭遇的 `.campaign` 清单，引用 character/unit/map，并声明 resources packs 与下载项；字段见 [CAMPAIGN_FORMAT.md](../data_format/CAMPAIGN_FORMAT.md)。
 
 ---
@@ -158,6 +160,8 @@ packs/local/<packId>/       # 开发期本地包
 | `map.` | `assets/maps/` | 地图缩略图 |
 | `ui.` | `assets/ui/` | UI 图标/装饰 |
 | `animation.` | `assets/animations/` | 声明式战斗动画（`.json`，`formatVersion: 1`） |
+| `area.` | `assets/areas/` | 区域云纹理/图标 |
+| `condition.` | `assets/conditions/` | 状态图标 |
 
 - 文件扩展名允许 `.svg`、`.png`、`.webp`（静态资源）；音效按 DATA_FORMAT 白名单。
 - `name` 使用 `snake_case`。
@@ -178,23 +182,23 @@ packs/local/<packId>/       # 开发期本地包
 
 | 目录 | 文件 | 说明 |
 |---|---|---|
-| 根 | `pack.json` | `packFormat 1`、`schemaVersion 8`、`astVersion 4`、`id dnd_5e`、`ruleset 2024` |
-| `units/` | `human.json` | 人类基础身体；character 的 `unitId` 目标 |
-| `units/` | `goblin.json` | 小体型地精；AC15/HP7；scimitar |
-| `units/` | `regular_cavalry.json` / `regular_infantry.json` | Regular Calvary（HP24/AC14/速度50ft/骑枪1d8+冲锋）、Regular Infantry（HP13/AC13/剑1d6） |
+| 根 | `pack.json` | `packFormat 1`、`schemaVersion 9`、`astVersion 5`、`id dnd_5e`、`ruleset 2024`、版本 `0.7.0` |
+| `units/` | 44 个 | `human.json` 人类基础身体、`goblin.json`、`regular_cavalry.json`/`regular_infantry.json`；另有 40 个 SRD 常见怪物（Bandit、Guard、Goblin Warrior、Skeleton、Zombie、Wolf、Ogre、Owlbear、Troll、Hill Giant、Stone Giant、Frost Giant、Air/Earth Elemental 等），仅含当前字段可表达的属性与装备化主攻击 |
 | `characters/` | `fighter.json` | 1 级战士；链甲+火焰长剑(+1)+盾；药水×2、蓝石英×1；装备附带 flaming_on_hit |
 | `characters/` | `mage.json` | 5 级法师；防护戒指；4 个示例法术与 1/2/3 环位池 |
 | `characters/` | `rogue.json` | 1 级游荡者；镶钉皮甲+短剑；药水×1 |
 | `characters/` | `tairitsu.json` / `kokoro.json` / `james_n.json` / `milk_d.json` | Muster Field 4 名 Lv2 玩家（战士/牧师/野蛮人/术士），仅携带训练武器/布甲/链甲，Kokoro 与 Milk.D 带新法术 |
-| `spells/` | 9 个 | 既有 fire_bolt、chromatic_orb、cure_wounds、fireball；新增 radiant_dart（戏法/发射物）、healing_word（1 环附赠治疗）、sorcerous_bolt（戏法/发射物）、magic_missile（1 环多目标 3）、scorching_cone（2 环锥形 aimed 30ft） |
-| `items/` | 18 个 | 既有 12 个；新增 training_greatsword、training_maul、model_staff、cloth_armor、cavalry_lance（附 cavalry_charge）、infantry_sword |
+| `spells/` | 16 个 | 9 个示例法术 + 7 个 SRD 法术（acid_splash、poison_spray、sacred_flame、inflict_wounds、shatter、mass_healing_word、blight） |
+| `items/` | 63 个 | 18 个示例物品 + 45 个 SRD 武器/怪物攻击 profile（含 dagger、spear、light_crossbow、greataxe 等及按怪物攻击的专属条目） |
 | `effects/` | 4 个 | flaming_on_hit、potion_of_healing、fireball_bead；新增 cavalry_charge（同方向移动≥20ft 命中 +1d6 piercing） |
 | `objects/` | 2 个 | wooden_door、chest（含初始背包） |
 | `maps/` | `goblin_warren.json` | 12×12 单层；base+overlays（stone/rubble/wall，边界墙 stone_full）；宝箱(4,4)、门(6,5,N)；spawns fighter(2,2)/rogue(2,3)/mage(2,4)/goblin(5,5) |
 | `maps/` | `muster_field.json` | 24×24、`tileFt:10` 草原；grass/path/tall_grass（cost 10/10/20）；边界墙+6 组 5ft 低石墙（水平 y=8/17/6，垂直 x=15/9/5）；spawns 4 名玩家中心 2×2 |
+| `maps/` | `two_story_tower.json` | 16×16、`tileFt:5` 双层塔楼；z1 中部/西侧地面（elevation 0，height 9）+ 轴对称石柱/石墙；z2 北/南/东 4 格宽回廊（elevation 10，height 10，opaque:false 空洞）；(5,4)↔(5,3) 与 (5,11)↔(5,12) 双向楼梯 portal（cost `$layerHeight`=10）；西侧双开门、2 名 Lv2 出生点 |
 | `campaigns/` | `goblin_warren.json` | 玩家 pc.hero→fighter、pc.mage→mage；敌人 3 个 goblin（npc.goblin 用 spawnRef，另两个显式 (9,2)/(9,3)）；地图 goblin_warren；requirements packs/downloads 为空 |
 | `campaigns/` | `muster_field_betrayal.json` | Muster Field Betrayal：4 名玩家（Tairitsu/Kokoro/James.N/Milk.D）+ 6 Regular Calvary + 4 Regular Infantry 环绕中央；地图 muster_field；目标 `defeat_all` 文本“击退背叛的演练方” |
-| `assets/` | 27 个 SVG + 3 个动画 JSON | tokens、tiles、walls、backgrounds、items、objects、maps；`animations/` 含 `magic_missile`、`magic_missile_impact`、`generic_impact`（绑定 `dnd_5e.spell.magic_missile`） |
+| `campaigns/` | `tower_ambush.json` | Tower Ambush：2 名 Lv2 玩家（Tairitsu/Milk.D）从西侧进门，遭遇 6 名哥布林（2 minion + 2 warrior 地面、2 warrior 弓手在 z2 回廊）；地图 two_story_tower；目标 `defeat_all` 文本“击退塔内伏兵，攻占双层高塔” |
+| `assets/` | 43 个 SVG + 3 个动画 JSON | tokens、tiles、walls、backgrounds、items、objects、maps、areas、conditions；含 3 张区域云与 6 张状态图标 SVG；`animations/` 含 `magic_missile`、`magic_missile_impact`、`generic_impact` |
 
 关系链：
 
@@ -284,8 +288,8 @@ item.necklace_of_fireballs → effect.fireball_bead
 
 ```text
 ok: true
-4 units + 7 characters + 18 items + 9 spells + 2 objects + 4 effects + 2 maps + 2 campaigns = 48 entities
-3 animations, 27 asset refs, 0 errors, 0 warnings
+44 units + 7 characters + 63 items + 19 spells + 6 conditions + 3 area_effects + 2 objects + 4 effects + 3 maps + 3 campaigns = 154 entities
+3 animations, 43 asset refs, 0 errors, 0 warnings
 ```
 
 正式 loader 还会做：完整 zod schema、AST 边界、引用 kind、覆盖版本、contentHash、导入安全。见 [DATA_FORMAT.md](../data_format/DATA_FORMAT.md)。
@@ -296,8 +300,8 @@ ok: true
 
 - 内容 `schemaVersion`/`astVersion` 与 `packFormat` 在 `pack.json` 声明；实体 `schemaVersion` 必须与 manifest 一致。
 - 内容变化 → 实体 `version` 自增；`contentHash` 只含生效实体 `id@version` + ruleset + schema/AST 版本，不含资产/描述/许可。
-- 示例包当前使用 `schemaVersion: 8`；schema 变化需同批迁移 pack、文档与 loader，不静默兼容。
-- 示例内容依据 SRD 5.2.1（CC-BY-4.0，署名 Wizards of the Coast LLC）；示例 SVG 为 CC0。
+- 示例包当前使用 `schemaVersion: 9`；schema 变化需同批迁移 pack、文档与 loader，不静默兼容。
+- 示例内容依据 SRD 5.2.1（CC-BY-4.0，署名 Wizards of the Coast LLC）；示例占位与原创 SVG 为 CC0。
 - 不收录 SRD 之外的产品内容；MOD 内容责任由作者承担。
 
 ---

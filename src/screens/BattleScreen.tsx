@@ -5,6 +5,7 @@ import { OperationHelpContent } from '../components/OperationHelpContent.tsx';
 import { PixelButton, PixelModal, PixelPanel } from '../components/Pixel.tsx';
 import { PixelScrollArea } from '../components/PixelScrollArea.tsx';
 import { TopbarActions, type TopbarAction } from '../components/TopbarActions.tsx';
+import { LayerSelector } from '../components/LayerSelector.tsx';
 import { ActionBar } from '../panels/ActionBar.tsx';
 import { AttackPanel } from '../panels/AttackPanel.tsx';
 import { InitiativePanel } from '../panels/InitiativePanel.tsx';
@@ -18,6 +19,7 @@ import { WeaponSelectPanel } from '../panels/WeaponSelectPanel.tsx';
 import { useBattleBoard } from '../render/useBoard.ts';
 import type { AppFlow } from '../app/useAppFlow.ts';
 import type { ChoicePreview } from '../state/useBattleSession.ts';
+import { actorVisibleUnderFog } from '../fog/view.ts';
 
 const STATUS_TEXT: Record<string, string> = {
   idle: '未连接',
@@ -39,9 +41,10 @@ function RoundBadge({ round }: { round: number }) {
 
 export function BattleScreen({ flow }: { flow: AppFlow }) {
   const boardRef = useRef<HTMLDivElement>(null);
-  const { session, sessionActions, connection, settings } = flow;
+  const { session, sessionActions, connection, settings, fogRules } = flow;
   const [logOpen, setLogOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [focusLayerZ, setFocusLayerZ] = useState<number | null>(null);
   const [hoverPreview, setHoverPreview] = useState<ChoicePreview | null>(null);
   const snapshot = session.snapshot;
   const legal = session.legal;
@@ -59,7 +62,19 @@ export function BattleScreen({ flow }: { flow: AppFlow }) {
       ? (legal?.attackOptions.find((option) => option.actionId === session.attackOptionId) ??
         null)
       : null;
+  const selectedAttackAim =
+    selectedAttackOption && session.attackTarget
+      ? (selectedAttackOption.aims.find(
+          (aim) =>
+            aim.requested.x === session.attackTarget!.x &&
+            aim.requested.y === session.attackTarget!.y &&
+            (aim.requested.z ?? 1) === (session.attackTarget!.z ?? 1),
+        ) ?? null)
+      : null;
   const locked = Boolean(session.prompt);
+  const fullVision = fogRules.fullVision;
+  const showAllInitiative = fogRules.showAllInitiative;
+  const actorAvailable = actorVisibleUnderFog(legal?.actorId ?? null, session.fog, fullVision);
   const battleCampaign =
     session.campaign ??
     flow.catalog?.campaigns.find((entry) => entry.id === connection?.campaignId) ??
@@ -67,22 +82,26 @@ export function BattleScreen({ flow }: { flow: AppFlow }) {
   const multiplayer = connection?.mode === 'host' || connection?.mode === 'join';
   const roomCode = session.roomCode || connection?.roomCode || '—';
 
-  useBattleBoard(boardRef, {
+  const boardControllerRef = useBattleBoard(boardRef, {
     snapshot,
     map,
     legal,
     sheets: session.sheets,
     animations: session.animations,
+    conditionViews: session.conditionViews,
+    areaEffectViews: session.areaEffectViews,
     prompt: session.prompt,
     selected: session.selected,
     interactionMode: session.interactionMode,
+    movePreview: session.movePreview,
     attackOptionId: session.attackOptionId,
-    attackTargetId: session.attackTargetId,
+    attackTarget: session.attackTarget,
     spellOptionIndex: session.spellOptionIndex,
-    spellTargets: session.spellTargets,
+    spellAims: session.spellAims,
     spellAreaOrigin: session.spellAreaOrigin,
     spellAreaAxisDeg: session.spellAreaAxisDeg,
     preview: hoverPreview,
+    layerFocusZ: focusLayerZ,
     enabled:
       session.status === 'ready' &&
       !session.busy &&
@@ -91,6 +110,8 @@ export function BattleScreen({ flow }: { flow: AppFlow }) {
       !awaitingChoice,
     actions: sessionActions,
     settings,
+    fog: session.fog,
+    fullVision,
   }, {
     onBoardReady: flow.actions.markBoardReady,
   });
@@ -103,6 +124,29 @@ export function BattleScreen({ flow }: { flow: AppFlow }) {
     session.spellOptionIndex,
     session.spellAreaAxisDeg,
   ]);
+
+  // 选中其它内容/切换交互时取消楼层聚焦（楼层条自身操作不改变这些状态）。
+  useEffect(() => {
+    setFocusLayerZ(null);
+  }, [
+    session.selected,
+    session.interactionMode,
+    session.attackOptionId,
+    session.attackTarget,
+    session.spellOptionIndex,
+    session.spellAims,
+    session.spellAreaOrigin,
+  ]);
+
+  useEffect(() => {
+    if (
+      focusLayerZ !== null &&
+      map &&
+      !map.layers.some((layer) => layer.z === focusLayerZ)
+    ) {
+      setFocusLayerZ(null);
+    }
+  }, [focusLayerZ, map]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
@@ -132,9 +176,12 @@ export function BattleScreen({ flow }: { flow: AppFlow }) {
       if (session.status !== 'ready' || session.busy || session.prompt || !legal) {
         return;
       }
+      if (!actorAvailable) {
+        return;
+      }
       const key = event.key.toLowerCase();
       if (key === 'm') {
-        sessionActions.enterMode('move');
+        sessionActions.confirmMove();
       } else if (key === 'a') {
         sessionActions.enterMode('attack');
       } else if (key === 'c') {
@@ -164,9 +211,17 @@ export function BattleScreen({ flow }: { flow: AppFlow }) {
     session.status,
     sessionActions,
     session.spellOptionIndex,
+    actorAvailable,
   ]);
 
   const spellOptions = legal?.spellOptions ?? [];
+  const selectedUnitId =
+    session.selected?.kind === 'unit' ? session.selected.unitId : null;
+  const selectedUnitZ =
+    snapshot && selectedUnitId
+      ? (snapshot.units.find((unit) => unit.id === selectedUnitId)?.position.z ?? 1)
+      : null;
+  const mapLayers = map?.layers ?? [];
   const selectedSpellOption =
     session.spellOptionIndex !== null ? (spellOptions[session.spellOptionIndex] ?? null) : null;
   const selectedSpellSlot =
@@ -177,19 +232,23 @@ export function BattleScreen({ flow }: { flow: AppFlow }) {
     session.interactionMode === 'spell' && session.spellOptionIndex !== null;
   const aimedConeActive =
     spellTargeting &&
-    selectedSpellOption?.area?.shape === 'cone' &&
+    (selectedSpellOption?.area?.shape === 'cone' || selectedSpellOption?.area?.shape === 'line') &&
     selectedSpellOption.area.axisMode === 'aimed' &&
     session.status === 'ready' &&
     !session.busy &&
     !locked &&
     !helpOpen;
-  const canMove = Boolean(legal?.actorId && legal.moveCells.length > 0);
-  const canAttack = Boolean(
-    legal?.actorId &&
-      legal.attackOptions.some((option) => option.available && option.targets.length > 0),
+  const canMove = Boolean(actorAvailable && legal?.actorId && legal.moveCells.length > 0);
+  const movePending = Boolean(
+    session.interactionMode === 'inspect' && session.movePreview !== null,
   );
-  const canCast = spellOptions.some((option) => option.available);
-  const canEndTurn = Boolean(legal?.canEndTurn);
+  const canAttack = Boolean(
+    actorAvailable &&
+      legal?.actorId &&
+      legal.attackOptions.some((option) => option.available && option.aims.length > 0),
+  );
+  const canCast = actorAvailable && spellOptions.some((option) => option.available);
+  const canEndTurn = Boolean(actorAvailable && legal?.canEndTurn);
 
   const topbarActions: TopbarAction[] = [
     {
@@ -220,15 +279,20 @@ export function BattleScreen({ flow }: { flow: AppFlow }) {
     if (session.busy) {
       return '结算中…';
     }
-    if (session.interactionMode === 'move') {
-      return '移动模式：点击高亮可达格（Esc 取消）';
+    if (!actorAvailable) {
+      return '当前行动者不在视野内：请在主菜单“规则”开启“显示全图视野”后操作';
+    }
+    if (session.interactionMode === 'inspect' && session.movePreview) {
+      const target = session.movePreview;
+      const point = `(${target.x}, ${target.y}, ${target.z ?? 1})`;
+      return `移动预览：目标 ${point} · 点击其他蓝色格更换，按“移动”或 M 确认（Esc 取消）`;
     }
     if (session.interactionMode === 'attack') {
       if (weaponChoosing) {
         return '攻击模式：在右侧“选择武器”中选择武器（Esc 取消）';
       }
       const name = selectedAttackOption?.name ?? '武器';
-      return `攻击模式：${name} · 点击淡红目标后确认（Esc 取消）`;
+      return `攻击模式：${name} · 点击淡黄范围内任意格点作为请求落点（被阻挡会自动修正；Esc 取消）`;
     }
     if (session.interactionMode === 'spell') {
       if (spellChoosing) {
@@ -244,11 +308,11 @@ export function BattleScreen({ flow }: { flow: AppFlow }) {
       const name = selectedSpellOption
         ? `${selectedSpellOption.name}${levelLabel ? `（${levelLabel}）` : ''}`
         : '选择法术';
-      return `施法模式：${name} · 在右侧确认目标/落点${
-        aimedConeActive ? ` · 滚轮以 ${SPELL_AXIS_STEP_DEG}° 调整锥形朝向` : ''
+      return `施法模式：${name} · 点击范围内请求目标点/落点并在右侧确认${
+        aimedConeActive ? ` · 滚轮以 ${SPELL_AXIS_STEP_DEG}° 调整锥形/直线朝向` : ''
       }（Esc 取消）`;
     }
-    return '点击单位或地块查看属性；点击蓝色格移动，或使用右侧动作按钮。';
+    return '点击蓝色格预览移动，再按“移动”或 M 确认；点击单位或地块查看属性。';
   })();
 
   return (
@@ -286,9 +350,6 @@ export function BattleScreen({ flow }: { flow: AppFlow }) {
             <>
               <RoundBadge round={snapshot.round} />
               <span className="pixel-chip">{snapshot.phase}</span>
-              <span className="pixel-chip" title="地图层（多层切换预留）">
-                层 z={snapshot.map.layerZ}
-              </span>
             </>
           ) : null}
           <span className={`pixel-chip status-${session.status}`} data-testid="app-status">
@@ -305,45 +366,72 @@ export function BattleScreen({ flow }: { flow: AppFlow }) {
       </header>
 
       <div className="battle-layout">
-        <PixelScrollArea
-          as="aside"
-          className="battle-left"
-          axis="vertical"
-          contentClassName="battle-column-content"
-        >
-          <VictoryObjectiveCard objective={battleCampaign?.victoryObjective ?? null} />
-          {snapshot ? (
-            <InitiativePanel
-              snapshot={snapshot}
-              sheets={session.sheets}
-              activeId={activeId}
-              selectedId={session.selected?.kind === 'unit' ? session.selected.unitId : null}
-              onSelect={sessionActions.selectUnit}
-            />
-          ) : (
-            <PixelPanel title="先攻进度">
-              <p className="pixel-muted">等待先攻快照…</p>
-            </PixelPanel>
-          )}
-        </PixelScrollArea>
+        <div className="battle-left-shell">
+          <PixelScrollArea
+            as="aside"
+            className="battle-left"
+            axis="vertical"
+            contentClassName="battle-column-content"
+          >
+            <VictoryObjectiveCard objective={battleCampaign?.victoryObjective ?? null} />
+            {snapshot ? (
+              <InitiativePanel
+                snapshot={snapshot}
+                sheets={session.sheets}
+                activeId={activeId}
+                selectedId={session.selected?.kind === 'unit' ? session.selected.unitId : null}
+                onSelect={sessionActions.selectUnit}
+                fog={session.fog}
+                showAllInitiative={showAllInitiative}
+              />
+            ) : (
+              <PixelPanel title="先攻进度">
+                <p className="pixel-muted">等待先攻快照…</p>
+              </PixelPanel>
+            )}
+          </PixelScrollArea>
+        </div>
 
         <section className="battle-center">
           <div
             className="board-shell"
             onWheel={(event) => {
-              if (!aimedConeActive || event.deltaY === 0) {
+              if (event.deltaY === 0) {
                 return;
               }
-              const delta =
-                event.deltaY > 0 ? SPELL_AXIS_STEP_DEG : -SPELL_AXIS_STEP_DEG;
-              sessionActions.setSpellAreaAxisDeg((session.spellAreaAxisDeg ?? 0) + delta);
+              // 锥形法术瞄准时滚轮优先调整朝向，不缩放地图。
+              if (aimedConeActive) {
+                const delta =
+                  event.deltaY > 0 ? SPELL_AXIS_STEP_DEG : -SPELL_AXIS_STEP_DEG;
+                sessionActions.setSpellAreaAxisDeg((session.spellAreaAxisDeg ?? 0) + delta);
+                return;
+              }
+              if (session.status !== 'ready' || !map) {
+                return;
+              }
+              const rect = boardRef.current?.getBoundingClientRect();
+              if (!rect) {
+                return;
+              }
+              const x = event.clientX - rect.left;
+              const y = event.clientY - rect.top;
+              if (x < 0 || y < 0 || x > rect.width || y > rect.height) {
+                return;
+              }
+              boardControllerRef.current?.zoomAt(x, y, event.deltaY);
             }}
           >
             <div ref={boardRef} className="pixel-board" />
+            <LayerSelector
+              layers={mapLayers}
+              selectedUnitZ={selectedUnitZ}
+              focusLayerZ={focusLayerZ}
+              onSetFocus={setFocusLayerZ}
+            />
             <p className="board-hint" data-testid="mode-hint">
               {modeHint}
               {settings.showHints
-                ? ' · 快捷键 M 移动 / A 攻击 / C 施法 / E 结束回合 · 长按拖动地图'
+                ? ' · 快捷键 M 移动 / A 攻击 / C 施法 / E 结束回合 · 长按拖动地图 / 滚轮缩放'
                 : ''}
             </p>
             {session.status !== 'ready' || !snapshot || !map ? (
@@ -389,6 +477,9 @@ export function BattleScreen({ flow }: { flow: AppFlow }) {
                 sheets={session.sheets}
                 selection={session.selected}
                 onSelectUnit={sessionActions.selectUnit}
+                fog={session.fog}
+                fullVision={fullVision}
+                areaEffectViews={session.areaEffectViews}
               />
             ) : (
               <p className="pixel-muted">等待快照…</p>
@@ -405,13 +496,14 @@ export function BattleScreen({ flow }: { flow: AppFlow }) {
                 <ActionBar
                   mode={session.interactionMode}
                   canMove={canMove}
+                  movePending={movePending}
                   canAttack={canAttack}
                   canCast={canCast}
                   canEndTurn={canEndTurn}
                   busy={session.busy}
                   locked={locked}
                   showHints={settings.showHints}
-                  onMove={() => sessionActions.enterMode('move')}
+                  onMove={sessionActions.confirmMove}
                   onAttack={() => sessionActions.enterMode('attack')}
                   onCast={() => sessionActions.enterMode('spell')}
                   onEndTurn={sessionActions.endTurn}
@@ -431,8 +523,7 @@ export function BattleScreen({ flow }: { flow: AppFlow }) {
                 <PixelPanel title="武器攻击" className="attack-panel-wrap" scrollable={false}>
                   <AttackPanel
                     option={selectedAttackOption}
-                    targetId={session.attackTargetId}
-                    units={snapshot.units}
+                    aim={selectedAttackAim}
                     busy={session.busy}
                     onConfirm={sessionActions.confirmAttack}
                     onCancel={sessionActions.cancelMode}
@@ -449,14 +540,14 @@ export function BattleScreen({ flow }: { flow: AppFlow }) {
                     options={spellOptions}
                     selectedIndex={session.spellOptionIndex}
                     selectedSlotIndex={session.spellSlotIndex}
-                    targets={session.spellTargets}
+                    aims={session.spellAims}
                     areaOrigin={session.spellAreaOrigin}
                     axisDeg={session.spellAreaAxisDeg}
                     units={snapshot.units}
                     busy={session.busy}
                     onSelectSlot={sessionActions.selectSpellSlotOption}
                     onAxisChange={sessionActions.setSpellAreaAxisDeg}
-                    onToggleTarget={sessionActions.toggleSpellTarget}
+                    onToggleAim={sessionActions.toggleSpellAim}
                     onConfirm={sessionActions.confirmSpell}
                     onCancel={sessionActions.cancelMode}
                   />

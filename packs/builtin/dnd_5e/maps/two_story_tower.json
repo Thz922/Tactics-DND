@@ -1,0 +1,408 @@
+{
+  "kind": "map",
+  "schemaVersion": 9,
+  "id": "dnd_5e.map.two_story_tower",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Two-Story Tower",
+  "description": "A 16x16 two-story tower interior at 5 ft per block. The center and west are the ground floor; 4-block-wide upper galleries run along the north, south, and east sides, overlapping the ground floor in a U shape. Two staircases (north and south) connect the floors, and stone pillars and walls are scattered symmetrically across the east-west axis.",
+  "grid": {
+    "width": 16,
+    "height": 16,
+    "tileFt": 5,
+    "diagonal": "flat",
+    "diagonalCorners": "blocked"
+  },
+  "background": {
+    "texture": "dnd_5e:bg.tower_interior",
+    "fit": "cover"
+  },
+  "tilesets": {
+    "ground": [
+      {
+        "id": "tower_floor",
+        "texture": "dnd_5e:tile.tower_floor",
+        "walkable": true,
+        "costFt": 5,
+        "heightFt": 0,
+        "blocksSight": false,
+        "opaque": true,
+        "tags": [
+          "tower",
+          "floor"
+        ]
+      },
+      {
+        "id": "tower_upper",
+        "texture": "dnd_5e:tile.tower_upper",
+        "walkable": true,
+        "costFt": 5,
+        "heightFt": 0,
+        "blocksSight": false,
+        "opaque": true,
+        "tags": [
+          "tower",
+          "upper"
+        ]
+      },
+      {
+        "id": "tower_stairs",
+        "texture": "dnd_5e:tile.tower_stairs",
+        "walkable": true,
+        "costFt": 5,
+        "heightFt": 0,
+        "blocksSight": false,
+        "opaque": true,
+        "tags": [
+          "tower",
+          "stairs"
+        ]
+      },
+      {
+        "id": "tower_wall",
+        "texture": "dnd_5e:tile.tower_wall",
+        "walkable": false,
+        "heightFt": null,
+        "blocksSight": true,
+        "opaque": true,
+        "tags": [
+          "tower",
+          "wall"
+        ]
+      },
+      {
+        "id": "tower_pillar",
+        "texture": "dnd_5e:tile.tower_pillar",
+        "walkable": false,
+        "heightFt": null,
+        "blocksSight": true,
+        "opaque": true,
+        "tags": [
+          "tower",
+          "pillar"
+        ]
+      },
+      {
+        "id": "void",
+        "walkable": false,
+        "heightFt": 0,
+        "blocksSight": false,
+        "opaque": false,
+        "tags": [
+          "tower",
+          "void"
+        ]
+      }
+    ],
+    "walls": [
+      {
+        "id": "none",
+        "heightFt": 0,
+        "blocksMovement": false,
+        "blocksSight": false
+      },
+      {
+        "id": "tower_stone_wall",
+        "texture": "dnd_5e:wall.stone",
+        "heightFt": null,
+        "blocksMovement": true,
+        "blocksSight": true,
+        "material": "stone"
+      }
+    ]
+  },
+  "layers": [
+    {
+      "z": 1,
+      "name": "Ground Floor (West & Center)",
+      "heightFt": 9,
+      "elevationFt": 0,
+      "ground": {
+        "base": "tower_floor",
+        "overlays": [
+          {
+            "at": [5, 4],
+            "tile": "tower_stairs"
+          },
+          {
+            "at": [5, 11],
+            "tile": "tower_stairs"
+          },
+          {
+            "at": [5, 6],
+            "tile": "tower_wall"
+          },
+          {
+            "at": [6, 6],
+            "tile": "tower_wall"
+          },
+          {
+            "at": [9, 6],
+            "tile": "tower_wall"
+          },
+          {
+            "at": [10, 6],
+            "tile": "tower_wall"
+          },
+          {
+            "at": [5, 9],
+            "tile": "tower_wall"
+          },
+          {
+            "at": [6, 9],
+            "tile": "tower_wall"
+          },
+          {
+            "at": [9, 9],
+            "tile": "tower_wall"
+          },
+          {
+            "at": [10, 9],
+            "tile": "tower_wall"
+          },
+          {
+            "at": [14, 7],
+            "tile": "tower_wall"
+          },
+          {
+            "at": [14, 8],
+            "tile": "tower_wall"
+          },
+          {
+            "at": [3, 5],
+            "tile": "tower_pillar"
+          },
+          {
+            "at": [3, 10],
+            "tile": "tower_pillar"
+          },
+          {
+            "at": [7, 5],
+            "tile": "tower_pillar"
+          },
+          {
+            "at": [7, 10],
+            "tile": "tower_pillar"
+          },
+          {
+            "at": [11, 5],
+            "tile": "tower_pillar"
+          },
+          {
+            "at": [11, 10],
+            "tile": "tower_pillar"
+          },
+          {
+            "at": [5, 2],
+            "tile": "tower_pillar"
+          },
+          {
+            "at": [5, 13],
+            "tile": "tower_pillar"
+          },
+          {
+            "at": [13, 6],
+            "tile": "tower_pillar"
+          },
+          {
+            "at": [13, 9],
+            "tile": "tower_pillar"
+          }
+        ]
+      },
+      "walls": {
+        "horizontal": {
+          "base": "none",
+          "overlays": [
+            {
+              "from": [0, 0],
+              "to": [15, 0],
+              "wall": "tower_stone_wall"
+            },
+            {
+              "from": [0, 16],
+              "to": [15, 16],
+              "wall": "tower_stone_wall"
+            }
+          ]
+        },
+        "vertical": {
+          "base": "none",
+          "overlays": [
+            {
+              "from": [0, 0],
+              "to": [0, 6],
+              "wall": "tower_stone_wall"
+            },
+            {
+              "from": [0, 9],
+              "to": [0, 15],
+              "wall": "tower_stone_wall"
+            },
+            {
+              "from": [16, 0],
+              "to": [16, 15],
+              "wall": "tower_stone_wall"
+            }
+          ]
+        }
+      },
+      "objects": [
+        {
+          "id": "obj.tower_door_1",
+          "x": 0,
+          "y": 7,
+          "objectId": "dnd_5e.object.wooden_door",
+          "edge": "W",
+          "state": {
+            "open": true
+          }
+        },
+        {
+          "id": "obj.tower_door_2",
+          "x": 0,
+          "y": 8,
+          "objectId": "dnd_5e.object.wooden_door",
+          "edge": "W",
+          "state": {
+            "open": true
+          }
+        }
+      ],
+      "spawns": [
+        {
+          "x": 1,
+          "y": 7,
+          "ref": "dnd_5e.character.tairitsu"
+        },
+        {
+          "x": 1,
+          "y": 8,
+          "ref": "dnd_5e.character.milk_d"
+        }
+      ],
+      "portals": [
+        {
+          "id": "stairs_north_up",
+          "x": 5,
+          "y": 4,
+          "target": {
+            "x": 5,
+            "y": 3,
+            "z": 2
+          },
+          "cost": {
+            "ref": "$layerHeight"
+          }
+        },
+        {
+          "id": "stairs_south_up",
+          "x": 5,
+          "y": 11,
+          "target": {
+            "x": 5,
+            "y": 12,
+            "z": 2
+          },
+          "cost": {
+            "ref": "$layerHeight"
+          }
+        }
+      ]
+    },
+    {
+      "z": 2,
+      "name": "Upper Galleries (North, South & East)",
+      "heightFt": 10,
+      "elevationFt": 10,
+      "ground": {
+        "base": "void",
+        "overlays": [
+          {
+            "from": [4, 0],
+            "to": [15, 3],
+            "tile": "tower_upper"
+          },
+          {
+            "from": [4, 12],
+            "to": [15, 15],
+            "tile": "tower_upper"
+          },
+          {
+            "from": [12, 4],
+            "to": [15, 11],
+            "tile": "tower_upper"
+          },
+          {
+            "at": [5, 3],
+            "tile": "tower_stairs"
+          },
+          {
+            "at": [5, 12],
+            "tile": "tower_stairs"
+          }
+        ]
+      },
+      "walls": {
+        "horizontal": {
+          "base": "none",
+          "overlays": [
+            {
+              "from": [4, 0],
+              "to": [15, 0],
+              "wall": "tower_stone_wall"
+            },
+            {
+              "from": [4, 16],
+              "to": [15, 16],
+              "wall": "tower_stone_wall"
+            }
+          ]
+        },
+        "vertical": {
+          "base": "none",
+          "overlays": [
+            {
+              "from": [16, 0],
+              "to": [16, 15],
+              "wall": "tower_stone_wall"
+            }
+          ]
+        }
+      },
+      "objects": [],
+      "spawns": [],
+      "portals": [
+        {
+          "id": "stairs_north_down",
+          "x": 5,
+          "y": 3,
+          "target": {
+            "x": 5,
+            "y": 4,
+            "z": 1
+          },
+          "cost": {
+            "ref": "$layerHeight"
+          }
+        },
+        {
+          "id": "stairs_south_down",
+          "x": 5,
+          "y": 12,
+          "target": {
+            "x": 5,
+            "y": 11,
+            "z": 1
+          },
+          "cost": {
+            "ref": "$layerHeight"
+          }
+        }
+      ]
+    }
+  ],
+  "presentation": {
+    "thumbnail": "dnd_5e:map.two_story_tower"
+  }
+}

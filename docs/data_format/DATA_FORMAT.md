@@ -1,24 +1,24 @@
 # DATA_FORMAT.md — 内容包、实体信封与 JSON AST
 
-本文件定义资源包的目录结构、`pack.json`、实体信封、ID/引用/覆盖规则、JSON AST 与加载哈希/导入约束。`schemaVersion = 8`、`astVersion = 4`、`packFormat = 1`。
+本文件定义资源包的目录结构、`pack.json`、实体信封、ID/引用/覆盖规则、JSON AST 与加载哈希/导入约束。`schemaVersion = 9`、`astVersion = 5`、`packFormat = 1`。
 
 结构概览：
 
 ```text
 pack.json
-units/ characters/ items/ objects/ spells/ conditions/ maps/ effects/ triggers/ campaigns/
+units/ characters/ items/ objects/ spells/ conditions/ area_effects/ maps/ effects/ triggers/ campaigns/
 assets/
 ```
 
-实体专属字段见各格式文档；地图/物品/法术/战役见对应文件，Effect/Trigger 见 backend_logic。
+实体专属字段见各格式文档；地图/物品/法术/战役见对应文件，Effect/Trigger/状态效果/区域效果云见 backend_logic。
 
 ## pack.json
 
 | 名称 | 接收数值 | 简要职责 |
 |---|---|---|
 | `packFormat` | 整数；当前仅 `1` | 包结构版本 |
-| `schemaVersion` | 整数；当前 `8` | 实体 schema 版本 |
-| `astVersion` | 整数；当前 `4` | 逻辑 AST 原语集版本 |
+| `schemaVersion` | 整数；当前 `9` | 实体 schema 版本 |
+| `astVersion` | 整数；当前 `5` | 逻辑 AST 原语集版本 |
 | `id` | 字符串 `^[a-z][a-z0-9_]*$` | 包 id 与实体命名空间 |
 | `version` | 字符串（精确版本） | 包版本，依赖按精确字符串匹配 |
 | `name` | 字符串 | 展示名 |
@@ -46,8 +46,8 @@ assets/
 
 | 名称 | 接收数值 | 简要职责 |
 |---|---|---|
-| `kind` | `unit \| character \| item \| object \| spell \| condition \| map \| effect \| trigger \| campaign` | 实体种类，必须与目录一致 |
-| `schemaVersion` | 整数；当前 `8` | 与 `pack.json` 一致 |
+| `kind` | `unit \| character \| item \| object \| spell \| condition \| area_effect \| map \| effect \| trigger \| campaign` | 实体种类，必须与目录一致 |
+| `schemaVersion` | 整数；当前 `9` | 与 `pack.json` 一致 |
 | `id` | `<packId>.<kind>.<snake_case>`（覆盖实体可用原 id） | 全局内容 id |
 | `version` | 正整数 | 内容修改时递增，哈希使用 `id@version` |
 | `ruleset` | `"2014" \| "2024"`（可选） | 必须与 manifest 一致 |
@@ -78,7 +78,8 @@ assets/
 | `item` | `items/*.json` | 装备/背包物品，见 [ITEM_OBJECT_FORMAT.md](ITEM_OBJECT_FORMAT.md) |
 | `object` | `objects/*.json` | 门/宝箱/可破坏物等放置物件 |
 | `spell` | `spells/*.json` | 法术与施法效果，见 [SPELL_FORMAT.md](SPELL_FORMAT.md) |
-| `condition` | `conditions/*.json` | 状态定义 |
+| `condition` | `conditions/*.json` | 状态效果定义，见 [CONDITION_FORMAT.md](../backend_logic/CONDITION_FORMAT.md) |
+| `area_effect` | `area_effects/*.json` | 动态区域效果云定义，见 [AREA_EFFECT_FORMAT.md](../backend_logic/AREA_EFFECT_FORMAT.md) |
 | `map` | `maps/*.json` | 地图与放置，见 [MAP_FORMAT.md](MAP_FORMAT.md) |
 | `effect` | `effects/*.json` | 可复用效果，见 [EFFECT_FORMAT.md](../backend_logic/EFFECT_FORMAT.md) |
 | `trigger` | `triggers/*.json` | 可复用触发片段，见 [TRIGGER_PROBE.md](../backend_logic/TRIGGER_PROBE.md) |
@@ -115,7 +116,8 @@ assets/
 | `$target` | 当前主目标单位 id 或 `null` | 当前动作目标 |
 | `$targets` | 单位 id 数组 | 法术多目标列表 |
 | `$spell` | `{ id, level, slotLevel, upcast, casterLevel, sourceId, abilityMod }` | 本次施法信息 |
-| `$area` | `{ origin, cells, units, shape, count, effectInstanceId, direction, axisDeg, spreadDeg }` | 区域效果上下文 |
+| `$area` | 施法时为 `{ origin, cells, units, shape, count, effectInstanceId, direction, axisDeg, spreadDeg }`；区域云规则时为 `{ id, areaId, name, sourceId, origin, cells, units, objects, tags, remaining, duration }` | 区域上下文 |
+| `$condition` | `{ instanceId, conditionId, level, maxLevel, name, levelName, sourceId, duration }` | 条件规则上下文 |
 | `$<name>` | `forEach.as` 绑定的变量 | 循环当前项 |
 
 ### 条件与事件
@@ -135,6 +137,14 @@ assets/
 | `damage` | `{ op:"damage", target: ValueExpr, parts: [{ damageType: string, amount: AmountExpr }] }`；`parts` 1–16 段 | 对单目标依次结算每段伤害 |
 | `heal` | `{ op:"heal", target: ValueExpr, amount: AmountExpr }` | 对单目标治疗 |
 | `forEach` | `{ op:"forEach", over: ValueExpr, as: 标识符, max: 1..64, actions: Action[] }` | 按列表顺序执行动作，变量用 `$<as>` 引用 |
+| `applyCondition` | `{ op:"applyCondition", target: ValueExpr, conditionId: string, level?: ValueExpr, duration?: Duration }` | 施加/刷新/合并状态效果 |
+| `changeConditionLevel` | `{ op:"changeConditionLevel", target: ValueExpr, conditionId: string, mode:"set"\|"add", value: ValueExpr }` | 改级（clamp 0..maxLevel；0 移除） |
+| `removeCondition` | `{ op:"removeCondition", target: ValueExpr, conditionId: string }` | 移除状态效果 |
+| `createAreaEffect` | `{ op:"createAreaEffect", areaId: string, origin: ValueExpr, cells: ValueExpr, duration?: Duration, sourceId?: ValueExpr }` | 在格集合上创建区域效果云 |
+| `moveAreaEffect` | `{ op:"moveAreaEffect", target: ValueExpr, origin: ValueExpr, cells: ValueExpr }` | 移动/重设区域云覆盖 |
+| `removeAreaEffect` | `{ op:"removeAreaEffect", target: ValueExpr, reason?: "removed"\|"expired"\|"dispersed" }` | 移除区域云 |
+| `pushUnit` | `{ op:"pushUnit", target: ValueExpr, origin: ValueExpr, distanceFt: ValueExpr }` | 沿远离原点方向强制推移单位 |
+| `damageObject` | `{ op:"damageObject", target: ValueExpr, amount: AmountExpr, damageType: string }` | 对地图物件结算伤害 |
 
 ### 边界与确定性
 

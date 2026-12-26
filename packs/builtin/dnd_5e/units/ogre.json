@@ -1,0 +1,70 @@
+{
+  "kind": "unit",
+  "schemaVersion": 9,
+  "id": "dnd_5e.unit.ogre",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Ogre",
+  "description": "SRD 5.2.1 base stat block for Ogre (fields representable by the current unit schema; unsupported traits and special actions are omitted).",
+  "size": "large",
+  "creatureType": "giant",
+  "tags": [],
+  "abilities": {
+    "str": 19,
+    "dex": 8,
+    "con": 16,
+    "int": 5,
+    "wis": 7,
+    "cha": 7
+  },
+  "challenge": {
+    "rating": 2,
+    "xp": 450
+  },
+  "proficiencyOverride": null,
+  "baseMaxHp": 68,
+  "defenses": {
+    "naturalAc": 11,
+    "resistances": [],
+    "immunities": [],
+    "vulnerabilities": [],
+    "damageThreshold": null
+  },
+  "speed": {
+    "walk": 40,
+    "fly": 0,
+    "swim": 0,
+    "climb": 0,
+    "burrow": 0,
+    "hover": false
+  },
+  "senses": [
+    {
+      "kind": "darkvision",
+      "rangeFt": 60
+    }
+  ],
+  "languages": [
+    "common",
+    "giant"
+  ],
+  "saveProficiencies": [],
+  "skillProficiencies": [],
+  "armorProficiencies": [],
+  "weaponProficiencies": [
+    "simple",
+    "martial"
+  ],
+  "equipment": [
+    {
+      "slot": "mainHand",
+      "itemId": "dnd_5e.item.ogre_greatclub"
+    },
+    {
+      "slot": "offHand",
+      "itemId": "dnd_5e.item.ogre_javelin"
+    }
+  ],
+  "actions": [],
+  "spellcasting": null
+}

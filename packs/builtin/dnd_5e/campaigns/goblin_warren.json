@@ -1,11 +1,12 @@
 {
   "kind": "campaign",
-  "schemaVersion": 8,
+  "schemaVersion": 9,
   "id": "dnd_5e.campaign.goblin_warren",
   "version": 1,
   "ruleset": "2024",
   "name": "Goblin Warren",
   "description": "A sample one-shot campaign: a fighter and a mage explore a goblin lair guarded by three goblins.",
+  "author": "Tactics DND",
   "map": {
     "mapId": "dnd_5e.map.goblin_warren",
     "layerZ": 1

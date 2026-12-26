@@ -1,0 +1,31 @@
+{
+  "kind": "condition",
+  "schemaVersion": 9,
+  "id": "dnd_5e.condition.blinded",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Blinded",
+  "description": "The creature cannot see; in this sample, blinded party observers do not contribute sight rays to fog of war.",
+  "levels": [
+    {
+      "level": 1,
+      "name": "Blinded",
+      "description": "Cannot see.",
+      "modifiers": [],
+      "rules": [],
+      "vision": {
+        "blind": true
+      }
+    }
+  ],
+  "stacking": {
+    "mode": "replace"
+  },
+  "defaultDuration": {
+    "kind": "untilDispelled"
+  },
+  "presentation": {
+    "color": "#4b5563",
+    "icon": "dnd_5e:condition.blinded"
+  }
+}

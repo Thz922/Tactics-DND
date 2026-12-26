@@ -1,0 +1,65 @@
+{
+  "kind": "spell",
+  "schemaVersion": 9,
+  "id": "dnd_5e.spell.poison_spray",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Poison Spray",
+  "description": "You spray toxic mist at a creature within range. Make a ranged spell attack; on a hit, the target takes Poison damage.",
+  "level": 0,
+  "school": "necromancy",
+  "castingTime": {
+    "kind": "action",
+    "count": 1
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": null
+  },
+  "targeting": {
+    "kind": "unit",
+    "rangeFt": 30
+  },
+  "duration": {
+    "kind": "instant"
+  },
+  "concentration": false,
+  "ritual": false,
+  "propagation": {
+    "mode": "ray"
+  },
+  "effects": [
+    {
+      "id": "damage",
+      "actions": [
+        {
+          "op": "damage",
+          "target": {
+            "ref": "$target"
+          },
+          "parts": [
+            {
+              "damageType": "poison",
+              "amount": {
+                "base": "1d12",
+                "scaling": {
+                  "metric": "characterLevel",
+                  "thresholds": [
+                    5,
+                    11,
+                    17
+                  ],
+                  "perStep": "1d12"
+                }
+              }
+            }
+          ],
+          "resolution": {
+            "kind": "attack"
+          }
+        }
+      ]
+    }
+  ]
+}

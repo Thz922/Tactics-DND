@@ -1,23 +1,34 @@
+import type { AimResult, AimPoint } from '../../../../shared/aim.ts';
 import type { AreaContext, AreaSnapshot } from '../../../../shared/area.ts';
-import type { AbilityKey, CreatureState, GameState } from '../../../../shared/state.ts';
+import type {
+  AbilityKey,
+  CreatureState,
+  GameState,
+} from '../../../../shared/state.ts';
 import { isCreature } from '../../../../shared/state.ts';
 import type { SpellDefinition } from '../../../../shared/spell.ts';
 import type { MapRegistry } from '../../../core/map/contract.ts';
 import { resolveDnd2024Area, type AreaRefValue } from '../area.ts';
 import { abilityModValue, totalLevel } from '../derive/index.ts';
-import { findUnit } from '../grid.ts';
-import { propagationOf, propagationRangeFailure } from '../propagation.ts';
+import { findUnit, locateGrid } from '../grid.ts';
+import {
+  activeCreatureIdsAtPosition,
+  resolveSpellAimPoint,
+} from './aim.ts';
+import { aimPoint } from '../aim/space.ts';
 
 export interface SpellAreaAim {
-  origin?: { x: number; y: number; z?: number };
+  origin?: AimPoint;
   direction?: 'N' | 'E' | 'S' | 'W';
   axisDeg?: number;
+  elevationDeg?: number;
   targetId?: string;
 }
 
 export interface SpellTargetingRequest {
   casterId: string;
-  targets?: string[];
+  /** unit/units 法术的请求目标点（unit 恰 1；units 1..maxTargets）。 */
+  aims?: AimPoint[];
   areaAim?: SpellAreaAim;
   slotLevel?: number;
   casterLevel?: number;
@@ -48,6 +59,7 @@ export interface SpellContextTokens {
 export interface ResolvedSpellTargeting {
   spellId: string;
   targets: string[];
+  aims: AimResult[];
   area: AreaContext | null;
   areaSnapshot: AreaSnapshot | null;
   tokens: SpellContextTokens;
@@ -179,13 +191,8 @@ function casterSpellInfo(
   return { casterLevel: casterLevel ?? 1, sourceId, abilityMod };
 }
 
-function activeCreature(state: GameState, id: string): CreatureState | null {
-  const unit = findUnit(state, id);
-  return unit && isCreature(unit) && unit.status === 'active' ? unit : null;
-}
-
 /**
- * 只读目标解析：spell.targeting → 目标 id 列表 / 区域上下文 / 施法 token。
+ * 只读目标解析：把请求点经统一瞄准器解析为最终落点/区域原点与目标单位。
  * 不检查 VSM/环位/动作经济，不扣资源、不掷骰、不修改 GameState。
  */
 export function resolveSpellTargeting(
@@ -208,77 +215,129 @@ export function resolveSpellTargeting(
     return { ok: false, reason: 'SLOT_LEVEL_INVALID' };
   }
   const info = casterSpellInfo(caster, request);
-  const propagation = propagationOf(spell);
+  const location = locateGrid(state, ctx.maps);
+  if (!location) {
+    return { ok: false, reason: 'MAP_UNAVAILABLE' };
+  }
+  const { map } = location;
 
   const args: Record<string, unknown> = {
     ...(request.args ?? {}),
   };
-  if (request.areaAim?.origin) {
-    args.point = request.areaAim.origin;
-  }
   if (request.areaAim?.direction) {
     args.direction = request.areaAim.direction;
   }
   if (request.areaAim?.axisDeg !== undefined) {
     args.axisDeg = request.areaAim.axisDeg;
   }
+  if (request.areaAim?.elevationDeg !== undefined) {
+    args.elevationDeg = request.areaAim.elevationDeg;
+  }
 
   let targets: string[] = [];
+  let aims: AimResult[] = [];
   let area: AreaContext | null = null;
   let areaSnapshot: AreaSnapshot | null = null;
 
   if (spell.targeting.kind === 'self') {
     targets = [];
   } else if (spell.targeting.kind === 'unit' || spell.targeting.kind === 'units') {
-    const requested = request.targets ?? [];
-    if (spell.targeting.kind === 'unit' && requested.length !== 1) {
+    const requestedAims = request.aims ?? [];
+    if (spell.targeting.kind === 'unit' && requestedAims.length !== 1) {
       return { ok: false, reason: 'CAST_TARGET_INVALID' };
     }
     if (
       spell.targeting.kind === 'units' &&
-      (requested.length < 1 || requested.length > spell.targeting.maxTargets)
+      (requestedAims.length < 1 || requestedAims.length > spell.targeting.maxTargets)
     ) {
       return { ok: false, reason: 'CAST_TARGET_INVALID' };
     }
-    const seen = new Set<string>();
-    for (const id of requested) {
-      if (seen.has(id)) {
-        return { ok: false, reason: 'CAST_TARGET_INVALID' };
-      }
-      seen.add(id);
-      const target = activeCreature(state, id);
-      if (!target) {
-        return { ok: false, reason: 'CAST_TARGET_INVALID' };
-      }
-      const rangeFailure = propagationRangeFailure(
+    const seenTargets = new Set<string>();
+    for (const requested of requestedAims) {
+      const aim = resolveSpellAimPoint(
         state,
-        caster,
-        target.position,
+        map,
+        caster.position,
+        spell,
         spell.targeting.rangeFt,
-        propagation,
-        ctx.maps,
+        requested,
+        true,
       );
-      if (rangeFailure !== null) {
-        return { ok: false, reason: rangeFailure };
+      if (!aim) {
+        return { ok: false, reason: 'OUT_OF_RANGE' };
       }
-      targets.push(id);
+      aims.push(aim);
+      const targetId = activeCreatureIdsAtPosition(state, map, aim.impact, aim.blockedBy?.kind === 'unit' ? aim.blockedBy.unitId ?? null : null)[0] ?? null;
+      if (
+        targetId &&
+        (spell.targeting.kind === 'unit' || !seenTargets.has(targetId))
+      ) {
+        seenTargets.add(targetId);
+        targets.push(targetId);
+      }
     }
   } else {
+    const areaSpec = spell.targeting.area;
+    const baseZ = [...map.layers].sort((a, b) => a.z - b.z)[0]?.z ?? 1;
+    const casterZ = caster.position.z ?? 1;
     const tokensForArea = {
       self: caster.id,
-      target: request.targets?.[0] ?? null,
-      targets: request.targets ?? [],
+      target: null as string | null,
+      targets: [] as string[],
       args,
     };
-    const areaResult = resolveDnd2024Area(state, spell.targeting.area, {
+    const resolveRef = makeResolver(tokensForArea);
+    let requested: AimPoint | null = null;
+    if (areaSpec.origin.kind === 'selected') {
+      const raw = request.areaAim?.origin;
+      if (!raw) {
+        return { ok: false, reason: 'AREA_AIM_REQUIRED' };
+      }
+      requested = { x: raw.x, y: raw.y, z: raw.z ?? casterZ };
+    } else if (areaSpec.origin.kind === 'self') {
+      requested = aimPoint(caster.position);
+    } else if (areaSpec.origin.kind === 'unit') {
+      const resolved = resolveRef(areaSpec.origin.unit.ref);
+      if (!resolved || typeof resolved.unitId !== 'string') {
+        return { ok: false, reason: 'AREA_ORIGIN_INVALID' };
+      }
+      const originUnit = findUnit(state, resolved.unitId);
+      if (!originUnit) {
+        return { ok: false, reason: 'AREA_ORIGIN_INVALID' };
+      }
+      requested = aimPoint(originUnit.position);
+    } else {
+      requested = {
+        x: areaSpec.origin.cell.x,
+        y: areaSpec.origin.cell.y,
+        z: areaSpec.origin.cell.z ?? baseZ,
+      };
+    }
+    const rangeFt = areaSpec.rangeFt ?? 0;
+    const aim = resolveSpellAimPoint(
+      state,
+      map,
+      caster.position,
+      spell,
+      rangeFt,
+      requested,
+      true,
+    );
+    if (!aim) {
+      return { ok: false, reason: 'OUT_OF_RANGE' };
+    }
+    aims = [aim];
+    const correctedOrigin = aim.impact;
+    args.point = correctedOrigin;
+    const areaResult = resolveDnd2024Area(state, areaSpec, {
       maps: ctx.maps,
       selfId: caster.id,
-      resolveRef: makeResolver(tokensForArea),
+      resolveRef,
       aimedDirection: request.areaAim?.direction ?? null,
       aimedAxisDeg: request.areaAim?.axisDeg ?? null,
-      targetId: request.areaAim?.targetId ?? request.targets?.[0] ?? null,
-      originRangeCheck: (origin, rangeFt) =>
-        propagationRangeFailure(state, caster, origin, rangeFt, propagation, ctx.maps),
+      aimedElevationDeg: request.areaAim?.elevationDeg ?? null,
+      targetId: request.areaAim?.targetId ?? null,
+      resolvedOrigin: correctedOrigin,
     });
     if (!areaResult.ok) {
       return areaResult;
@@ -309,9 +368,11 @@ export function resolveSpellTargeting(
     targeting: {
       spellId: spell.id,
       targets,
+      aims,
       area,
       areaSnapshot,
       tokens,
     },
   };
 }
+

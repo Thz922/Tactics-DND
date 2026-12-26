@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 
 import type { CampaignSummary } from '../../shared/catalog.ts';
 import { normalizeRoomCode } from '../../shared/room.ts';
-import { DEFAULT_CAMPAIGN_ID } from '../../shared/ruleset.ts';
+import { PROTOCOL_VERSION } from '../../shared/protocol.ts';
+import { CLIENT_VERSION, DEFAULT_CAMPAIGN_ID } from '../../shared/ruleset.ts';
 import type { UiSettings } from '../state/settings.ts';
 import { SETTING_DESCRIPTORS } from '../state/settings.ts';
 import { randomSeed, type AppFlow, type TransitionOrigin } from '../app/useAppFlow.ts';
@@ -139,8 +140,17 @@ export function MainMenuScreen({ flow }: { flow: AppFlow }) {
       case 'showCoordinates':
         flow.updateSetting('showCoordinates', Boolean(raw));
         break;
+      case 'showGridBoundary':
+        flow.updateSetting('showGridBoundary', Boolean(raw));
+        break;
       case 'showHints':
         flow.updateSetting('showHints', Boolean(raw));
+        break;
+      case 'showAttackPath':
+        flow.updateSetting('showAttackPath', Boolean(raw));
+        break;
+      case 'diceRollInteraction':
+        flow.updateSetting('diceRollInteraction', Boolean(raw));
         break;
       case 'playerName':
         flow.updateSetting('playerName', String(raw).slice(0, 32));
@@ -272,7 +282,7 @@ export function MainMenuScreen({ flow }: { flow: AppFlow }) {
               </button>
             ))}
             <div className="menu-nav-footer">
-              <p className="pixel-muted small">版本 0.1.0</p>
+              <p className="pixel-muted small">版本 {CLIENT_VERSION}</p>
             </div>
           </nav>
 
@@ -294,6 +304,7 @@ export function MainMenuScreen({ flow }: { flow: AppFlow }) {
                     onSeedInputChange={setSeed}
                     seedError={seedError}
                     onRandomSeed={() => setSeed(String(randomSeed()))}
+                    decode={Boolean(campaign)}
                     reducedMotion={flow.settings.reducedMotion}
                     completed={completed}
                     onResetCompletion={handleResetCompletion}
@@ -513,7 +524,7 @@ export function MainMenuScreen({ flow }: { flow: AppFlow }) {
                 </p>
 
                 <div className="menu-grid-2">
-                  <PixelPanel title="规则调整（预留）">
+                  <PixelPanel title="规则调整">
                     <div className="rule-adjust-list">
                       {currentRulebook.adjustments.map((card) => {
                         const stored =
@@ -527,7 +538,15 @@ export function MainMenuScreen({ flow }: { flow: AppFlow }) {
                           >
                             <header>
                               <h3>{card.label}</h3>
-                              <span className="rule-reserved-badge">预留</span>
+                              <span
+                                className={
+                                  card.implemented
+                                    ? 'rule-reserved-badge is-active'
+                                    : 'rule-reserved-badge'
+                                }
+                              >
+                                {card.implemented ? '已实装' : '预留'}
+                              </span>
                             </header>
                             <p>{card.description}</p>
                             {card.kind === 'toggle' ? (
@@ -601,7 +620,7 @@ export function MainMenuScreen({ flow }: { flow: AppFlow }) {
                       })}
                     </div>
                     <p className="pixel-hint">
-                      预留接口 · 仅保存选择状态，暂不影响战斗结算；状态由本机后端持久化。
+                      已实装项即时影响战斗展示；预留项仅保存选择状态。状态由本机后端持久化。
                     </p>
                   </PixelPanel>
 
@@ -624,7 +643,11 @@ export function MainMenuScreen({ flow }: { flow: AppFlow }) {
                       </div>
                       <div>
                         <dt>内容版本</dt>
-                        <dd>{activeRuleset ? 'schema 7 / ast 4' : '—'}</dd>
+                        <dd>{activeRuleset ? 'schema 8 / ast 4' : '—'}</dd>
+                      </div>
+                      <div>
+                        <dt>协议版本</dt>
+                        <dd>{activeRuleset ? PROTOCOL_VERSION : '—'}</dd>
                       </div>
                     </dl>
                   </PixelPanel>

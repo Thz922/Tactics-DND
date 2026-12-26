@@ -1,0 +1,67 @@
+{
+  "kind": "spell",
+  "schemaVersion": 9,
+  "id": "dnd_5e.spell.darkness",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Darkness",
+  "description": "Magical darkness spreads from a point within 60 feet as a 15-foot-radius sphere for 10 minutes. Sample simplification: concentration is not enforced yet.",
+  "level": 2,
+  "school": "evocation",
+  "castingTime": {
+    "kind": "action",
+    "count": 1
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "bat fur and a drop of pitch or piece of coal",
+      "costGp": 0,
+      "consumed": false
+    }
+  },
+  "targeting": {
+    "kind": "area",
+    "area": {
+      "shape": "sphere",
+      "origin": {
+        "kind": "selected",
+        "selected": {
+          "ref": "$args.point"
+        }
+      },
+      "affects": "all",
+      "rangeFt": 60,
+      "radiusFt": 15,
+      "metric": "euclidean"
+    }
+  },
+  "duration": {
+    "kind": "timed",
+    "amount": 10,
+    "unit": "minute"
+  },
+  "concentration": false,
+  "ritual": false,
+  "propagation": {
+    "mode": "ray"
+  },
+  "effects": [
+    {
+      "id": "create_darkness",
+      "actions": [
+        {
+          "op": "createAreaEffect",
+          "areaId": "dnd_5e.area_effect.darkness",
+          "origin": {
+            "ref": "$area.origin"
+          },
+          "cells": {
+            "ref": "$area.cells"
+          }
+        }
+      ]
+    }
+  ]
+}

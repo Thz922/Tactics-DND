@@ -8,7 +8,7 @@ import type {
 } from '../../../../shared/state.ts';
 import type { RulesOutcome } from '../../../core/loop/contract.ts';
 import type { MapRegistry } from '../../../core/map/contract.ts';
-import { distanceFt, findPath, isInside, isOccupied, locateGrid } from '../grid.ts';
+import { findPath, isInside, isOccupied, locateGrid, pathDistanceFt, zOf } from '../grid.ts';
 import { opportunitySuspension, collectOpportunityReactors } from '../reactions/opportunity.ts';
 import { activeUnit } from '../turn.ts';
 
@@ -44,7 +44,11 @@ export function applyMove(
   if (!isInside(state, cmd.to, maps)) {
     return { accepted: false, reason: 'OUT_OF_BOUNDS' };
   }
-  if (actor.position.x === cmd.to.x && actor.position.y === cmd.to.y) {
+  if (
+    actor.position.x === cmd.to.x &&
+    actor.position.y === cmd.to.y &&
+    zOf(actor.position) === zOf(cmd.to)
+  ) {
     return { accepted: false, reason: 'INVALID_DESTINATION' };
   }
   if (isOccupied(state, cmd.to, actor.id, maps)) {
@@ -68,12 +72,12 @@ export function applyMove(
 
   const reactors = collectOpportunityReactors(state, actor, path.path, maps);
   const from = { ...actor.position };
-  let movedDistanceFt = 0;
-  let previous = actor.position;
-  for (const step of path.path) {
-    movedDistanceFt += distanceFt(previous, step, location.map.tileFt);
-    previous = step;
-  }
+  const movedDistanceFt = pathDistanceFt(
+    actor.position,
+    path.path,
+    location.map,
+    location.map.tileFt,
+  );
   const suspension = opportunitySuspension(
     state,
     actor,
@@ -83,6 +87,7 @@ export function applyMove(
     reactors,
     from,
     movedDistanceFt,
+    path.portals,
   );
   if (suspension) {
     return { accepted: true, state, events: [], suspend: suspension };
@@ -108,6 +113,7 @@ export function applyMove(
         path: path.path,
         costFt: path.costFt,
         distanceFt: movedDistanceFt,
+        portals: path.portals,
       },
     ],
   };

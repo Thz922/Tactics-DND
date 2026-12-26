@@ -80,7 +80,7 @@ function validateCampaign(
       if (!resolved.ok) {
         errors.push(`${actorPath}.spawn: ${resolved.reason}`);
       } else {
-        const key = `${resolved.x},${resolved.y}`;
+        const key = `${resolved.x},${resolved.y},${resolved.z}`;
         if (positions.has(key)) {
           errors.push(`${actorPath}.spawn: duplicate actor position ${key}`);
         }

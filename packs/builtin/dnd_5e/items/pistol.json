@@ -1,0 +1,49 @@
+{
+  "kind": "item",
+  "schemaVersion": 9,
+  "id": "dnd_5e.item.pistol",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Pistol",
+  "description": "SRD 5.2.1 weapon: Pistol.",
+  "category": "weapon",
+  "rarity": "common",
+  "cost": {
+    "amount": 250,
+    "unit": "gp"
+  },
+  "weight": 3,
+  "tags": [
+    "weapon",
+    "martial",
+    "ranged",
+    "loading"
+  ],
+  "equip": {
+    "slots": [
+      "mainHand",
+      "offHand"
+    ],
+    "hands": 1
+  },
+  "weapon": {
+    "kind": "ranged",
+    "category": "martial",
+    "ability": "dex",
+    "damage": {
+      "dice": "1d10",
+      "type": "piercing"
+    },
+    "rangeFt": 30,
+    "magicBonus": 0,
+    "properties": [
+      "loading"
+    ],
+    "longRangeFt": 90
+  },
+  "armor": null,
+  "shield": null,
+  "modifiers": [],
+  "effects": [],
+  "uses": null
+}

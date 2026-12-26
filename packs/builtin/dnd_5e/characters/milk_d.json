@@ -1,8 +1,8 @@
 {
   "kind": "character",
-  "schemaVersion": 8,
+  "schemaVersion": 9,
   "id": "dnd_5e.character.milk_d",
-  "version": 1,
+  "version": 2,
   "ruleset": "2024",
   "name": "Milk.D",
   "description": "Level 2 sorcerer of the adventurer squad. High INT and WIS; issued cloth armor and a model staff (1 damage). Carries offensive cantrip, multi-target 1st-level spell, and cone 2nd-level spell.",
@@ -91,12 +91,18 @@
         "known": [
           "dnd_5e.spell.sorcerous_bolt",
           "dnd_5e.spell.magic_missile",
-          "dnd_5e.spell.scorching_cone"
+          "dnd_5e.spell.scorching_cone",
+          "dnd_5e.spell.darkness",
+          "dnd_5e.spell.gust_of_wind",
+          "dnd_5e.spell.ignite_floor"
         ],
         "prepared": [
           "dnd_5e.spell.sorcerous_bolt",
           "dnd_5e.spell.magic_missile",
-          "dnd_5e.spell.scorching_cone"
+          "dnd_5e.spell.scorching_cone",
+          "dnd_5e.spell.darkness",
+          "dnd_5e.spell.gust_of_wind",
+          "dnd_5e.spell.ignite_floor"
         ]
       }
     ],

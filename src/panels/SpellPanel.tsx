@@ -1,3 +1,4 @@
+import type { AimOption } from '../../shared/aim.ts';
 import type {
   Position,
   SpellOption,
@@ -6,32 +7,35 @@ import type {
 } from '../../shared/state.ts';
 import { PixelButton } from '../components/Pixel.tsx';
 import {
-  castingTimeLabel,
-  componentsLabel,
+  aimBlockerLabel,
   disabledReasonLabel,
-  durationLabel,
-  spellResolutionLabel,
-  spellTargetLabel,
+  formatAimPoint,
 } from '../content/combatText.ts';
+import { SpellCard } from '../components/SpellCard.tsx';
 
 interface Props {
   options: SpellOption[];
   selectedIndex: number | null;
   selectedSlotIndex: number | null;
-  targets: string[];
+  aims: Position[];
   areaOrigin: Position | null;
   axisDeg: number | null;
   units: UnitState[];
   busy: boolean;
   onSelectSlot: (slotIndex: number) => void;
   onAxisChange: (deg: number) => void;
-  onToggleTarget: (unitId: string) => void;
+  onToggleAim: (position: Position) => void;
   onConfirm: () => void;
   onCancel: () => void;
 }
 
-function unitName(units: UnitState[], id: string): string {
-  return units.find((unit) => unit.id === id)?.name ?? id;
+function unitNames(units: UnitState[], ids: readonly string[]): string {
+  if (ids.length === 0) {
+    return '无目标';
+  }
+  return ids
+    .map((id) => units.find((unit) => unit.id === id)?.name ?? id)
+    .join('、');
 }
 
 function shortPool(poolId: string): string {
@@ -68,19 +72,46 @@ function slotButtonLabel(slot: SpellSlotOption, showPool: boolean): string {
   return parts.join(' · ');
 }
 
-/** 已选法术的环位/升环选择、目标/落点选择与确认阶段。 */
+function samePosition(a: Position, b: Position): boolean {
+  return a.x === b.x && a.y === b.y && (a.z ?? 1) === (b.z ?? 1);
+}
+
+function posLabel(position: Position): string {
+  return formatAimPoint(position);
+}
+
+function aimFor(option: SpellOption, position: Position): AimOption | null {
+  return option.aims.find((aim) => samePosition(aim.requested, position)) ?? null;
+}
+
+function aimSummary(option: SpellOption, aim: AimOption, units: UnitState[]): string {
+  const corrected =
+    aim.impact.x !== aim.requested.x ||
+    aim.impact.y !== aim.requested.y ||
+    (aim.impact.z ?? 1) !== (aim.requested.z ?? 1) ||
+    aim.blockedBy !== null;
+  const impact = corrected
+    ? ` → 实际落点 ${posLabel(aim.impact)}（${aim.blockedBy ? aimBlockerLabel(aim.blockedBy) : '落点修正'}）`
+    : '（可达）';
+  if (option.area) {
+    return `请求落点 ${posLabel(aim.requested)}${impact}`;
+  }
+  return `请求目标点 ${posLabel(aim.requested)}${impact} · 目标：${unitNames(units, aim.targetIds)}`;
+}
+
+/** 已选法术的环位/升环选择、请求目标点/落点选择与确认阶段。 */
 export function SpellPanel({
   options,
   selectedIndex,
   selectedSlotIndex,
-  targets,
+  aims,
   areaOrigin,
   axisDeg,
   units,
   busy,
   onSelectSlot,
   onAxisChange,
-  onToggleTarget,
+  onToggleAim,
   onConfirm,
   onCancel,
 }: Props) {
@@ -103,31 +134,38 @@ export function SpellPanel({
     if (selected.targeting.kind === 'self') {
       ready = true;
     } else if (selected.targeting.kind === 'unit') {
-      ready = targets.length === 1 && targets.every((id) => selected.targets.includes(id));
+      ready = aims.length === 1 && aims.every((cell) => aimFor(selected, cell) !== null);
     } else if (selected.targeting.kind === 'units') {
       ready =
-        targets.length >= 1 &&
-        targets.length <= (selected.targeting.maxTargets ?? 1) &&
-        targets.every((id) => selected.targets.includes(id));
+        aims.length >= 1 &&
+        aims.length <= (selected.targeting.maxTargets ?? 1) &&
+        aims.every((cell) => aimFor(selected, cell) !== null);
     } else if (selected.targeting.kind === 'area') {
-      ready =
-        areaOrigin !== null &&
-        selected.areaOrigins.some((cell) => cell.x === areaOrigin.x && cell.y === areaOrigin.y);
+      const needsOrigin = selected.area?.originKind === 'selected';
+      const originOk =
+        !needsOrigin ||
+        (areaOrigin !== null &&
+          selected.areaOrigins.some((cell) => samePosition(cell, areaOrigin)));
+      const axisOk =
+        selected.area?.axisMode !== 'aimed' || axisDeg !== null;
+      ready = originOk && axisOk;
     }
   }
+
+  const selectedAims =
+    selected && selected.targeting.kind !== 'area'
+      ? aims.map((cell) => ({ cell, aim: aimFor(selected, cell) }))
+      : [];
 
   return (
     <div className="spell-panel" data-testid="spell-panel">
       {selected ? (
         <div className="spell-detail">
-          <h4>
-            {selected.name} · {castLevelLabel(selectedSlot)}
-          </h4>
-          <p className="spell-detail-constraints">
-            {castingTimeLabel(selected)} · 成分 {componentsLabel(selected)} ·{' '}
-            {spellTargetLabel(selected)} · {durationLabel(selected)}
-            {selected.concentration ? ' · 专注' : ''} · {spellResolutionLabel(selected)}
-          </p>
+          <SpellCard
+            spell={selected}
+            heading="h4"
+            title={`${selected.name} · ${castLevelLabel(selectedSlot)}`}
+          />
           {!selected.available || !selectedSlot?.available ? (
             <p className="pixel-error">
               不可用：
@@ -170,36 +208,30 @@ export function SpellPanel({
           {selected.targeting.kind === 'unit' || selected.targeting.kind === 'units' ? (
             <div className="spell-targets">
               <p className="pixel-muted small">
-                选择目标
-                {selected.targeting.kind === 'units'
-                  ? `（最多 ${selected.targeting.maxTargets ?? 1}）`
-                  : ''}
-                ：点击棋盘或列表
+                点击任意淡黄色实线/虚线方格选取目标点；
+                {selected.targeting.kind === 'unit'
+                  ? '可选取 1 个目标'
+                  : `至多选取 ${selected.targeting.maxTargets ?? 1} 个目标`}
               </p>
-              <div className="spell-target-list">
-                {selected.targets.length === 0 ? (
-                  <span className="pixel-muted small">无合法目标</span>
-                ) : null}
-                {selected.targets.map((targetId) => {
-                  const chosen = targets.includes(targetId);
-                  const multi = selected.targeting.kind === 'units';
-                  return (
+              {selectedAims.length > 0 ? (
+                <div className="spell-target-list">
+                  {selectedAims.map(({ cell, aim }) => (
                     <button
-                      key={targetId}
+                      key={`${cell.x},${cell.y},${cell.z ?? 1}`}
                       type="button"
-                      className={`spell-target${chosen ? ' is-chosen' : ''}`}
-                      onClick={() => onToggleTarget(targetId)}
+                      className="spell-target is-chosen"
+                      onClick={() => onToggleAim(cell)}
                     >
-                      {multi ? (chosen ? '☑' : '☐') : chosen ? '◉' : '○'}{' '}
-                      {unitName(units, targetId)}
+                      ◉ {aim ? aimSummary(selected, aim, units) : posLabel(cell)}（点击移除）
                     </button>
-                  );
-                })}
-              </div>
+                  ))}
+                </div>
+              ) : null}
             </div>
           ) : null}
 
-          {selected.area?.shape === 'cone' && selected.area.axisMode === 'aimed' ? (
+          {(selected.area?.shape === 'cone' || selected.area?.shape === 'line') &&
+          selected.area.axisMode === 'aimed' ? (
             <div
               className="spell-aim-controls"
               data-testid="spell-axis-controls"
@@ -213,7 +245,7 @@ export function SpellPanel({
               }}
             >
               <span className="spell-slot-picker-label">
-                锥形朝向 · {SPELL_AXIS_STEP_DEG}° 步进（滚轮/按钮）
+                锥形/直线朝向 · {SPELL_AXIS_STEP_DEG}° 步进（滚轮/按钮）
               </span>
               <div className="spell-axis-stepper">
                 <button
@@ -243,8 +275,8 @@ export function SpellPanel({
 
           {selected.targeting.kind === 'area' ? (
             <p className="pixel-muted small">
-              在棋盘上点击淡灰合法落点，悬浮可预览范围
-              {areaOrigin ? `：(${areaOrigin.x}, ${areaOrigin.y})` : '（尚未选择）'}
+              点击任意淡黄色实线/虚线方格选取目标点
+              {selected.area?.originKind === 'selected' ? '' : '（区域原点由法术决定）'}
             </p>
           ) : null}
 

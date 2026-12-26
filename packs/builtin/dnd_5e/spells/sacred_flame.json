@@ -1,0 +1,67 @@
+{
+  "kind": "spell",
+  "schemaVersion": 9,
+  "id": "dnd_5e.spell.sacred_flame",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Sacred Flame",
+  "description": "Flame-like radiance descends on a creature you can see within range. The target makes a Dexterity saving throw or takes Radiant damage.",
+  "level": 0,
+  "school": "evocation",
+  "castingTime": {
+    "kind": "action",
+    "count": 1
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": null
+  },
+  "targeting": {
+    "kind": "unit",
+    "rangeFt": 60
+  },
+  "duration": {
+    "kind": "instant"
+  },
+  "concentration": false,
+  "ritual": false,
+  "propagation": {
+    "mode": "ray"
+  },
+  "effects": [
+    {
+      "id": "damage",
+      "actions": [
+        {
+          "op": "damage",
+          "target": {
+            "ref": "$target"
+          },
+          "parts": [
+            {
+              "damageType": "radiant",
+              "amount": {
+                "base": "1d8",
+                "scaling": {
+                  "metric": "characterLevel",
+                  "thresholds": [
+                    5,
+                    11,
+                    17
+                  ],
+                  "perStep": "1d8"
+                }
+              }
+            }
+          ],
+          "resolution": {
+            "kind": "save",
+            "ability": "dex",
+            "onSuccess": "none"
+          }
+        }
+      ]
+    }
+  ]
+}

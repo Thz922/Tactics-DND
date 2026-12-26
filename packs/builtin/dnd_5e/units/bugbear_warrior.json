@@ -1,0 +1,83 @@
+{
+  "kind": "unit",
+  "schemaVersion": 9,
+  "id": "dnd_5e.unit.bugbear_warrior",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Bugbear Warrior",
+  "description": "SRD 5.2.1 base stat block for Bugbear Warrior (fields representable by the current unit schema; unsupported traits and special actions are omitted).",
+  "size": "medium",
+  "creatureType": "fey",
+  "tags": [
+    "goblinoid"
+  ],
+  "abilities": {
+    "str": 15,
+    "dex": 14,
+    "con": 13,
+    "int": 8,
+    "wis": 11,
+    "cha": 9
+  },
+  "challenge": {
+    "rating": 1,
+    "xp": 200
+  },
+  "proficiencyOverride": null,
+  "baseMaxHp": 33,
+  "defenses": {
+    "naturalAc": 14,
+    "resistances": [],
+    "immunities": [],
+    "vulnerabilities": [],
+    "damageThreshold": null
+  },
+  "speed": {
+    "walk": 30,
+    "fly": 0,
+    "swim": 0,
+    "climb": 0,
+    "burrow": 0,
+    "hover": false
+  },
+  "senses": [
+    {
+      "kind": "darkvision",
+      "rangeFt": 60
+    }
+  ],
+  "languages": [
+    "common",
+    "goblin"
+  ],
+  "saveProficiencies": [],
+  "skillProficiencies": [
+    {
+      "skill": "stealth",
+      "proficient": true,
+      "expertise": true
+    },
+    {
+      "skill": "survival",
+      "proficient": true,
+      "expertise": false
+    }
+  ],
+  "armorProficiencies": [],
+  "weaponProficiencies": [
+    "simple",
+    "martial"
+  ],
+  "equipment": [
+    {
+      "slot": "mainHand",
+      "itemId": "dnd_5e.item.bugbear_warrior_grab"
+    },
+    {
+      "slot": "offHand",
+      "itemId": "dnd_5e.item.bugbear_warrior_light_hammer"
+    }
+  ],
+  "actions": [],
+  "spellcasting": null
+}

@@ -1,0 +1,144 @@
+{
+  "kind": "area_effect",
+  "schemaVersion": 9,
+  "id": "dnd_5e.area_effect.gust_of_wind",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Gust of Wind",
+  "description": "A line of strong wind. A creature entering the area or starting its turn there is pushed 15 feet away from the origin (sample simplification: no Strength save); overlapping gas or flame clouds are dispersed.",
+  "tags": [
+    "wind",
+    "gas_dispersal",
+    "flame_dispersal"
+  ],
+  "defaultDuration": {
+    "kind": "timed",
+    "amount": 1,
+    "unit": "minute"
+  },
+  "rules": [
+    {
+      "id": "push_on_enter",
+      "trigger": {
+        "op": "all",
+        "args": [
+          {
+            "event": "AreaEntered",
+            "left": {
+              "ref": "$event.unitId"
+            },
+            "cmp": "neq",
+            "right": null
+          },
+          {
+            "event": "AreaEntered",
+            "left": {
+              "ref": "$event.forced"
+            },
+            "cmp": "eq",
+            "right": false
+          }
+        ]
+      },
+      "actions": [
+        {
+          "op": "pushUnit",
+          "target": {
+            "ref": "$event.unitId"
+          },
+          "origin": {
+            "ref": "$area.origin"
+          },
+          "distanceFt": 15
+        }
+      ]
+    },
+    {
+      "id": "push_on_turn_start",
+      "trigger": {
+        "op": "all",
+        "args": [
+          {
+            "event": "TurnStarted"
+          },
+          {
+            "event": "TurnStarted",
+            "probe": {
+              "id": "engine.probe.unitInAreaEffect",
+              "args": {
+                "unit": {
+                  "ref": "$event.unitId"
+                },
+                "areaInstanceId": {
+                  "ref": "$area.id"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "actions": [
+        {
+          "op": "pushUnit",
+          "target": {
+            "ref": "$event.unitId"
+          },
+          "origin": {
+            "ref": "$area.origin"
+          },
+          "distanceFt": 15
+        }
+      ]
+    },
+    {
+      "id": "scatter_gas_or_flame",
+      "trigger": {
+        "op": "any",
+        "args": [
+          {
+            "event": "AreaOverlapped",
+            "probe": {
+              "id": "engine.probe.areaEffectTag",
+              "args": {
+                "areaInstanceId": {
+                  "ref": "$event.otherAreaInstanceId"
+                },
+                "tag": "gas"
+              }
+            }
+          },
+          {
+            "event": "AreaOverlapped",
+            "probe": {
+              "id": "engine.probe.areaEffectTag",
+              "args": {
+                "areaInstanceId": {
+                  "ref": "$event.otherAreaInstanceId"
+                },
+                "tag": "flame"
+              }
+            }
+          }
+        ]
+      },
+      "actions": [
+        {
+          "op": "removeAreaEffect",
+          "target": {
+            "ref": "$event.otherAreaInstanceId"
+          },
+          "reason": "dispersed"
+        }
+      ]
+    }
+  ],
+  "presentation": {
+    "label": "Gust of Wind",
+    "color": "#7fb7c7",
+    "accent": "#d8f3f6",
+    "alpha": 0.34,
+    "pattern": "wind",
+    "icon": "dnd_5e:area.gust_of_wind",
+    "texture": "dnd_5e:area.gust_of_wind"
+  }
+}

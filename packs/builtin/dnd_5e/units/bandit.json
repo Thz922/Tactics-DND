@@ -1,0 +1,65 @@
+{
+  "kind": "unit",
+  "schemaVersion": 9,
+  "id": "dnd_5e.unit.bandit",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Bandit",
+  "description": "SRD 5.2.1 base stat block for Bandit (fields representable by the current unit schema; unsupported traits and special actions are omitted).",
+  "size": "medium",
+  "creatureType": "humanoid",
+  "tags": [],
+  "abilities": {
+    "str": 11,
+    "dex": 12,
+    "con": 12,
+    "int": 10,
+    "wis": 10,
+    "cha": 10
+  },
+  "challenge": {
+    "rating": 0.125,
+    "xp": 25
+  },
+  "proficiencyOverride": null,
+  "baseMaxHp": 11,
+  "defenses": {
+    "naturalAc": 12,
+    "resistances": [],
+    "immunities": [],
+    "vulnerabilities": [],
+    "damageThreshold": null
+  },
+  "speed": {
+    "walk": 30,
+    "fly": 0,
+    "swim": 0,
+    "climb": 0,
+    "burrow": 0,
+    "hover": false
+  },
+  "senses": [],
+  "languages": [
+    "common",
+    "thieves' cant"
+  ],
+  "saveProficiencies": [],
+  "skillProficiencies": [],
+  "armorProficiencies": [],
+  "weaponProficiencies": [
+    "simple",
+    "martial"
+  ],
+  "equipment": [
+    {
+      "slot": "mainHand",
+      "itemId": "dnd_5e.item.scimitar"
+    },
+    {
+      "slot": "offHand",
+      "itemId": "dnd_5e.item.light_crossbow"
+    }
+  ],
+  "actions": [],
+  "spellcasting": null
+}

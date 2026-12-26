@@ -1,0 +1,44 @@
+{
+  "kind": "item",
+  "schemaVersion": 9,
+  "id": "dnd_5e.item.bugbear_warrior_light_hammer",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Light Hammer",
+  "description": "SRD 5.2.1 monster attack profile for Light Hammer (base weapon damage only; additional riders are not implemented).",
+  "category": "weapon",
+  "rarity": "common",
+  "tags": [
+    "weapon",
+    "monster",
+    "bludgeoning"
+  ],
+  "equip": {
+    "slots": [
+      "mainHand",
+      "offHand"
+    ],
+    "hands": 1
+  },
+  "weapon": {
+    "kind": "melee",
+    "category": "simple",
+    "ability": "str",
+    "damage": {
+      "dice": "3d4",
+      "type": "bludgeoning"
+    },
+    "rangeFt": 10,
+    "magicBonus": 0,
+    "properties": [],
+    "thrown": {
+      "normalFt": 20,
+      "longFt": 60
+    }
+  },
+  "armor": null,
+  "shield": null,
+  "modifiers": [],
+  "effects": [],
+  "uses": null
+}

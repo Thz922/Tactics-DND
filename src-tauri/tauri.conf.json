@@ -1,13 +1,13 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
-  "productName": "Tactics DND",
-  "version": "0.1.0",
+  "productName": "TacticsDND",
+  "version": "0.0.1",
   "identifier": "com.tactical5e.dev",
   "build": {
     "frontendDist": "../dist",
     "devUrl": "http://localhost:5173",
     "beforeDevCommand": "npm run dev",
-    "beforeBuildCommand": "npm run build"
+    "beforeBuildCommand": "npm run build && npm run engine:bundle"
   },
   "app": {
     "windows": [
@@ -15,6 +15,7 @@
         "title": "Tactics DND",
         "width": 1360,
         "height": 860,
+        "backgroundColor": "#120d09",
         "resizable": true,
         "fullscreen": false,
         "minWidth": 1120,
@@ -28,7 +29,20 @@
   },
   "bundle": {
     "active": true,
-    "targets": "all",
+    "targets": ["nsis"],
+    "resources": {
+      "binaries/engine/": "engine/",
+      "../packs/builtin/dnd_5e/": "packs/builtin/dnd_5e/",
+      "../LICENSE": "licenses/LICENSE",
+      "../CONTENT-LICENSE.md": "licenses/CONTENT-LICENSE.md",
+      "../THIRD_PARTY_NOTICES.md": "licenses/THIRD_PARTY_NOTICES.md"
+    },
+    "windows": {
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper",
+        "silent": true
+      }
+    },
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

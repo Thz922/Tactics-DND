@@ -1,6 +1,6 @@
 {
   "kind": "spell",
-  "schemaVersion": 8,
+  "schemaVersion": 9,
   "id": "dnd_5e.spell.radiant_dart",
   "version": 2,
   "ruleset": "2024",

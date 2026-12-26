@@ -25,9 +25,7 @@ export function dealDamageToUnit(
     return { ok: false, reason: `EFFECT_TARGET_NOT_ACTIVE:${params.targetId}` };
   }
   const amount = Math.max(0, params.amount);
-  if (amount === 0) {
-    return { ok: true, state, killed: false };
-  }
+  // 即使结算值为 0（免疫/阈值/零骰等），仍发出 DamageDealt 供 UI 显示与日志记录。
   const hpAfter = Math.max(0, target.hp - amount);
   const status: UnitState['status'] =
     hpAfter > 0 ? 'active' : isCreature(target) ? 'dead' : 'destroyed';
@@ -72,15 +70,10 @@ export function healUnit(
     return { ok: false, reason: `EFFECT_TARGET_NOT_ACTIVE:${params.targetId}` };
   }
   const amount = Math.max(0, params.amount);
-  if (amount === 0) {
-    return { ok: true, state };
-  }
   const max = maxHp(target).final;
   const hpAfter = Math.min(max, target.hp + amount);
-  const healed = hpAfter - target.hp;
-  if (healed <= 0) {
-    return { ok: true, state };
-  }
+  const healed = Math.max(0, hpAfter - target.hp);
+  // 满血/零骰等结算值为 0 时仍发出 HealingDone，供 UI 显示 +0 与日志记录。
   const updated: UnitState = { ...target, hp: hpAfter };
   events.push({
     kind: 'HealingDone',

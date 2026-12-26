@@ -1,9 +1,9 @@
 {
   "packFormat": 1,
-  "schemaVersion": 8,
-  "astVersion": 4,
+  "schemaVersion": 9,
+  "astVersion": 5,
   "id": "dnd_5e",
-  "version": "0.4.0",
+  "version": "0.7.0",
   "name": "D&D 5E 2024 Sample",
   "ruleset": "2024",
   "priority": 0,
@@ -14,7 +14,7 @@
     "attribution": "SRD-derived material: This work includes material from the System Reference Document 5.2.1 (\"SRD 5.2.1\") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode. SRD material has been translated into Chinese and adapted into structured JSON data. Original additions (campaigns, maps, characters, scenarios, and custom spells, items, and effects) are licensed under CC BY-NC-SA 4.0, available at https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode. Placeholder artwork is CC0. This project is unofficial and is not affiliated with or endorsed by Wizards of the Coast LLC."
   },
   "authors": [
-    "Tactics DND sample"
+    "Tactics DND"
   ],
-  "description": "Illustrative subset of the 2024 SRD: sample characters, regular soldiers, items, spells, objects, two maps, two campaigns (Goblin Warren and Muster Field Betrayal), and placeholder assets."
+  "description": "Illustrative subset of the 2024 SRD with sample conditions, dynamic area effects, clouds, expanded spells, characters, monsters, items, maps, and campaigns."
 }

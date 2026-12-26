@@ -1,4 +1,5 @@
 import type { EffectDefinition } from '../../../shared/effect.ts';
+import type { DurationSpec } from '../../../shared/duration.ts';
 import type { JsonValue } from '../../../shared/probe.ts';
 import type { ProbeRegistry } from '../probes/contract.ts';
 
@@ -41,6 +42,8 @@ export interface EffectEvaluationContext<S, E> {
   readonly args: Readonly<Record<string, JsonValue>>;
   readonly variables: Readonly<Record<string, JsonValue>>;
   readonly probes: ProbeRegistry<S, E>;
+  /** 当前施法上下文提供的默认持久时限（如 applyCondition/createAreaEffect 未显式指定）。 */
+  readonly spellDuration?: DurationSpec | null;
 }
 
 export type ValueResult =

@@ -33,11 +33,14 @@
 | 名称 | 接收数值 | 简要职责 |
 |---|---|---|
 | `source` | `{ unitId, x, y } \| null` | 施法者/攻击者/效果来源 |
+| `aim` | `{ method, requested, impact, impactEdge, blockedBy, trajectory } \| null`（可选） | 统一瞄准结果转为棋盘局部像素；`trajectory` 为来源→精确落点的连续动画路径像素点（由引擎 `AimResult.trajectory` 连续坐标转换；近战/远程/射线为直接射线，投掷/寻路按参数输出弧线或平滑曲线；`impactEdge` 时终点为边中点） |
 | `targets` | `{ unitId, x, y }[]` | 目标单位坐标 |
 | `poi` | `{ x, y } \| null` | 区域落点 |
 | `cells` | `{ x, y }[]` | 覆盖格点中心 |
 | `objects` | `{ id, objectId, x, y }[]` | 地图物件坐标 |
 | `orientationDeg` | 数值或 `null`（0=+x，顺时针） | 来源到主目标/POI 的方向 |
+| `layerZ` | 数值（可选） | 动效所在 Z 轴层；`BoardScene` 优先取主目标所在层，其次区域原点/覆盖格/瞄准落点/来源层；播放器据此选用对应楼层 `LayerBucket.vfx`（聚焦时落入聚焦层，省略时回退顶层） |
+| `area` | AreaSnapshot 或 `null`（可选） | 范围法术快照（形状等）；默认范围动画据此识别锥形放射覆盖 |
 | `grid` | `{ width, height, tileFt, cellPx }` | 网格信息 |
 
 `Anchor`（可选 `index`、`offsetX`/`offsetY`，偏移范围 ±2048）：
@@ -47,7 +50,9 @@
 | `at: "caster"` | `source` | 施法者位置 |
 | `at: "target"` | `targets[index]`（默认 0）；空则 `poi → caster` | 单个目标 |
 | `at: "targets"` | 全部 `targets`；空则 `poi → caster` | 多目标 |
-| `at: "poi"` | `poi`；空则 `targets[0] → caster` | 区域落点 |
+| `at: "impact"` | `aim.impact`；空则 `targets[0] → poi → caster` | 修正后的最终落点（含墙边中点） |
+| `at: "requested"` | `aim.requested`；空则 `impact → targets[0] → poi → caster` | 玩家请求的目标点 |
+| `at: "poi"` | `poi`；空则 `targets[0] → caster` | 区域落点（已按修正原点投影） |
 | `at: "cells"` | 全部 `cells` | 覆盖格点 |
 | `at: "cellCenter"` | `cells` 重心；空则 `poi` | 区域中心 |
 | `at: "objects"` | 全部 `objects` | 物件坐标 |
@@ -114,4 +119,8 @@
 | 直接调用 | `BoardScene.playAnimation(id, context, options?)` / `BoardController.playAnimation` | 按 id 与上下文播放 |
 | 未绑定回退 | 默认攻击射线 | UI 内置直线射线（非 JSON） |
 
-默认攻击射线：基准伸展 0.5s + 收回 0.5s（总 1.0s），`resultAt = 0.5`；从 `source` 指向主目标 `targets[0] ?? poi ?? cellCenter ?? source`。伸展段 `p = (2t)²` 由静止匀加速；收回段 `p = (2(1-t))²`，前端固定在目标，尾端从攻击者沿原路收缩至目标。线宽 `16/3px ≈ 5.33px`；颜色取首个 `DamageDealt.damageType`，治疗为 `#8fd08a`，无结果时为 `#9c9890`；命中时播放结果。
+默认攻击模板：`durationMs = 1000`、`resultAt = 0.5`；`area` 非 point 且有 `cells` 时走范围覆盖效果，否则走射线模板。
+- 射线模板：来源→每个目标各一条同款射线同时播放（多目标同时释放，不串行），单目标行为与旧版一致；无目标单位时回退 `targets[0]` 拆成单目标 → `poi` → 覆盖格重心 → `aim.impact` → 来源。射线为来源→目标直接直线，不沿格点轨迹折行；伸展段 `p = (2t)²` 由静止匀加速，尾端固定来源、前端向目标推进；收回段 `p = (2(1-t))²`，前端固定终点、尾端沿原路收缩至终点。线宽 `16/3px ≈ 5.33px`；颜色取首个 `DamageDealt.damageType`，治疗为 `#8fd08a`，无结果时为 `#9c9890`；命中时播放结果；落点无目标或被阻挡时在落点弹出 `MISS`/`BLOCKED`。
+- 范围覆盖模板：覆盖格以 `0.42` 透明度绘制（格宽 `cellPx - 4`），非锥形格点快速显现→`resultAt` 前保持→后半段淡出；锥形范围各格按相对 `poi` 的归一化距离由近及远在 `resultAt` 前完成放射式波前覆盖，随后统一淡出。颜色取首个 `DamageDealt.damageType`/治疗色/中性灰；`resultAt` 触发结果事件。
+
+事件上下文：`AttackAimed.aim` 与 `SpellCast.aims` 直接作为 `BoardScene` 构建 `AnimationContext.aim` 的权威来源；法术同时以修正后的 `areaOrigin`/`areaCells` 投影 `poi`/`cells`。事件动画播放期间棋盘选择高亮（攻击范围/光标）暂时隐藏，结算后按新状态重绘。战争迷雾开启时消费引擎 `fogEvents`：隐藏单位事件不播放；`AttackAimed.resultHidden=true` 表示目标/实际落点被遮蔽，不播放攻击射线与落点弹窗（仅按日志记录“结果未知”）；目标/落点/对象不在实时视野时，伤害、治疗、豁免、状态等结果弹窗不显示。伤害数字与交互/状态/来源名弹窗由 `BoardScene.popupLayer` 置于所有楼层与迷雾遮罩之上。

@@ -1,0 +1,88 @@
+{
+  "kind": "spell",
+  "schemaVersion": 9,
+  "id": "dnd_5e.spell.shatter",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Shatter",
+  "description": "A loud noise erupts from a point within range. Each creature in a 10-foot-radius Sphere makes a Constitution saving throw, taking Thunder damage on a failed save or half as much on a successful one.",
+  "level": 2,
+  "school": "evocation",
+  "castingTime": {
+    "kind": "action",
+    "count": 1
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": {
+      "text": "a chip of mica",
+      "costGp": 0,
+      "consumed": false
+    }
+  },
+  "targeting": {
+    "kind": "area",
+    "area": {
+      "shape": "sphere",
+      "origin": {
+        "kind": "selected",
+        "selected": {
+          "ref": "$args.point"
+        }
+      },
+      "affects": "all",
+      "rangeFt": 60,
+      "radiusFt": 10,
+      "metric": "euclidean"
+    }
+  },
+  "duration": {
+    "kind": "instant"
+  },
+  "concentration": false,
+  "ritual": false,
+  "propagation": {
+    "mode": "ray"
+  },
+  "effects": [
+    {
+      "id": "damage",
+      "actions": [
+        {
+          "op": "forEach",
+          "over": {
+            "ref": "$area.units"
+          },
+          "as": "unit",
+          "max": 64,
+          "actions": [
+            {
+              "op": "damage",
+              "target": {
+                "ref": "$unit"
+              },
+              "parts": [
+                {
+                  "damageType": "thunder",
+                  "amount": {
+                    "base": "3d8",
+                    "scaling": {
+                      "metric": "slotLevel",
+                      "perStep": "1d8"
+                    }
+                  }
+                }
+              ],
+              "resolution": {
+                "kind": "save",
+                "ability": "con",
+                "onSuccess": "half"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

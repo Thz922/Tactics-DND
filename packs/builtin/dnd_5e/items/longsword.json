@@ -1,6 +1,6 @@
 {
   "kind": "item",
-  "schemaVersion": 8,
+  "schemaVersion": 9,
   "id": "dnd_5e.item.longsword",
   "version": 1,
   "ruleset": "2024",

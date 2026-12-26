@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 
 import type { UnitState } from '../../shared/state.ts';
+import { tokenArtTextureKey } from './tokenArt.ts';
 
 /** 中世纪像素色板（与 CSS tokens 保持一致）。 */
 export const PALETTE = {
@@ -237,7 +238,13 @@ export function objectTextureKey(objectId: string): string {
   return 'obj.chest';
 }
 
-export function unitTextureKey(unit: UnitState): string {
+export function unitTextureKey(
+  unit: Pick<UnitState, 'contentId' | 'name' | 'faction'>,
+): string {
+  const tokenArtKey = tokenArtTextureKey(unit.contentId);
+  if (tokenArtKey) {
+    return tokenArtKey;
+  }
   const name = unit.name.toLowerCase();
   if (name.includes('goblin')) {
     return 'unit.goblin';

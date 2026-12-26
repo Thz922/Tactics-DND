@@ -32,6 +32,8 @@ export const RULESET_BUNDLES: Record<'2024', RulesetBundle> = {
           maps: content.maps,
           spells: content.spells,
           effects: content.effects,
+          conditions: content.conditions,
+          areaEffects: content.areaEffects,
           items: content.items,
           characters: content.characters,
         }),

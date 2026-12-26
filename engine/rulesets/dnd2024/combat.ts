@@ -6,6 +6,7 @@ import {
   armorClass,
   attackBonus as deriveAttackBonus,
   damageBonus as deriveDamageBonus,
+  rollBonusEntries,
   weaponAction,
 } from './derive/index.ts';
 
@@ -46,8 +47,8 @@ export function resolveAttack(
   const attackRoll = rollD20(rng);
   let current = attackRoll.rng;
 
-  const bonus = deriveAttackBonus(attacker, action).final;
-  const total = attackRoll.value + bonus;
+  const bonus = deriveAttackBonus(attacker, action);
+  const total = attackRoll.value + bonus.final;
   const critical = attackRoll.value === 20;
   const targetAc = armorClass(target).final;
   const hit = critical || (attackRoll.value !== 1 && total >= targetAc);
@@ -62,6 +63,7 @@ export function resolveAttack(
       ac: targetAc,
       hit,
       critical,
+      bonusBreakdown: rollBonusEntries(bonus),
     },
   ];
 

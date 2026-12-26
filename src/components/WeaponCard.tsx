@@ -32,7 +32,7 @@ export function WeaponCard({ weapon, mode = 'detailed', testId }: Props) {
         <div>
           <dt>范围</dt>
           <dd>
-            {formatRange(weapon)} · {weaponKindLabel(weapon.kind)}
+            {formatRange(weapon)} · {weaponKindLabel(weapon.kind, weapon.method)}
           </dd>
         </div>
       </dl>

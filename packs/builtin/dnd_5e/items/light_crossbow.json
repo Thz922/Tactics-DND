@@ -1,0 +1,51 @@
+{
+  "kind": "item",
+  "schemaVersion": 9,
+  "id": "dnd_5e.item.light_crossbow",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Light Crossbow",
+  "description": "SRD 5.2.1 weapon: Light Crossbow.",
+  "category": "weapon",
+  "rarity": "common",
+  "cost": {
+    "amount": 25,
+    "unit": "gp"
+  },
+  "weight": 5,
+  "tags": [
+    "weapon",
+    "simple",
+    "ranged",
+    "two-handed",
+    "loading"
+  ],
+  "equip": {
+    "slots": [
+      "mainHand",
+      "offHand"
+    ],
+    "hands": 2
+  },
+  "weapon": {
+    "kind": "ranged",
+    "category": "simple",
+    "ability": "dex",
+    "damage": {
+      "dice": "1d8",
+      "type": "piercing"
+    },
+    "rangeFt": 80,
+    "magicBonus": 0,
+    "properties": [
+      "two-handed",
+      "loading"
+    ],
+    "longRangeFt": 320
+  },
+  "armor": null,
+  "shield": null,
+  "modifiers": [],
+  "effects": [],
+  "uses": null
+}

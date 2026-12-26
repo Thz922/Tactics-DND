@@ -183,7 +183,7 @@ function locate(state, unitId) {
     chargeProbes.every((probe) => probe.ownerId.startsWith('npc.cavalry_')),
     'charge probes owned by cavalry',
   );
-  console.log('content/map ok: 48 entities, 4 players, 10 enemies');
+  console.log('content/map ok: 142 entities, 4 players, 10 enemies');
 }
 
 // 2) 10ft 格：距离、移动消耗、合法目标/射程与借机攻击
@@ -234,6 +234,7 @@ function locate(state, unitId) {
   // 60ft 法术射程边界（Kokoro 在 12,11；cavalry_2 移到 6,11 = 6 格无遮挡；infantry_1 移到 12,4 = 7 格）
   const ranged = activate(
     patchUnits(state, {
+      'pc.tairitsu': (unit) => ({ ...unit, position: { x: 10, y: 13 } }),
       'npc.cavalry_2': (unit) => ({ ...unit, position: { x: 6, y: 11 } }),
       'npc.infantry_1': (unit) => ({ ...unit, position: { x: 12, y: 4 } }),
     }),
@@ -250,9 +251,22 @@ function locate(state, unitId) {
     'cantrip rangeCells uses 10ft tile width',
   );
   assert(
-    !dartOption.rangeCells.some((cell) => cell.x === 18 && cell.y === 12) &&
-      !dartOption.rangeCells.some((cell) => cell.x === 18 && cell.y === 11),
-    'ray rangeCells stop at the vertical wall x=15 (rows 10..12)',
+    dartOption.rangeCells.some((cell) => cell.x === 18 && cell.y === 11) &&
+      dartOption.rangeCells.some((cell) => cell.x === 18 && cell.y === 12),
+    'ray ideal rangeCells include cells behind the vertical wall x=15 (rows 10..12)',
+  );
+  const wallBlockedAim = dartOption.aims.find(
+    (aim) => aim.requested.x === 18 && aim.requested.y === 11,
+  );
+  assert(
+    wallBlockedAim &&
+      wallBlockedAim.blockedBy?.kind === 'wall' &&
+      Math.abs(wallBlockedAim.impact.x - 14.5) < 1e-4 &&
+      wallBlockedAim.impact.y === 11 &&
+      wallBlockedAim.impactEdge?.axis === 'vertical' &&
+      wallBlockedAim.impactEdge.x === 15 &&
+      wallBlockedAim.impactEdge.y === 11,
+    'ray aim behind wall corrects impact to last free cell with wall edge',
   );
 
   // 借机攻击触及：Tairitsu(11,11) 对相邻 mover(12,11) 移动离开触发
@@ -284,7 +298,7 @@ function locate(state, unitId) {
     unitId: 'pc.kokoro',
     spellId: 'dnd_5e.spell.radiant_dart',
     sourceId: 'cleric',
-    targets: ['npc.cavalry_2'],
+    aims: [locate(dartState, 'npc.cavalry_2').position],
   });
   assert(dart.accepted, `radiant dart accepted: ${dart.reason}`);
   assert(
@@ -311,7 +325,7 @@ function locate(state, unitId) {
     slotLevel: 1,
     slotPoolId: 'class.cleric',
     sourceId: 'cleric',
-    targets: ['pc.tairitsu'],
+    aims: [locate(healState, 'pc.tairitsu').position],
   });
   assert(heal.accepted, `healing word accepted: ${heal.reason}`);
   const healed = heal.events.find(
@@ -339,7 +353,11 @@ function locate(state, unitId) {
     slotLevel: 1,
     slotPoolId: 'class.sorcerer',
     sourceId: 'sorcerer',
-    targets: ['npc.infantry_1', 'npc.infantry_2', 'npc.infantry_3'],
+    aims: [
+      locate(missileState, 'npc.infantry_1').position,
+      locate(missileState, 'npc.infantry_2').position,
+      locate(missileState, 'npc.infantry_3').position,
+    ],
   });
   assert(missile.accepted, `magic missile accepted: ${missile.reason}`);
   const missileCast = missile.events.find((event) => event.kind === 'SpellCast');
@@ -363,6 +381,7 @@ function locate(state, unitId) {
   // Scorching Cone：Milk.D 选 POI + aimed 锥形，灼烧锥内两名步兵
   const coneState = activate(
     patchUnits(fresh(6), {
+      'pc.kokoro': (unit) => ({ ...unit, position: { x: 10, y: 11 } }),
       'npc.infantry_1': (unit) => ({ ...unit, position: { x: 13, y: 9 } }),
       'npc.infantry_2': (unit) => ({ ...unit, position: { x: 14, y: 9 } }),
     }),
@@ -445,20 +464,42 @@ function locate(state, unitId) {
   );
   assert(
     rayDart.rangeCells.some((cell) => cell.x === 12 && cell.y === 8) &&
-      !rayDart.rangeCells.some((cell) => cell.x === 12 && cell.y === 7) &&
-      !rayDart.rangeCells.some((cell) => cell.x === 12 && cell.y === 6),
-    'ray rangeCells stop at wall and exclude its shadow',
+      rayDart.rangeCells.some((cell) => cell.x === 12 && cell.y === 7) &&
+      rayDart.rangeCells.some((cell) => cell.x === 12 && cell.y === 6),
+    'ray ideal rangeCells include wall shadow cells',
+  );
+  const blockedAim = rayDart.aims.find(
+    (aim) => aim.requested.x === 12 && aim.requested.y === 7,
+  );
+  assert(
+    blockedAim &&
+      blockedAim.blockedBy?.kind === 'unit' &&
+      blockedAim.blockedBy.unitId === 'npc.infantry_1' &&
+      blockedAim.impact.x === 12 &&
+      Math.abs(blockedAim.impact.y - 8.5) < 1e-4 &&
+      blockedAim.impactEdge === null,
+    'ray aim toward wall-shadow target stops at the first blocking creature in front',
   );
   const blockedDart = engine.applyCommand(rayState, {
     kind: 'CastSpell',
     unitId: 'pc.kokoro',
     spellId: 'dnd_5e.spell.radiant_dart',
     sourceId: 'cleric',
-    targets: ['npc.cavalry_2'],
+    aims: [locate(rayState, 'npc.cavalry_2').position],
   });
   assert(
-    !blockedDart.accepted && blockedDart.reason === 'LINE_OF_EFFECT_BLOCKED',
-    `ray cast behind wall rejected with LINE_OF_EFFECT_BLOCKED: ${blockedDart.reason}`,
+    blockedDart.accepted,
+    `ray cast behind wall accepted with corrected impact: ${blockedDart.reason}`,
+  );
+  const blockedDartCast = blockedDart.events.find((event) => event.kind === 'SpellCast');
+  assert(
+    blockedDartCast &&
+      blockedDartCast.aims[0]?.blockedBy?.kind === 'unit' &&
+      blockedDartCast.aims[0]?.impact.x === 12 &&
+      Math.abs(blockedDartCast.aims[0]?.impact.y - 8.5) < 1e-4 &&
+      blockedDartCast.targets.includes('npc.infantry_1') &&
+      !blockedDartCast.targets.includes('npc.cavalry_2'),
+    'ray behind wall lands on last free cell and can hit a creature there',
   );
 
   // ray 区域落点：锥形 POI 在墙后被拒；墙前 POI 合法；区域内部不再逐格裁切
@@ -475,8 +516,18 @@ function locate(state, unitId) {
   assert(
     coneRay &&
       coneRay.areaOrigins.some((cell) => cell.x === 12 && cell.y === 8) &&
-      !coneRay.areaOrigins.some((cell) => cell.x === 12 && cell.y === 7),
-    'ray area origins are blocked by the wall',
+      coneRay.areaOrigins.some((cell) => cell.x === 12 && cell.y === 7),
+    'ray area ideal origins include cells behind the wall',
+  );
+  const coneBlockedAim = coneRay?.aims.find(
+    (aim) => aim.requested.x === 12 && aim.requested.y === 7,
+  );
+  assert(
+    coneBlockedAim &&
+      coneBlockedAim.blockedBy?.kind === 'wall' &&
+      coneBlockedAim.impact.x === 12 &&
+      Math.abs(coneBlockedAim.impact.y - 7.5) < 1e-4,
+    'ray area aim behind wall corrects origin to last free cell',
   );
   const blockedCone = engine.applyCommand(coneRayState, {
     kind: 'CastSpell',
@@ -487,9 +538,17 @@ function locate(state, unitId) {
     sourceId: 'sorcerer',
     areaAim: { origin: { x: 12, y: 7 }, axisDeg: 0 },
   });
+  assert(blockedCone.accepted, `cone POI behind wall accepted with corrected origin: ${blockedCone.reason}`);
+  const blockedConeCast = blockedCone.events.find((event) => event.kind === 'SpellCast');
   assert(
-    !blockedCone.accepted && blockedCone.reason === 'LINE_OF_EFFECT_BLOCKED',
-    `cone POI behind wall rejected: ${blockedCone.reason}`,
+    blockedConeCast &&
+      blockedConeCast.areaOrigin?.x === 12 &&
+      Math.abs((blockedConeCast.areaOrigin?.y ?? 0) - 7.5) < 1e-4 &&
+      blockedConeCast.aims[0]?.blockedBy?.kind === 'wall' &&
+      blockedCone.events.some(
+        (event) => event.kind === 'SavingThrowRolled' && event.targetId === 'npc.infantry_1',
+      ),
+    'blocked cone resolves at corrected origin and affects the creature there',
   );
   const coneThroughWall = engine.applyCommand(coneRayState, {
     kind: 'CastSpell',
@@ -526,8 +585,18 @@ function locate(state, unitId) {
     cureBlocked &&
       !cureBlocked.targets.includes('pc.tairitsu') &&
       cureBlocked.rangeCells.some((cell) => cell.x === 12 && cell.y === 9) &&
-      !cureBlocked.rangeCells.some((cell) => cell.x === 12 && cell.y === 7),
-    'path spell cannot reach adjacent target across a wall',
+      cureBlocked.rangeCells.some((cell) => cell.x === 12 && cell.y === 7),
+    'path spell ideal range includes adjacent target across wall but target is not hittable',
+  );
+  const blockedCureAim = cureBlocked?.aims.find(
+    (aim) => aim.requested.x === 12 && aim.requested.y === 7,
+  );
+  assert(
+    blockedCureAim &&
+      blockedCureAim.blockedBy?.kind === 'path' &&
+      blockedCureAim.impact.x === 12 &&
+      Math.abs(blockedCureAim.impact.y - 7.5) < 1e-3,
+    'path aim across wall corrects to nearest reachable non-origin cell',
   );
   const blockedCure = engine.applyCommand(pathBlockedState, {
     kind: 'CastSpell',
@@ -536,11 +605,24 @@ function locate(state, unitId) {
     slotLevel: 1,
     slotPoolId: 'class.cleric',
     sourceId: 'cleric',
-    targets: ['pc.tairitsu'],
+    aims: [locate(pathBlockedState, 'pc.tairitsu').position],
   });
   assert(
-    !blockedCure.accepted && blockedCure.reason === 'OUT_OF_RANGE',
-    `path cast across wall rejected as out of path range: ${blockedCure.reason}`,
+    blockedCure.accepted,
+    `path cast across wall accepted with corrected impact: ${blockedCure.reason}`,
+  );
+  const blockedCureCast = blockedCure.events.find((event) => event.kind === 'SpellCast');
+  assert(
+    blockedCureCast &&
+      blockedCureCast.aims[0]?.blockedBy?.kind === 'path' &&
+      blockedCureCast.aims[0]?.impact.x === 12 &&
+      Math.abs(blockedCureCast.aims[0]?.impact.y - 7.5) < 1e-3 &&
+      blockedCureCast.targets.includes('pc.kokoro') &&
+      !blockedCureCast.targets.includes('pc.tairitsu') &&
+      !blockedCure.events.some(
+        (event) => event.kind === 'HealingDone' && event.targetId === 'pc.tairitsu',
+      ),
+    'path cast across wall lands on nearest reachable boundary in caster cell (self target; full HP no heal)',
   );
   const pathClearState = activate(
     patchUnits(fresh(24), {
@@ -628,7 +710,7 @@ function locate(state, unitId) {
     slotLevel: 1,
     slotPoolId: 'class.sorcerer',
     sourceId: 'sorcerer',
-    targets: ['npc.cavalry_2'],
+    aims: [locate(missileWallState, 'npc.cavalry_2').position],
   });
   assert(
     missileThroughWall.accepted,
@@ -638,10 +720,13 @@ function locate(state, unitId) {
   // 墙高阈值：ignoreWallsBelowFt 只忽略严格低于阈值的墙
   const raySpell = content.spells.get('dnd_5e.spell.radiant_dart');
   assert(raySpell, 'radiant dart definition exists');
+  const rayWallState = patchUnits(rayState, {
+    'npc.infantry_1': (unit) => ({ ...unit, position: { x: 14, y: 8 } }),
+  });
   const ignoredFiveFtWall = resolveSpellTargeting(
-    rayState,
+    rayWallState,
     { ...raySpell, propagation: { mode: 'ray', ignoreWallsBelowFt: 10 } },
-    { casterId: 'pc.kokoro', targets: ['npc.cavalry_2'], sourceId: 'cleric' },
+    { casterId: 'pc.kokoro', aims: [locate(rayState, 'npc.cavalry_2').position], sourceId: 'cleric' },
     { maps: content.maps },
   );
   assert(
@@ -649,14 +734,18 @@ function locate(state, unitId) {
     `ignoreWallsBelowFt=10 passes 5ft wall: ${ignoredFiveFtWall.reason}`,
   );
   const equalHeightWall = resolveSpellTargeting(
-    rayState,
+    rayWallState,
     { ...raySpell, propagation: { mode: 'ray', ignoreWallsBelowFt: 5 } },
-    { casterId: 'pc.kokoro', targets: ['npc.cavalry_2'], sourceId: 'cleric' },
+    { casterId: 'pc.kokoro', aims: [locate(rayState, 'npc.cavalry_2').position], sourceId: 'cleric' },
     { maps: content.maps },
   );
   assert(
-    !equalHeightWall.ok && equalHeightWall.reason === 'LINE_OF_EFFECT_BLOCKED',
-    'wall height equal to ignoreWallsBelowFt threshold still blocks',
+    equalHeightWall.ok &&
+      equalHeightWall.targeting.aims[0]?.blockedBy?.kind === 'wall' &&
+      equalHeightWall.targeting.aims[0]?.impact.x === 12 &&
+      Math.abs(equalHeightWall.targeting.aims[0]?.impact.y - 7.5) < 1e-4 &&
+      !equalHeightWall.targeting.targets.includes('npc.cavalry_2'),
+    `wall height equal to threshold blocks: ${JSON.stringify({ok:equalHeightWall.ok, aim:equalHeightWall.ok?equalHeightWall.targeting.aims[0]:equalHeightWall.reason, targets:equalHeightWall.ok?equalHeightWall.targeting.targets:null})}`,
   );
   const ignoredRange = spellRangeCells(
     rayState,
@@ -711,7 +800,7 @@ function locate(state, unitId) {
     const attack = engine.applyCommand(state, {
       kind: 'Attack',
       unitId: 'npc.cavalry_1',
-      targetId: 'pc.tairitsu',
+      target: locate(state, 'pc.tairitsu').position,
       actionId: 'action.dnd_5e.item.cavalry_lance',
     });
     if (!attack.accepted) {
@@ -932,7 +1021,7 @@ function locate(state, unitId) {
     const attack = engine.applyCommand(state, {
       kind: 'Attack',
       unitId: 'pc.tairitsu',
-      targetId: 'npc.infantry_1',
+      target: locate(state, 'npc.infantry_1').position,
       actionId: 'action.dnd_5e.item.training_greatsword',
     });
     if (!attack.accepted) {

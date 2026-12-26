@@ -2,6 +2,8 @@ import type {
   AnimationAnchor,
   AnimationEasing,
 } from '../../shared/animation.ts';
+import type { AimBlocker, AimEdge, AimMethod } from '../../shared/aim.ts';
+import type { AreaSnapshot } from '../../shared/area.ts';
 
 /** 棋盘局部像素坐标（与 BoardScene.localCenter 一致）。 */
 export interface AnimationPoint {
@@ -18,6 +20,18 @@ export interface AnimationObjectPoint extends AnimationPoint {
   objectId: string;
 }
 
+export interface AnimationAimContext {
+  method: AimMethod;
+  /** 请求落点（像素） */
+  requested: AnimationPoint;
+  /** 修正后的最终落点（像素；边阻挡时为边中点） */
+  impact: AnimationPoint;
+  impactEdge: AimEdge | null;
+  blockedBy: AimBlocker | null;
+  /** 从来源到最终落点的动画路径像素点：直线方式直接连接来源与 impact，寻路/投掷为平滑曲线 */
+  trajectory: AnimationPoint[];
+}
+
 /**
  * 战斗动画统一上下文。坐标为棋盘局部像素；后续移动、tile 交互、场地效果
  * 可直接构造同一结构调用 playAnimation。
@@ -25,6 +39,8 @@ export interface AnimationObjectPoint extends AnimationPoint {
 export interface AnimationContext {
   /** 施法者 / 攻击者 / 效果持有来源。 */
   source: AnimationUnitPoint | null;
+  /** 统一瞄准解析结果（攻击/法术事件携带；无瞄准的旧动画可为 null/省略）。 */
+  aim?: AnimationAimContext | null;
   /** 受击对象 / 目标单位（可多个）。 */
   targets: AnimationUnitPoint[];
   /** 区域落点 POI（区域法术原点；无区域法术时为 null）。 */
@@ -35,6 +51,10 @@ export interface AnimationContext {
   objects: AnimationObjectPoint[];
   /** 来源到主目标/POI 的朝向（度；0=+x 向右，顺时针；无目标时为 null）。 */
   orientationDeg: number | null;
+  /** 动效所在 Z 轴层；渲染时据此选择对应楼层的 vfx 容器（未提供时使用顶层/聚焦层）。 */
+  layerZ?: number;
+  /** 区域快照（范围法术施放；默认范围动画据此判定形状与锥形放射覆盖）。 */
+  area?: AreaSnapshot | null;
   grid: {
     width: number;
     height: number;
@@ -110,6 +130,21 @@ export function resolveAnchorPoints(
               ? [caster]
               : [];
       break;
+    case 'impact': {
+      const picked = context.aim?.impact ?? targets[0] ?? context.poi ?? caster;
+      points = picked ? [{ x: picked.x, y: picked.y }] : [];
+      break;
+    }
+    case 'requested': {
+      const picked =
+        context.aim?.requested ??
+        context.aim?.impact ??
+        targets[0] ??
+        context.poi ??
+        caster;
+      points = picked ? [{ x: picked.x, y: picked.y }] : [];
+      break;
+    }
     case 'poi': {
       const picked = context.poi ?? targets[0] ?? caster;
       points = picked ? [{ x: picked.x, y: picked.y }] : [];
@@ -187,6 +222,120 @@ export function quadraticCurvePoint(
     x: u * u * from.x + 2 * u * t * cx + t * t * to.x,
     y: u * u * from.y + 2 * u * t * cy + t * t * to.y,
   };
+}
+
+/** 去除连续重复点，保留路径端点。 */
+function dedupePathPoints(points: readonly AnimationPoint[]): AnimationPoint[] {
+  const result: AnimationPoint[] = [];
+  for (const point of points) {
+    const last = result[result.length - 1];
+    if (!last || Math.hypot(point.x - last.x, point.y - last.y) > 1e-6) {
+      result.push({ x: point.x, y: point.y });
+    }
+  }
+  return result;
+}
+
+/**
+ * 均匀 Catmull-Rom 平滑路径：经过全部控制点，每段插入 segmentsPerSpan 个采样点。
+ * 用于寻路/投掷动画，避免严格沿格点中心连线产生硬折角。
+ */
+export function smoothPolyline(
+  points: readonly AnimationPoint[],
+  segmentsPerSpan = 8,
+): AnimationPoint[] {
+  const control = dedupePathPoints(points);
+  if (control.length <= 2) {
+    return control;
+  }
+  const segments = Math.max(2, Math.floor(segmentsPerSpan));
+  const result: AnimationPoint[] = [];
+  for (let i = 0; i < control.length - 1; i += 1) {
+    const p0 = control[Math.max(0, i - 1)]!;
+    const p1 = control[i]!;
+    const p2 = control[i + 1]!;
+    const p3 = control[Math.min(control.length - 1, i + 2)]!;
+    for (let step = 0; step <= segments; step += 1) {
+      if (i > 0 && step === 0) {
+        continue;
+      }
+      const t = step / segments;
+      const t2 = t * t;
+      const t3 = t2 * t;
+      result.push({
+        x:
+          0.5 *
+          (2 * p1.x +
+            (-p0.x + p2.x) * t +
+            (2 * p0.x - 5 * p1.x + 4 * p2.x - p3.x) * t2 +
+            (-p0.x + 3 * p1.x - 3 * p2.x + p3.x) * t3),
+        y:
+          0.5 *
+          (2 * p1.y +
+            (-p0.y + p2.y) * t +
+            (2 * p0.y - 5 * p1.y + 4 * p2.y - p3.y) * t2 +
+            (-p0.y + 3 * p1.y - 3 * p2.y + p3.y) * t3),
+      });
+    }
+  }
+  const last = control[control.length - 1]!;
+  result[result.length - 1] = { x: last.x, y: last.y };
+  return result;
+}
+
+/** 沿折线按归一化弧长位置采样（0=起点，1=终点）。 */
+export function polylinePointAt(
+  points: readonly AnimationPoint[],
+  progress: number,
+): AnimationPoint | null {
+  if (points.length === 0) {
+    return null;
+  }
+  const first = points[0];
+  if (!first) {
+    return null;
+  }
+  const t = Math.min(1, Math.max(0, progress));
+  if (points.length === 1 || t <= 0) {
+    return { x: first.x, y: first.y };
+  }
+  const last = points[points.length - 1];
+  if (!last) {
+    return { x: first.x, y: first.y };
+  }
+  if (t >= 1) {
+    return { x: last.x, y: last.y };
+  }
+  let total = 0;
+  const lengths: number[] = [];
+  for (let i = 1; i < points.length; i += 1) {
+    const a = points[i - 1];
+    const b = points[i];
+    const length = a && b ? Math.hypot(b.x - a.x, b.y - a.y) : 0;
+    lengths.push(length);
+    total += length;
+  }
+  if (total <= 0) {
+    return { x: last.x, y: last.y };
+  }
+  let remaining = total * t;
+  for (let i = 1; i < points.length; i += 1) {
+    const length = lengths[i - 1] ?? 0;
+    const a = points[i - 1];
+    const b = points[i];
+    if (!a || !b) {
+      continue;
+    }
+    if (remaining <= length || i === points.length - 1) {
+      const ratio = length > 0 ? Math.min(1, remaining / length) : 1;
+      return {
+        x: a.x + (b.x - a.x) * ratio,
+        y: a.y + (b.y - a.y) * ratio,
+      };
+    }
+    remaining -= length;
+  }
+  return { x: last.x, y: last.y };
 }
 
 /** 归一化进度经缓动后采样弹道位置。 */

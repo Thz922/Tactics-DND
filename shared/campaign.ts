@@ -1,16 +1,22 @@
 import { z } from 'zod';
 
 /**
- * Campaign 内容 schemaVersion 8。
+ * Campaign 内容 schemaVersion 9。
  * campaign 描述一局遭遇：描述、地图、玩家角色、敌人与依赖/下载项。
  */
 
 export const CampaignSpawnSchema = z.union([
-  z.object({ spawnRef: z.string().min(1) }).strict(),
+  z
+    .object({
+      spawnRef: z.string().min(1),
+      z: z.number().int().positive().optional(),
+    })
+    .strict(),
   z
     .object({
       x: z.number().int().nonnegative(),
       y: z.number().int().nonnegative(),
+      z: z.number().int().positive().optional(),
     })
     .strict(),
 ]);
@@ -91,12 +97,13 @@ export type CampaignRequirements = z.infer<typeof CampaignRequirementsSchema>;
 export const CampaignDefinitionSchema = z
   .object({
     kind: z.literal('campaign'),
-    schemaVersion: z.literal(8),
+    schemaVersion: z.literal(9),
     id: z.string().min(1),
     version: z.number().int().positive(),
     ruleset: z.enum(['2014', '2024']).optional(),
     name: z.string().min(1),
     description: z.string().optional(),
+    author: z.string().min(1).optional(),
     map: CampaignMapRefSchema,
     players: z.array(CampaignPlayerSchema).min(1).max(8),
     enemies: z.array(CampaignEnemySchema).min(1).max(64),

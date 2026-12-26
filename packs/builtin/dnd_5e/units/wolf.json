@@ -1,0 +1,74 @@
+{
+  "kind": "unit",
+  "schemaVersion": 9,
+  "id": "dnd_5e.unit.wolf",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Wolf",
+  "description": "SRD 5.2.1 base stat block for Wolf (fields representable by the current unit schema; unsupported traits and special actions are omitted).",
+  "size": "medium",
+  "creatureType": "beast",
+  "tags": [],
+  "abilities": {
+    "str": 14,
+    "dex": 15,
+    "con": 12,
+    "int": 3,
+    "wis": 12,
+    "cha": 6
+  },
+  "challenge": {
+    "rating": 0.25,
+    "xp": 50
+  },
+  "proficiencyOverride": null,
+  "baseMaxHp": 11,
+  "defenses": {
+    "naturalAc": 12,
+    "resistances": [],
+    "immunities": [],
+    "vulnerabilities": [],
+    "damageThreshold": null
+  },
+  "speed": {
+    "walk": 40,
+    "fly": 0,
+    "swim": 0,
+    "climb": 0,
+    "burrow": 0,
+    "hover": false
+  },
+  "senses": [
+    {
+      "kind": "darkvision",
+      "rangeFt": 60
+    }
+  ],
+  "languages": [],
+  "saveProficiencies": [],
+  "skillProficiencies": [
+    {
+      "skill": "perception",
+      "proficient": true,
+      "expertise": true
+    },
+    {
+      "skill": "stealth",
+      "proficient": true,
+      "expertise": false
+    }
+  ],
+  "armorProficiencies": [],
+  "weaponProficiencies": [
+    "simple",
+    "martial"
+  ],
+  "equipment": [
+    {
+      "slot": "mainHand",
+      "itemId": "dnd_5e.item.wolf_bite"
+    }
+  ],
+  "actions": [],
+  "spellcasting": null
+}

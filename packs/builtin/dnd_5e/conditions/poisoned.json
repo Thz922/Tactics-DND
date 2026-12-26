@@ -1,0 +1,28 @@
+{
+  "kind": "condition",
+  "schemaVersion": 9,
+  "id": "dnd_5e.condition.poisoned",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Poisoned",
+  "description": "A sample poisoned condition for status/Probe tests; advantage/disadvantage details are not modelled yet.",
+  "levels": [
+    {
+      "level": 1,
+      "name": "Poisoned",
+      "description": "Poisoned by a toxic effect.",
+      "modifiers": [],
+      "rules": []
+    }
+  ],
+  "stacking": {
+    "mode": "replace"
+  },
+  "defaultDuration": {
+    "kind": "untilDispelled"
+  },
+  "presentation": {
+    "color": "#5b8c3e",
+    "icon": "dnd_5e:condition.poisoned"
+  }
+}

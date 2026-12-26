@@ -79,6 +79,8 @@ function buildWeaponProfile(
     extraDamageBonus: 0,
     rangeFt: weapon.rangeFt,
     kind: weapon.kind,
+    method: weapon.kind,
+    ...(weapon.parameters ? { parameters: structuredClone(weapon.parameters) } : {}),
   };
 }
 
@@ -137,6 +139,19 @@ function resolveEquipment(
         attack: weapon,
         uses: null,
       });
+      if (item.weapon?.thrown) {
+        actions.push({
+          id: `action.${item.id}.thrown`,
+          name: `${item.name} (Thrown)`,
+          kind: 'weapon',
+          attack: {
+            ...weapon,
+            method: 'thrown',
+            rangeFt: item.weapon.thrown.normalFt,
+          },
+          uses: null,
+        });
+      }
     }
   }
   return { equipment, actions, equipmentSlots };

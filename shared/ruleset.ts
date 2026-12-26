@@ -11,7 +11,8 @@ import type { Ruleset } from './state.ts';
  */
 
 export const RULESET: Ruleset = '2024';
-export const RULES_VERSION = 12;
+/** 规则版本；当前一切均未正式发布，保持 0。 */
+export const RULES_VERSION = 0;
 export const SCENARIO_ID = 'demo.duel';
 export const SCENARIO_VERSION = 4;
 export const DEFAULT_CAMPAIGN_ID = 'dnd_5e.campaign.goblin_warren';

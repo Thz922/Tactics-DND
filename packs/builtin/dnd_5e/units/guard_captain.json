@@ -1,0 +1,75 @@
+{
+  "kind": "unit",
+  "schemaVersion": 9,
+  "id": "dnd_5e.unit.guard_captain",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Guard Captain",
+  "description": "SRD 5.2.1 base stat block for Guard Captain (fields representable by the current unit schema; unsupported traits and special actions are omitted).",
+  "size": "medium",
+  "creatureType": "humanoid",
+  "tags": [],
+  "abilities": {
+    "str": 18,
+    "dex": 14,
+    "con": 16,
+    "int": 12,
+    "wis": 14,
+    "cha": 13
+  },
+  "challenge": {
+    "rating": 4,
+    "xp": 1100
+  },
+  "proficiencyOverride": null,
+  "baseMaxHp": 75,
+  "defenses": {
+    "naturalAc": 18,
+    "resistances": [],
+    "immunities": [],
+    "vulnerabilities": [],
+    "damageThreshold": null
+  },
+  "speed": {
+    "walk": 30,
+    "fly": 0,
+    "swim": 0,
+    "climb": 0,
+    "burrow": 0,
+    "hover": false
+  },
+  "senses": [],
+  "languages": [
+    "common"
+  ],
+  "saveProficiencies": [],
+  "skillProficiencies": [
+    {
+      "skill": "athletics",
+      "proficient": true,
+      "expertise": false
+    },
+    {
+      "skill": "perception",
+      "proficient": true,
+      "expertise": false
+    }
+  ],
+  "armorProficiencies": [],
+  "weaponProficiencies": [
+    "simple",
+    "martial"
+  ],
+  "equipment": [
+    {
+      "slot": "mainHand",
+      "itemId": "dnd_5e.item.guard_captain_javelin"
+    },
+    {
+      "slot": "offHand",
+      "itemId": "dnd_5e.item.guard_captain_longsword"
+    }
+  ],
+  "actions": [],
+  "spellcasting": null
+}

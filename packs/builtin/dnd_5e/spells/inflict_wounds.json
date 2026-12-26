@@ -1,0 +1,62 @@
+{
+  "kind": "spell",
+  "schemaVersion": 9,
+  "id": "dnd_5e.spell.inflict_wounds",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Inflict Wounds",
+  "description": "A creature you touch makes a Constitution saving throw, taking Necrotic damage on a failed save or half as much on a successful one.",
+  "level": 1,
+  "school": "necromancy",
+  "castingTime": {
+    "kind": "action",
+    "count": 1
+  },
+  "components": {
+    "verbal": true,
+    "somatic": true,
+    "material": null
+  },
+  "targeting": {
+    "kind": "unit",
+    "rangeFt": 5
+  },
+  "duration": {
+    "kind": "instant"
+  },
+  "concentration": false,
+  "ritual": false,
+  "propagation": {
+    "mode": "path"
+  },
+  "effects": [
+    {
+      "id": "damage",
+      "actions": [
+        {
+          "op": "damage",
+          "target": {
+            "ref": "$target"
+          },
+          "parts": [
+            {
+              "damageType": "necrotic",
+              "amount": {
+                "base": "2d10",
+                "scaling": {
+                  "metric": "slotLevel",
+                  "perStep": "1d10"
+                }
+              }
+            }
+          ],
+          "resolution": {
+            "kind": "save",
+            "ability": "con",
+            "onSuccess": "half"
+          }
+        }
+      ]
+    }
+  ]
+}

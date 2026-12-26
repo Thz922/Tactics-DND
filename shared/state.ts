@@ -1,8 +1,16 @@
 import { z } from 'zod';
 
-import { AreaSnapshotSchema } from './area.ts';
+import { AimOptionSchema, AimParametersSchema, AimResultSchema } from './aim.ts';
+import { AreaSnapshotSchema, CellSchema } from './area.ts';
+import { RuntimeDurationSchema } from './duration.ts';
+import { FogMemorySchema } from './fog.ts';
+import { ModifierSchema, type Modifier } from './modifier.ts';
+import { AimPointSchema } from './point.ts';
 import { MapStateSchema } from './map.ts';
 import { ProbeRuntimeSchema } from './probe.ts';
+
+export { ModifierSchema };
+export type { Modifier };
 
 /**
  * 运行时状态与命令的 zod schema。
@@ -24,10 +32,7 @@ export const RngStateSchema = z.object({
   counter: z.number().int().nonnegative(),
 });
 
-export const PositionSchema = z.object({
-  x: z.number().int().nonnegative(),
-  y: z.number().int().nonnegative(),
-});
+export const PositionSchema = CellSchema;
 export type Position = z.infer<typeof PositionSchema>;
 
 export const AbilityKeySchema = z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']);
@@ -105,34 +110,6 @@ export const DefenseSchema = z.object({
 });
 export type Defense = z.infer<typeof DefenseSchema>;
 
-export const ModifierSchema = z.object({
-  id: z.string().min(1),
-  target: z.enum([
-    'ac',
-    'attack',
-    'damage',
-    'save',
-    'check',
-    'speed',
-    'maxHp',
-    'initiative',
-    'spellSaveDc',
-  ]),
-  value: z.number().int(),
-  op: z.enum(['add', 'set', 'min', 'max', 'multiply']),
-  bonusType: z.enum([
-    'untyped',
-    'armor',
-    'shield',
-    'natural',
-    'deflection',
-    'circumstance',
-    'morale',
-  ]),
-  appliesTo: z.string().nullable(),
-});
-export type Modifier = z.infer<typeof ModifierSchema>;
-
 export const EffectInstanceSchema = z.object({
   id: z.string().min(1),
   effectId: z.string().min(1),
@@ -145,7 +122,9 @@ export const ConditionInstanceSchema = z.object({
   id: z.string().min(1),
   conditionId: z.string().min(1),
   sourceId: z.string().nullable(),
+  level: z.number().int().min(1).max(16).default(1),
   modifiers: z.array(ModifierSchema),
+  duration: RuntimeDurationSchema.default({ kind: 'permanent', remaining: null }),
 });
 export type ConditionInstance = z.infer<typeof ConditionInstanceSchema>;
 
@@ -171,6 +150,10 @@ export const WeaponProfileSchema = z.object({
   extraDamageBonus: z.number().int(),
   rangeFt: z.number().int().positive(),
   kind: z.enum(['melee', 'ranged']),
+  /** 攻击轨迹方式；缺省回退 kind（旧状态/测试兼容）。投掷动作由 weapon.thrown 派生为 thrown。 */
+  method: z.enum(['melee', 'ranged', 'thrown']).optional(),
+  /** 可选攻击轨迹参数（弧高/寻路形状）。 */
+  parameters: AimParametersSchema.optional(),
 });
 export type WeaponProfile = z.infer<typeof WeaponProfileSchema>;
 
@@ -412,6 +395,8 @@ export const DerivedWeaponSchema = z
     name: z.string().min(1),
     itemId: z.string().min(1).nullable(),
     kind: z.enum(['melee', 'ranged']),
+    method: z.enum(['melee', 'ranged', 'thrown']).optional(),
+    parameters: AimParametersSchema.optional(),
     attackBonus: DerivedValueSchema,
     damage: DerivedWeaponDamageSchema,
     rangeFt: z.number().int().positive(),
@@ -449,6 +434,23 @@ export const DerivedEquipmentSchema = z
   .strict();
 export type DerivedEquipment = z.infer<typeof DerivedEquipmentSchema>;
 
+export const DerivedConditionSchema = z
+  .object({
+    instanceId: z.string().min(1),
+    conditionId: z.string().min(1),
+    name: z.string().min(1),
+    level: z.number().int().min(1).max(16),
+    maxLevel: z.number().int().min(1).max(16),
+    levelName: z.string().nullable(),
+    description: z.string().nullable(),
+    modifiers: z.array(ModifierSchema),
+    duration: RuntimeDurationSchema,
+    color: z.string().nullable(),
+    icon: z.string().nullable(),
+  })
+  .strict();
+export type DerivedCondition = z.infer<typeof DerivedConditionSchema>;
+
 export const DerivedSheetSchema = z.object({
   unitId: z.string().min(1),
   ac: DerivedValueSchema,
@@ -464,6 +466,7 @@ export const DerivedSheetSchema = z.object({
   equipment: z.array(DerivedEquipmentSchema),
   weapons: z.array(DerivedWeaponSchema),
   backpack: z.array(DerivedBackpackEntrySchema),
+  conditions: z.array(DerivedConditionSchema).default([]),
 });
 export type DerivedSheet = z.infer<typeof DerivedSheetSchema>;
 
@@ -499,11 +502,13 @@ export const PendingFrameSchema = z.object({
 export type PendingFrame = z.infer<typeof PendingFrameSchema>;
 
 export const GameStateSchema = z.object({
-  schemaVersion: z.literal(8),
+  schemaVersion: z.literal(12),
   ruleset: RulesetSchema,
   seed: z.number().int(),
   rng: RngStateSchema,
   effectSeq: z.number().int().nonnegative(),
+  conditionSeq: z.number().int().nonnegative().default(0),
+  areaSeq: z.number().int().nonnegative().default(0),
   phase: BattlePhaseSchema,
   outcome: BattleOutcomeSchema.nullable(),
   round: z.number().int().positive(),
@@ -515,6 +520,8 @@ export const GameStateSchema = z.object({
   map: MapStateSchema,
   units: z.array(UnitStateSchema),
   pending: z.array(PendingFrameSchema),
+  /** 共享队伍迷雾记忆；视图投影由规则集 FogView 提供。 */
+  fog: FogMemorySchema,
 });
 export type GameState = z.infer<typeof GameStateSchema>;
 
@@ -544,16 +551,19 @@ export const SpellOptionDurationSchema = z
 
 export const SpellOptionAreaSchema = z
   .object({
-    shape: z.enum(['point', 'sphere', 'cube', 'cone']),
+    shape: z.enum(['point', 'sphere', 'cube', 'cone', 'line', 'cylinder', 'emanation']),
     radiusFt: z.number().int().positive().nullable(),
     sizeFt: z.number().int().positive().nullable(),
     lengthFt: z.number().int().positive().nullable(),
+    widthFt: z.number().int().positive().nullable().optional(),
+    heightFt: z.number().int().positive().nullable().optional(),
     affects: z.enum(['all', 'allies', 'enemies']),
-    originKind: z.enum(['unit', 'cell', 'selected']),
+    originKind: z.enum(['self', 'unit', 'cell', 'selected']),
     direction: z.enum(['N', 'E', 'S', 'W']).nullable(),
     directionMode: z.enum(['fixed', 'aimed']).nullable(),
     axisDeg: z.number().int().min(0).max(359).nullable(),
     axisMode: z.enum(['fixed', 'aimed', 'towardTarget']).nullable(),
+    elevationDeg: z.number().int().min(-89).max(89).nullable(),
     spreadDeg: z.number().int().min(1).max(180).nullable(),
     includeOrigin: z.boolean(),
     metric: z.enum(['euclidean', 'chebyshev']).nullable(),
@@ -614,6 +624,8 @@ export const SpellOptionSchema = z.object({
   targets: z.array(z.string()),
   areaOrigins: z.array(PositionSchema),
   areaCandidates: z.array(z.string()),
+  /** 每个理想请求点的解析结果（unit/units：rangeCells；area：areaOrigins；self：空）。 */
+  aims: z.array(AimOptionSchema),
 });
 export type SpellOption = z.infer<typeof SpellOptionSchema>;
 
@@ -622,6 +634,7 @@ export const AttackOptionSchema = DerivedWeaponSchema.extend({
   disabledReason: z.string().nullable(),
   rangeCells: z.array(PositionSchema),
   targets: z.array(z.string()),
+  aims: z.array(AimOptionSchema),
 }).strict();
 export type AttackOption = z.infer<typeof AttackOptionSchema>;
 
@@ -645,8 +658,9 @@ export const MoveCommandSchema = z.object({
 export const AttackCommandSchema = z.object({
   kind: z.literal('Attack'),
   unitId: z.string().min(1),
-  targetId: z.string().min(1),
-  /** 选择使用的攻击动作/武器；缺省回退到默认武器动作（旧客户端/借机攻击兼容）。 */
+  /** 理想范围内任意连续请求落点（x/y 格坐标可小数，z 为连续层号）。 */
+  target: AimPointSchema,
+  /** 选择使用的攻击动作/武器；缺省回退到默认武器动作。 */
   actionId: z.string().min(1).optional(),
 });
 
@@ -656,16 +670,10 @@ export const EndTurnCommandSchema = z.object({
 });
 
 export const CastSpellAreaAimSchema = z.object({
-  origin: z
-    .object({
-      x: z.number().int().nonnegative(),
-      y: z.number().int().nonnegative(),
-      z: z.number().int().positive().optional(),
-    })
-    .strict()
-    .optional(),
+  origin: AimPointSchema.optional(),
   direction: z.enum(['N', 'E', 'S', 'W']).optional(),
   axisDeg: z.number().int().min(0).max(359).optional(),
+  elevationDeg: z.number().int().min(-89).max(89).optional(),
 });
 export type CastSpellAreaAim = z.infer<typeof CastSpellAreaAimSchema>;
 
@@ -676,7 +684,9 @@ export const CastSpellCommandSchema = z.object({
   slotLevel: z.number().int().min(0).max(9).optional(),
   slotPoolId: z.string().min(1).optional(),
   sourceId: z.string().min(1).optional(),
-  targets: z.array(z.string().min(1)).min(1).max(16).optional(),
+  /** unit/units 法术的请求目标点（unit 恰 1 个；units 1..maxTargets）。 */
+  aims: z.array(AimPointSchema).min(1).max(16).optional(),
+  /** area 法术的请求落点/方向/朝向；origin 为请求 POI。 */
   areaAim: CastSpellAreaAimSchema.optional(),
 });
 export type CastSpellCommand = z.infer<typeof CastSpellCommandSchema>;
@@ -695,6 +705,15 @@ export const TurnStartedEventSchema = z.object({
   round: z.number().int().positive(),
 });
 
+export const MovedPortalTraversalSchema = z
+  .object({
+    portalId: z.string().min(1),
+    from: PositionSchema,
+    to: PositionSchema,
+  })
+  .strict();
+export type MovedPortalTraversal = z.infer<typeof MovedPortalTraversalSchema>;
+
 export const MovedEventSchema = z.object({
   kind: z.literal('Moved'),
   unitId: z.string(),
@@ -703,7 +722,28 @@ export const MovedEventSchema = z.object({
   costFt: z.number().int().nonnegative(),
   /** 路径按地图 tileFt 计算的实际移动距离（不受困难地形 costFt 加倍影响）。 */
   distanceFt: z.number().int().nonnegative(),
+  portals: z.array(MovedPortalTraversalSchema).optional(),
+  /** 非自愿位移（推离/拉近等）：不消耗移动力、不触发借机攻击。 */
+  forced: z.boolean().optional(),
 });
+
+export const AttackAimedEventSchema = z.object({
+  kind: z.literal('AttackAimed'),
+  attackerId: z.string().min(1),
+  actionId: z.string().min(1),
+  aim: AimResultSchema,
+  targetId: z.string().min(1).nullable(),
+  /** 迷雾事件投影：目标/实际落点被遮蔽，结果未知，UI 不提示命中或未命中。 */
+  resultHidden: z.boolean().optional(),
+});
+
+/** 检定事件的加值构成；条目数值之和等于 `total - d20`，供骰点动画逐项展示。 */
+export const RollBonusEntrySchema = z.object({
+  sourceId: z.string(),
+  label: z.string(),
+  value: z.number().int(),
+});
+export type RollBonusEntry = z.infer<typeof RollBonusEntrySchema>;
 
 export const AttackRolledEventSchema = z.object({
   kind: z.literal('AttackRolled'),
@@ -714,6 +754,7 @@ export const AttackRolledEventSchema = z.object({
   ac: z.number().int(),
   hit: z.boolean(),
   critical: z.boolean(),
+  bonusBreakdown: z.array(RollBonusEntrySchema).optional(),
 });
 
 export const DamageDealtEventSchema = z.object({
@@ -808,8 +849,10 @@ export const SpellCastEventSchema = z.object({
   slotPoolId: z.string().min(1).nullable(),
   sourceId: z.string().min(1).nullable(),
   targets: z.array(z.string()),
+  aims: z.array(AimResultSchema),
   area: AreaSnapshotSchema.nullable(),
-  areaOrigin: PositionSchema.nullable(),
+  /** 修正后的连续区域原点/覆盖格。 */
+  areaOrigin: AimPointSchema.nullable(),
   areaCells: z.array(PositionSchema),
 });
 
@@ -823,6 +866,7 @@ export const SpellAttackRolledEventSchema = z.object({
   ac: z.number().int(),
   hit: z.boolean(),
   critical: z.boolean(),
+  bonusBreakdown: z.array(RollBonusEntrySchema).optional(),
 });
 
 export const SavingThrowRolledEventSchema = z.object({
@@ -835,6 +879,117 @@ export const SavingThrowRolledEventSchema = z.object({
   total: z.number().int(),
   dc: z.number().int(),
   success: z.boolean(),
+  bonusBreakdown: z.array(RollBonusEntrySchema).optional(),
+});
+
+export const ConditionAppliedEventSchema = z.object({
+  kind: z.literal('ConditionApplied'),
+  unitId: z.string().min(1),
+  instanceId: z.string().min(1),
+  conditionId: z.string().min(1),
+  conditionName: z.string().min(1),
+  level: z.number().int().min(1).max(16),
+  maxLevel: z.number().int().min(1).max(16),
+  levelName: z.string().nullable(),
+  sourceId: z.string().nullable(),
+  duration: RuntimeDurationSchema,
+});
+
+export const ConditionLevelChangedEventSchema = z.object({
+  kind: z.literal('ConditionLevelChanged'),
+  unitId: z.string().min(1),
+  instanceId: z.string().min(1),
+  conditionId: z.string().min(1),
+  conditionName: z.string().min(1),
+  fromLevel: z.number().int().min(1).max(16),
+  toLevel: z.number().int().min(1).max(16),
+  maxLevel: z.number().int().min(1).max(16),
+  levelName: z.string().nullable(),
+  sourceId: z.string().nullable(),
+});
+
+export const ConditionRemovedEventSchema = z.object({
+  kind: z.literal('ConditionRemoved'),
+  unitId: z.string().min(1),
+  instanceId: z.string().min(1),
+  conditionId: z.string().min(1),
+  conditionName: z.string().min(1),
+  reason: z.enum(['removed', 'expired', 'replaced', 'level_zero']),
+});
+
+export const AreaEffectCreatedEventSchema = z.object({
+  kind: z.literal('AreaEffectCreated'),
+  instanceId: z.string().min(1),
+  areaId: z.string().min(1),
+  areaName: z.string().min(1),
+  sourceId: z.string().nullable(),
+  origin: AimPointSchema,
+  cells: z.array(PositionSchema).max(4096),
+  tags: z.array(z.string()),
+  duration: RuntimeDurationSchema,
+});
+
+export const AreaEffectMovedEventSchema = z.object({
+  kind: z.literal('AreaEffectMoved'),
+  instanceId: z.string().min(1),
+  areaId: z.string().min(1),
+  areaName: z.string().min(1),
+  origin: AimPointSchema,
+  cells: z.array(PositionSchema).max(4096),
+});
+
+export const AreaEffectRemovedEventSchema = z.object({
+  kind: z.literal('AreaEffectRemoved'),
+  instanceId: z.string().min(1),
+  areaId: z.string().min(1),
+  areaName: z.string().min(1),
+  reason: z.enum(['removed', 'expired', 'dispersed']),
+  cells: z.array(PositionSchema).max(4096),
+});
+
+export const AreaOccupantEventSchema = z.object({
+  areaInstanceId: z.string().min(1),
+  areaId: z.string().min(1),
+  areaName: z.string().min(1),
+  unitId: z.string().min(1).nullable(),
+  objectId: z.string().min(1).nullable(),
+  material: z.string().min(1).nullable(),
+  cell: PositionSchema,
+  forced: z.boolean(),
+  initial: z.boolean().optional(),
+});
+
+export const AreaEnteredEventSchema = AreaOccupantEventSchema.extend({
+  kind: z.literal('AreaEntered'),
+});
+
+export const AreaLeftEventSchema = AreaOccupantEventSchema.extend({
+  kind: z.literal('AreaLeft'),
+});
+
+export const AreaOverlappedEventSchema = z.object({
+  kind: z.literal('AreaOverlapped'),
+  areaInstanceId: z.string().min(1),
+  areaId: z.string().min(1),
+  areaName: z.string().min(1),
+  otherAreaInstanceId: z.string().min(1),
+  otherAreaId: z.string().min(1),
+  otherAreaName: z.string().min(1),
+});
+
+export const ObjectDamagedEventSchema = z.object({
+  kind: z.literal('ObjectDamaged'),
+  objectId: z.string().min(1),
+  sourceId: z.string().nullable(),
+  amount: z.number().int().nonnegative(),
+  hpAfter: z.number().int().nonnegative(),
+  damageType: z.string().min(1),
+});
+
+export const ObjectDestroyedEventSchema = z.object({
+  kind: z.literal('ObjectDestroyed'),
+  objectId: z.string().min(1),
+  sourceId: z.string().nullable(),
 });
 
 export const GameEventSchema = z.discriminatedUnion('kind', [
@@ -842,6 +997,7 @@ export const GameEventSchema = z.discriminatedUnion('kind', [
   InitiativeRolledEventSchema,
   TurnStartedEventSchema,
   MovedEventSchema,
+  AttackAimedEventSchema,
   AttackRolledEventSchema,
   DamageDealtEventSchema,
   HealingDoneEventSchema,
@@ -856,5 +1012,16 @@ export const GameEventSchema = z.discriminatedUnion('kind', [
   SpellCastEventSchema,
   SpellAttackRolledEventSchema,
   SavingThrowRolledEventSchema,
+  ConditionAppliedEventSchema,
+  ConditionLevelChangedEventSchema,
+  ConditionRemovedEventSchema,
+  AreaEffectCreatedEventSchema,
+  AreaEffectMovedEventSchema,
+  AreaEffectRemovedEventSchema,
+  AreaEnteredEventSchema,
+  AreaLeftEventSchema,
+  AreaOverlappedEventSchema,
+  ObjectDamagedEventSchema,
+  ObjectDestroyedEventSchema,
 ]);
 export type GameEvent = z.infer<typeof GameEventSchema>;

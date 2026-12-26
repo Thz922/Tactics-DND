@@ -1,0 +1,41 @@
+{
+  "kind": "item",
+  "schemaVersion": 9,
+  "id": "dnd_5e.item.hill_giant_trash_lob",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Trash Lob",
+  "description": "SRD 5.2.1 monster attack profile for Trash Lob (base weapon damage only; additional riders are not implemented).",
+  "category": "weapon",
+  "rarity": "common",
+  "tags": [
+    "weapon",
+    "monster",
+    "bludgeoning"
+  ],
+  "equip": {
+    "slots": [
+      "mainHand",
+      "offHand"
+    ],
+    "hands": 0
+  },
+  "weapon": {
+    "kind": "ranged",
+    "category": "simple",
+    "ability": "str",
+    "damage": {
+      "dice": "2d10",
+      "type": "bludgeoning"
+    },
+    "rangeFt": 60,
+    "magicBonus": 0,
+    "properties": [],
+    "longRangeFt": 240
+  },
+  "armor": null,
+  "shield": null,
+  "modifiers": [],
+  "effects": [],
+  "uses": null
+}

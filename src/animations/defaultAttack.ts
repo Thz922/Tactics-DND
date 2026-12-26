@@ -88,7 +88,10 @@ export function defaultAttackColor(results: readonly GameEvent[]): string {
   return FEEDBACK_COLORS.miss;
 }
 
-/** 默认射线指向主目标；无目标时依次回退 POI → 覆盖格重心 → 来源。 */
+/**
+ * 默认射线指回原来的目标：主目标 → POI → 覆盖格重心 → 瞄准落点 → 来源。
+ * 射线本身始终直接连接来源与目标（原默认攻击动画），不沿格点路径折行。
+ */
 export function resolveDefaultAttackTarget(
   context: AnimationContext,
 ): AnimationPoint | null {
@@ -103,5 +106,100 @@ export function resolveDefaultAttackTarget(
   if (center) {
     return center;
   }
+  if (context.aim?.impact) {
+    return { x: context.aim.impact.x, y: context.aim.impact.y };
+  }
   return context.source ? { x: context.source.x, y: context.source.y } : null;
+}
+
+/** 默认范围动画的格点覆盖最大透明度（与区域效果云施加时的格点闪光一致）。 */
+export const DEFAULT_AREA_ATTACK_ALPHA = 0.42;
+/** 锥形范围从 POI 放射覆盖的波前前置量：t=resultAt 时最远格点也已完全覆盖。 */
+const DEFAULT_AREA_RADIAL_WAVE_OVERSCAN = 1.25;
+const DEFAULT_AREA_RADIAL_EDGE = 0.2;
+
+/** 范围法术（非 point 且有覆盖格）使用区域覆盖默认动画；否则使用射线模板。 */
+export function isDefaultAreaAttack(context: AnimationContext): boolean {
+  return Boolean(
+    context.area &&
+      context.area.shape !== 'point' &&
+      context.cells.length > 0,
+  );
+}
+
+/**
+ * 默认射线目标列表：多目标时同时返回全部目标（各一条同款射线）；
+ * 无目标单位时回退到 POI → 覆盖格重心 → 瞄准落点 → 来源。
+ */
+export function resolveDefaultAttackTargets(context: AnimationContext): AnimationPoint[] {
+  if (context.targets.length > 0) {
+    return context.targets.map((target) => ({ x: target.x, y: target.y }));
+  }
+  const target = resolveDefaultAttackTarget(context);
+  return target ? [target] : [];
+}
+
+/**
+ * 默认范围动画中各覆盖格相对 POI 的归一化距离。
+ * 仅锥形范围按 POI 放射；其他形状全部为 0（同时显现）。
+ */
+export function defaultAreaAttackCellRatios(context: AnimationContext): number[] {
+  const cells = context.cells;
+  if (cells.length === 0) {
+    return [];
+  }
+  const origin = context.poi;
+  if (context.area?.shape !== 'cone' || !origin) {
+    return cells.map(() => 0);
+  }
+  const distances = cells.map((cell) => Math.hypot(cell.x - origin.x, cell.y - origin.y));
+  const max = Math.max(...distances);
+  if (max <= 1e-6) {
+    return cells.map(() => 0);
+  }
+  return distances.map((distance) => Math.min(1, Math.max(0, distance / max)));
+}
+
+/**
+ * 默认范围动画中单格覆盖透明度：
+ * - 非锥形：快速显现 → resultAt 前保持 → 后半段淡出（参考区域云施加闪光）；
+ * - 锥形（radial=true）：前半段以 POI 为圆心按距离波前放射式逐格覆盖，
+ *   后半段整体淡出；t=resultAt 时最远格点已完成覆盖。
+ */
+export function defaultAreaAttackCellAlpha(
+  t: number,
+  distanceRatio: number,
+  radial: boolean,
+): number {
+  const progress = Math.min(1, Math.max(0, t));
+  if (progress <= 0) {
+    return 0;
+  }
+  if (radial) {
+    if (progress <= DEFAULT_ATTACK_RESULT_AT) {
+      const wave =
+        (progress / DEFAULT_ATTACK_RESULT_AT) * DEFAULT_AREA_RADIAL_WAVE_OVERSCAN;
+      const local = Math.min(
+        1,
+        Math.max(0, (wave - distanceRatio) / DEFAULT_AREA_RADIAL_EDGE),
+      );
+      return DEFAULT_AREA_ATTACK_ALPHA * local;
+    }
+    const fade = Math.max(
+      0,
+      1 - (progress - DEFAULT_ATTACK_RESULT_AT) / (1 - DEFAULT_ATTACK_RESULT_AT),
+    );
+    return DEFAULT_AREA_ATTACK_ALPHA * fade;
+  }
+  let envelope = 1;
+  const fadeInEnd = 0.12;
+  if (progress < fadeInEnd) {
+    envelope = progress / fadeInEnd;
+  } else if (progress > DEFAULT_ATTACK_RESULT_AT) {
+    envelope = Math.max(
+      0,
+      1 - (progress - DEFAULT_ATTACK_RESULT_AT) / (1 - DEFAULT_ATTACK_RESULT_AT),
+    );
+  }
+  return DEFAULT_AREA_ATTACK_ALPHA * envelope;
 }

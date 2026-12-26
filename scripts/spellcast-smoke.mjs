@@ -39,6 +39,12 @@ function fresh(seed = 20261212) {
   return createEncounterFromCampaign(seed, '2024', content, CAMPAIGN_ID);
 }
 
+function posOf(state, unitId) {
+  const unit = state.units.find((entry) => entry.id === unitId);
+  if (!unit) throw new Error(`missing unit ${unitId}`);
+  return unit.position;
+}
+
 function patchUnit(state, unitId, patch) {
   return {
     ...state,
@@ -81,7 +87,7 @@ function slotFor(option, slotLevel, poolId = undefined) {
 function customSpell(raw) {
   return SpellDefinitionSchema.parse({
     kind: 'spell',
-    schemaVersion: 8,
+    schemaVersion: 9,
     version: 1,
     ruleset: '2024',
     ...raw,
@@ -104,8 +110,8 @@ function registryWith(extra) {
 {
   assert(
     content.spells.ids().join(',') ===
-      'dnd_5e.spell.chromatic_orb,dnd_5e.spell.cure_wounds,dnd_5e.spell.fire_bolt,dnd_5e.spell.fireball,dnd_5e.spell.healing_word,dnd_5e.spell.magic_missile,dnd_5e.spell.radiant_dart,dnd_5e.spell.scorching_cone,dnd_5e.spell.sorcerous_bolt',
-    'nine sample spells loaded',
+      'dnd_5e.spell.acid_splash,dnd_5e.spell.blight,dnd_5e.spell.chromatic_orb,dnd_5e.spell.cure_wounds,dnd_5e.spell.darkness,dnd_5e.spell.fire_bolt,dnd_5e.spell.fireball,dnd_5e.spell.gust_of_wind,dnd_5e.spell.healing_word,dnd_5e.spell.ignite_floor,dnd_5e.spell.inflict_wounds,dnd_5e.spell.magic_missile,dnd_5e.spell.mass_healing_word,dnd_5e.spell.poison_spray,dnd_5e.spell.radiant_dart,dnd_5e.spell.sacred_flame,dnd_5e.spell.scorching_cone,dnd_5e.spell.shatter,dnd_5e.spell.sorcerous_bolt',
+    'nineteen sample spells loaded',
   );
   const state = fresh();
   const mage = state.units.find((unit) => unit.id === MAGE_ID);
@@ -114,7 +120,7 @@ function registryWith(extra) {
   assert(mage.spellcasting && mage.spellcasting.slots.length === 1, 'mage spell slots initialized');
   const pool = mage.spellcasting.slots[0];
   assert(pool.classId === 'wizard' && pool.levels.every((level) => level.used === 0), 'slots start unused');
-  assert(mage.spellcasting.sources[0].prepared.length === 4, 'mage prepared spells');
+  assert(mage.spellcasting.sources[0].prepared.length === 7, 'mage prepared spells');
   assert(
     hero.effects.some((effect) => effect.effectId === 'dnd_5e.effect.flaming_on_hit'),
     'flaming longsword effect attached at encounter start',
@@ -219,11 +225,29 @@ function registryWith(extra) {
     unitId: MAGE_ID,
     spellId: 'dnd_5e.spell.fire_bolt',
     sourceId: option.sourceId ?? undefined,
-    targets: [targetId],
+    aims: [posOf(state, targetId)],
   });
   assert(result.accepted, `fire bolt accepted: ${result.reason}`);
   assert(result.events.some((event) => event.kind === 'SpellCast'), 'SpellCast emitted');
-  assert(result.events.some((event) => event.kind === 'SpellAttackRolled'), 'SpellAttackRolled emitted');
+  const spellAttack = result.events.find((event) => event.kind === 'SpellAttackRolled');
+  assert(spellAttack, 'SpellAttackRolled emitted');
+  assert(
+    Array.isArray(spellAttack.bonusBreakdown) &&
+      spellAttack.bonusBreakdown.length > 0 &&
+      spellAttack.bonusBreakdown.every(
+        (entry) => typeof entry.label === 'string' && entry.label.length > 0,
+      ),
+    'SpellAttackRolled carries labeled bonusBreakdown',
+  );
+  assert(
+    spellAttack.bonusBreakdown.reduce((sum, entry) => sum + entry.value, 0) ===
+      spellAttack.total - spellAttack.d20,
+    'SpellAttackRolled bonusBreakdown sums to total - d20',
+  );
+  assert(
+    spellAttack.bonusBreakdown.some((entry) => entry.label.includes('调整值')),
+    'spell attack bonus breakdown includes ability modifier',
+  );
   const damage = result.events.find(
     (event) => event.kind === 'DamageDealt' && event.damageType === 'fire',
   );
@@ -254,7 +278,7 @@ function registryWith(extra) {
       sourceId: option.sourceId ?? undefined,
       slotPoolId: slot.poolId ?? undefined,
       slotLevel: slot.slotLevel,
-      targets: [targetId],
+      aims: [posOf(state, targetId)],
     });
     assert(result.accepted, `chromatic orb accepted: ${result.reason}`);
     const mage = result.state.units.find((unit) => unit.id === MAGE_ID);
@@ -289,7 +313,7 @@ function registryWith(extra) {
     sourceId: option.sourceId ?? undefined,
     slotPoolId: slot.poolId ?? undefined,
     slotLevel: slot.slotLevel,
-    targets: [MAGE_ID],
+    aims: [posOf(state, MAGE_ID)],
   });
   assert(result.accepted, `cure wounds accepted: ${result.reason}`);
   const healed = result.events.find((event) => event.kind === 'HealingDone');
@@ -327,6 +351,24 @@ function registryWith(extra) {
   );
   const saves = result.events.filter((event) => event.kind === 'SavingThrowRolled');
   assert(saves.length >= 2, `expected at least two saves, got ${saves.length}`);
+  for (const save of saves) {
+    assert(
+      Array.isArray(save.bonusBreakdown) &&
+        save.bonusBreakdown.every(
+          (entry) => typeof entry.label === 'string' && entry.label.length > 0,
+        ),
+      'SavingThrowRolled carries labeled bonusBreakdown',
+    );
+    assert(
+      save.bonusBreakdown.reduce((sum, entry) => sum + entry.value, 0) ===
+        save.total - save.d20,
+      'SavingThrowRolled bonusBreakdown sums to total - d20',
+    );
+  }
+  assert(
+    saves.some((save) => save.bonusBreakdown.length > 0),
+    'saving throw bonus breakdown populated',
+  );
   const damages = result.events.filter(
     (event) => event.kind === 'DamageDealt' && event.damageType === 'fire',
   );
@@ -345,6 +387,72 @@ function registryWith(extra) {
   const mage = result.state.units.find((unit) => unit.id === MAGE_ID);
   const level3 = mage.spellcasting.slots[0].levels.find((level) => level.level === 3);
   assert(level3.used === 1, 'level 3 slot spent');
+}
+
+// 5.1) 自然 1 必定大失败：无论加值使总值达到 AC/DC，攻击不命中、豁免失败
+{
+  const engine = makeEngine();
+  const seed = 9; // fresh() 后首次 d20 掷出 1（RNG counter 5）
+
+  let attackState = advanceTo(fresh(seed), engine, MAGE_ID);
+  attackState = patchUnit(attackState, MAGE_ID, (unit) => ({
+    ...unit,
+    abilities: { ...unit.abilities, int: 100 },
+  }));
+  const bolt = optionFor(engine, attackState, 'dnd_5e.spell.fire_bolt');
+  assert(bolt, 'fire bolt option for natural 1 test');
+  const boltTarget = bolt.targets.find((id) => id.includes('goblin'));
+  assert(boltTarget, 'fire bolt target for natural 1 test');
+  const boltResult = engine.applyCommand(attackState, {
+    kind: 'CastSpell',
+    unitId: MAGE_ID,
+    spellId: 'dnd_5e.spell.fire_bolt',
+    sourceId: bolt.sourceId ?? undefined,
+    aims: [posOf(attackState, boltTarget)],
+  });
+  assert(boltResult.accepted, `natural 1 fire bolt accepted: ${boltResult.reason}`);
+  const spellRoll = boltResult.events.find((event) => event.kind === 'SpellAttackRolled');
+  assert(spellRoll && spellRoll.d20 === 1, 'seed 9 yields natural 1 on spell attack');
+  assert(spellRoll.total >= spellRoll.ac, 'spell attack modifier pushes natural 1 total to AC or higher');
+  assert(
+    spellRoll.hit === false && spellRoll.critical === false,
+    'spell attack natural 1 always misses regardless of modifiers',
+  );
+
+  let saveState = advanceTo(fresh(seed), engine, MAGE_ID);
+  saveState = {
+    ...saveState,
+    units: saveState.units.map((unit) =>
+      unit.id !== MAGE_ID && 'abilities' in unit
+        ? { ...unit, abilities: { ...unit.abilities, dex: 100 } }
+        : unit,
+    ),
+  };
+  const fireballOption = optionFor(engine, saveState, 'dnd_5e.spell.fireball');
+  const fireballSlot = slotFor(fireballOption, 3, 'class.wizard');
+  assert(fireballOption && fireballSlot, 'fireball option for natural 1 save test');
+  const saveResult = engine.applyCommand(saveState, {
+    kind: 'CastSpell',
+    unitId: MAGE_ID,
+    spellId: 'dnd_5e.spell.fireball',
+    sourceId: fireballOption.sourceId ?? undefined,
+    slotPoolId: fireballSlot.poolId ?? undefined,
+    slotLevel: fireballSlot.slotLevel,
+    areaAim: { origin: { x: 9, y: 2, z: 1 } },
+  });
+  assert(saveResult.accepted, `natural 1 fireball accepted: ${saveResult.reason}`);
+  const fumbleSave = saveResult.events.find(
+    (event) => event.kind === 'SavingThrowRolled' && event.d20 === 1,
+  );
+  assert(fumbleSave, 'seed 9 fireball includes a natural 1 saving throw');
+  assert(
+    fumbleSave.total >= fumbleSave.dc,
+    'saving throw modifier pushes natural 1 total to DC or higher',
+  );
+  assert(
+    fumbleSave.success === false,
+    'natural 1 saving throw fails regardless of modifiers',
+  );
 }
 
 // 6) 负例：拒绝不改状态/不消耗 RNG
@@ -388,12 +496,13 @@ function registryWith(extra) {
     'spell with exhausted slots remains listed with disabled slotOptions',
   );
   const target = engine.legal(baseState).spellOptions.find((option) => option.targeting.kind === 'unit' && option.targets.some((id) => id.includes('goblin'))).targets.find((id) => id.includes('goblin'));
+  const targetAim = posOf(baseState, target);
   rejectUnchanged('no slot', noSlots, {
     kind: 'CastSpell',
     unitId: MAGE_ID,
     spellId: 'dnd_5e.spell.chromatic_orb',
     slotLevel: 1,
-    targets: [target],
+    aims: [targetAim],
   }, 'NO_SLOT');
 
   const unprepared = patchUnit(baseState, MAGE_ID, (unit) => ({
@@ -412,7 +521,7 @@ function registryWith(extra) {
     kind: 'CastSpell',
     unitId: MAGE_ID,
     spellId: 'dnd_5e.spell.fire_bolt',
-    targets: [target],
+    aims: [targetAim],
   }, 'SPELL_NOT_PREPARED');
 
   rejectUnchanged('out of range', baseState, {
@@ -421,7 +530,7 @@ function registryWith(extra) {
     spellId: 'dnd_5e.spell.cure_wounds',
     slotLevel: 1,
     slotPoolId: 'class.wizard',
-    targets: ['npc.goblin'],
+    aims: [posOf(baseState, 'npc.goblin')],
   }, 'OUT_OF_RANGE');
 
   rejectUnchanged('invalid area origin', baseState, {
@@ -431,7 +540,7 @@ function registryWith(extra) {
     slotLevel: 3,
     slotPoolId: 'class.wizard',
     areaAim: {},
-  }, 'AREA_ORIGIN_INVALID');
+  }, 'AREA_AIM_REQUIRED');
 
   const noFreeHands = patchUnit(baseState, MAGE_ID, (unit) => ({
     ...unit,
@@ -441,7 +550,7 @@ function registryWith(extra) {
     kind: 'CastSpell',
     unitId: MAGE_ID,
     spellId: 'dnd_5e.spell.fire_bolt',
-    targets: [target],
+    aims: [targetAim],
   }, 'VSM_SOMATIC_NO_FREE_HAND');
 
   const twoPools = patchUnit(baseState, MAGE_ID, (unit) => ({
@@ -464,7 +573,7 @@ function registryWith(extra) {
     unitId: MAGE_ID,
     spellId: 'dnd_5e.spell.chromatic_orb',
     slotLevel: 1,
-    targets: [target],
+    aims: [targetAim],
   }, 'SLOT_POOL_REQUIRED');
   const poolOption = engine
     .legal(twoPools)
@@ -484,7 +593,7 @@ function registryWith(extra) {
     kind: 'CastSpell',
     unitId: HERO_ID,
     spellId: 'dnd_5e.spell.fire_bolt',
-    targets: ['npc.goblin'],
+    aims: [posOf(heroState, 'npc.goblin')],
   }, 'NO_SPELLCASTING');
 }
 
@@ -545,14 +654,12 @@ function registryWith(extra) {
     }).reason === 'SPELL_CASTING_TIME_UNSUPPORTED',
     'reaction spell rejected',
   );
-  assert(
-    engine.applyCommand(state, {
-      kind: 'CastSpell',
-      unitId: MAGE_ID,
-      spellId: timedSpell.id,
-    }).reason === 'SPELL_DURATION_UNSUPPORTED',
-    'non-instant spell rejected',
-  );
+  const timedCast = engine.applyCommand(state, {
+    kind: 'CastSpell',
+    unitId: MAGE_ID,
+    spellId: timedSpell.id,
+  });
+  assert(timedCast.accepted, `non-instant spell accepted: ${timedCast.reason}`);
   const bonusOption = optionFor(engine, state, bonusHeal.id);
   assert(bonusOption, 'bonus action spell legal');
   const bonusResult = engine.applyCommand(state, {
@@ -572,14 +679,14 @@ function registryWith(extra) {
     spellId: 'dnd_5e.spell.chromatic_orb',
     slotLevel: 1,
     slotPoolId: 'class.wizard',
-    targets: ['npc.goblin'],
+    aims: [posOf(bonusResult.state, 'npc.goblin')],
   });
   assert(!blocked.accepted && blocked.reason === 'SPELL_SLOT_USED_THIS_TURN', 'second slot spell blocked this turn');
   const cantrip = engine.applyCommand(bonusResult.state, {
     kind: 'CastSpell',
     unitId: MAGE_ID,
     spellId: 'dnd_5e.spell.fire_bolt',
-    targets: ['npc.goblin'],
+    aims: [posOf(bonusResult.state, 'npc.goblin')],
   });
   assert(cantrip.accepted, `cantrip still allowed after slot use: ${cantrip.reason}`);
 }
@@ -764,10 +871,11 @@ function registryWith(extra) {
     'legacy attackTargets stays compatible with default weapon',
   );
 
+  const goblinPosition = posOf(state, 'npc.goblin');
   const wrongAction = engine.applyCommand(state, {
     kind: 'Attack',
     unitId: HERO_ID,
-    targetId: 'npc.goblin',
+    target: goblinPosition,
     actionId: 'action.missing',
   });
   assert(
@@ -778,7 +886,7 @@ function registryWith(extra) {
   const attack = engine.applyCommand(state, {
     kind: 'Attack',
     unitId: HERO_ID,
-    targetId: 'npc.goblin',
+    target: goblinPosition,
     actionId: sword.actionId,
   });
   assert(attack.accepted, `fighter attack accepted: ${attack.reason}`);
@@ -798,7 +906,7 @@ function registryWith(extra) {
         ...baseAction,
         id: 'action.test.longbow',
         name: 'Test Longbow',
-        attack: { ...baseAction.attack, kind: 'ranged', rangeFt: 120, damageDice: { count: 1, faces: 6 } },
+        attack: { ...baseAction.attack, kind: 'ranged', method: 'ranged', rangeFt: 120, damageDice: { count: 1, faces: 6 } },
       },
     ],
   }));
@@ -812,7 +920,7 @@ function registryWith(extra) {
   const longbowAttack = engine.applyCommand(extraState, {
     kind: 'Attack',
     unitId: HERO_ID,
-    targetId: 'npc.goblin',
+    target: posOf(extraState, 'npc.goblin'),
     actionId: longbow.actionId,
   });
   assert(longbowAttack.accepted, `selected weapon attack accepted: ${longbowAttack.reason}`);

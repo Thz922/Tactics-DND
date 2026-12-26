@@ -20,8 +20,10 @@ import {
   loadCampaignRegistryFromDirectory,
 } from '../engine/content/campaign-loader.ts';
 import { loadBuiltinContent } from '../engine/content/pack-content.ts';
+import { buildEngineCatalog } from '../engine/content/catalog.ts';
 import { downloadRequirements } from '../engine/core/campaigns/contract.ts';
 import { armorClass, attackBonus, weaponAction } from '../engine/rulesets/dnd2024/derive/index.ts';
+import { instantiateUnit } from '../engine/rulesets/dnd2024/actors.ts';
 import { dnd2024Probes } from '../engine/rulesets/dnd2024/probes/index.ts';
 import { createEncounterFromCampaign } from '../engine/scenarios/campaign-encounter.ts';
 import {
@@ -49,12 +51,25 @@ try {
   const content = loadBuiltinContent({ probes: dnd2024Probes });
 
   // 1) 角色/物品内容读取
-  assert(content.items.ids().length === 18, '18 items loaded');
+  assert(content.items.ids().length === 63, '63 items loaded');
   assert(
-    content.units.ids().join(',') ===
-      'dnd_5e.unit.goblin,dnd_5e.unit.human,dnd_5e.unit.regular_cavalry,dnd_5e.unit.regular_infantry',
+    content.units.ids().length === 44 &&
+      [
+        'dnd_5e.unit.goblin',
+        'dnd_5e.unit.human',
+        'dnd_5e.unit.regular_cavalry',
+        'dnd_5e.unit.regular_infantry',
+        'dnd_5e.unit.bandit',
+        'dnd_5e.unit.guard',
+        'dnd_5e.unit.wolf',
+        'dnd_5e.unit.ogre',
+        'dnd_5e.unit.hill_giant',
+      ].every((id) => content.units.ids().includes(id)),
     'units loaded',
   );
+  assert(content.spells.ids().length === 19, '19 spells loaded');
+  assert(content.conditions.ids().length === 6, '6 conditions loaded');
+  assert(content.areaEffects.ids().length === 3, '3 area effects loaded');
   assert(
     content.characters.ids().length === 7 &&
       content.characters.ids().includes('dnd_5e.character.tairitsu') &&
@@ -70,6 +85,13 @@ try {
   );
   const campaign = content.campaigns.get(SCENARIO.campaignId);
   assert(campaign && campaign.players.length === 2 && campaign.enemies.length === 3, 'campaign actors');
+  assert(campaign.author === 'Tactics DND', 'campaign author parsed from campaign field');
+  const catalog = buildEngineCatalog(content);
+  assert(
+    catalog.campaigns.length === 3 &&
+      catalog.campaigns.every((entry) => entry.author === 'Tactics DND'),
+    'campaign catalog uses campaign-level author (Tactics DND)',
+  );
 
   // 2) Campaign 驱动开局：实例化/装备/动作/阵营/控制者/地图物件
   {
@@ -113,6 +135,39 @@ try {
     assert(goblinAction && goblinAction.attack?.ability === 'dex', 'finesse scimitar chooses dex');
     assert(attackBonus(goblin, goblinAction).final === 4, 'goblin attack bonus +4');
 
+    const instanceOf = (unitId, name) => {
+      const definition = content.units.get(unitId);
+      assert(definition, `${unitId} definition exists`);
+      return instantiateUnit(
+        definition,
+        {
+          id: `test.${name}`,
+          faction: 'enemy',
+          control: { seatId: null, controller: 'ai' },
+          position: { x: 0, y: 0 },
+        },
+        content,
+      );
+    };
+    const bandit = instanceOf('dnd_5e.unit.bandit', 'bandit');
+    const banditAction = weaponAction(bandit);
+    assert(bandit.baseMaxHp === 11 && armorClass(bandit).final === 12, 'bandit hp/ac');
+    assert(banditAction && attackBonus(bandit, banditAction).final === 3, 'bandit attack bonus +3');
+    const guard = instanceOf('dnd_5e.unit.guard', 'guard');
+    assert(armorClass(guard).final === 16, 'guard AC 16');
+    const wolf = instanceOf('dnd_5e.unit.wolf', 'wolf');
+    const wolfAction = weaponAction(wolf);
+    assert(wolfAction && attackBonus(wolf, wolfAction).final === 4, 'wolf attack bonus +4');
+    const ogre = instanceOf('dnd_5e.unit.ogre', 'ogre');
+    const ogreAction = weaponAction(ogre);
+    assert(
+      ogre.baseMaxHp === 68 &&
+        armorClass(ogre).final === 11 &&
+        ogreAction &&
+        attackBonus(ogre, ogreAction).final === 6,
+      'ogre hp/ac/attack',
+    );
+
     assert(state.map.id === 'dnd_5e.map.goblin_warren' && state.map.objects.length === 2, 'map objects instantiated');
     assert(state.phase === 'turn' && state.order.length === 5, 'encounter started with initiative');
     const goblins = state.units.filter((unit) => unit.contentId === 'dnd_5e.unit.goblin');
@@ -132,7 +187,7 @@ try {
       ...campaign,
       id: 'test.campaign.req',
       requirements: {
-        packs: [{ id: 'dnd_5e', version: '0.4.0' }],
+        packs: [{ id: 'dnd_5e', version: '0.5.0' }],
         downloads: [
           {
             id: 'hd-assets',
@@ -152,7 +207,7 @@ try {
       maps: content.maps,
       units: content.units,
       characters: content.characters,
-      installedPacks: new Map([['dnd_5e', '0.4.0']]),
+      installedPacks: new Map([['dnd_5e', '0.5.0']]),
     });
     const loaded = registry.get('test.campaign.req');
     assert(loaded, 'campaign with requirements loaded');
@@ -170,7 +225,7 @@ try {
     maps: content.maps,
     units: content.units,
     characters: content.characters,
-    installedPacks: new Map([['dnd_5e', '0.4.0']]),
+    installedPacks: new Map([['dnd_5e', '0.5.0']]),
   };
   const badCampaign = (name, mutate, expected) => {
     const dir = join(tempRoot, `bad-campaign-${name}`);

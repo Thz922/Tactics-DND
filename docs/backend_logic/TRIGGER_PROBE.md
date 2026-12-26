@@ -56,6 +56,10 @@
 | `engine.probe.isHit` | query；无参数 | 当前事件 `hit` 为真 |
 | `engine.probe.isCritical` | query；无参数 | 当前事件 `critical` 为真 |
 | `engine.probe.hasCondition` | query；`{ unit, conditionId }` | 单位是否拥有条件 |
+| `engine.probe.conditionLevel` | query；`{ unit, conditionId }` | 单位当前条件级别（0=不存在） |
+| `engine.probe.unitInAreaEffect` | query；`{ unit, areaInstanceId }` | active 单位所在格是否在指定云内 |
+| `engine.probe.objectInAreaEffect` | query；`{ objectId, areaInstanceId }` | active 物件所在格是否在指定云内 |
+| `engine.probe.areaEffectTag` | query；`{ areaInstanceId, tag }` | 云是否拥有指定标签 |
 | `engine.probe.hasTag` | query；`{ unit/target, tag }` | 是否拥有标签 |
 | `engine.probe.isHostile` | query；`{ a, b }` | 两单位是否敌对（faction 不同） |
 | `engine.probe.isActiveTurn` | query；`{ unit }` | 是否为当前行动者 |
@@ -84,9 +88,9 @@
 
 ## 事件与载荷
 
-运行时事件 `GameEvent.kind`（PascalCase）：`EncounterStarted`、`InitiativeRolled`、`TurnStarted`、`TurnEnded`、`RoundStarted`、`RoundEnded`、`EncounterEnded`、`Moved`、`AttackRolled`、`DamageDealt`、`HealingDone`、`UnitDied`、`ProbeSkipped`、`EffectSkipped`、`EffectTriggered`、`SpellCast`、`SpellAttackRolled`、`SavingThrowRolled`。
+运行时事件 `GameEvent.kind`（PascalCase）：`EncounterStarted`、`InitiativeRolled`、`TurnStarted`、`TurnEnded`、`RoundStarted`、`RoundEnded`、`EncounterEnded`、`Moved`、`AttackAimed`、`AttackRolled`、`DamageDealt`、`HealingDone`、`UnitDied`、`ProbeSkipped`、`EffectSkipped`、`EffectTriggered`、`SpellCast`、`SpellAttackRolled`、`SavingThrowRolled`。
 
-内容 trigger 可声明的事件名还包括：`ItemUsed`、`ItemEquipped`、`ItemUnequipped`、`ConditionApplied`、`ConditionRemoved`、`AreaEntered`、`AreaLeft`、`PromptResolved`。完整载荷字段以 `shared/state.ts` 的 zod schema 为准；`$event` 只能读取事件已声明字段。
+内容 trigger 可声明的事件名还包括：`ItemUsed`、`ItemEquipped`、`ItemUnequipped`、`ConditionApplied`、`ConditionLevelChanged`、`ConditionRemoved`、`AreaEffectCreated`、`AreaEffectMoved`、`AreaEffectRemoved`、`AreaEntered`、`AreaLeft`、`AreaOverlapped`、`ObjectDamaged`、`ObjectDestroyed`、`PromptResolved`。完整载荷字段以 `shared/state.ts` 的 zod schema 为准；`$event` 只能读取事件已声明字段；条件规则可用 `$condition`，区域规则可用 `$area`。
 
 ## 边界与校验
 

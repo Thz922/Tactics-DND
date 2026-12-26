@@ -1,29 +1,26 @@
-import type {
-  GameState,
-  Position,
-  UnitState,
-} from '../../../shared/state.ts';
+import type { GameState, Position, UnitState } from '../../../shared/state.ts';
 import type { SpellDefinition, SpellPropagationMode } from '../../../shared/spell.ts';
 import {
+  layerOf,
   placementOf,
   type CompiledLayer,
+  type CompiledMap,
   type MapRegistry,
   type PlacementEdge,
 } from '../../core/map/contract.ts';
 import {
-  locateGrid,
-  rangeCells as gridRangeCells,
+  euclidean3DFt,
   rangeCellsForFt,
   withinRangeFt,
-  type GridLocation,
+  zOf,
 } from './grid.ts';
+import { isTargetableGroundCell } from './aim/space.ts';
 
 /**
  * 施法距离/传播限制（纯函数）：
- * - simultaneous：仅按 Chebyshev 射程检查（缺省，不检查墙）；
- * - ray：施法者到目标/释放点中心连线；被高度达标的墙/阻挡地形阻拦；
- * - path：从施法者按 8 向寻路，每步固定消耗地图 tileFt（忽略困难地形加成），
- *   墙/不可通行格/关闭门阻挡；所有路径消耗 ≤ 射程的格均可到达。
+ * - simultaneous（立刻生效）：xyz 空间 L2 距离覆盖；
+ * - ray：3D 直线视线；被高度达标的墙/阻挡地形/物件阻拦（按层高程区间求交）；
+ * - path：跨层寻路覆盖；平面步数换算尺数 + 跨层 |ΔelevationFt| 叠加，支持 portal 连接；
  * `ignoreWallsBelowFt` 低于阈值的墙不阻挡（null 墙高表示到层高，始终阻挡）。
  */
 
@@ -50,7 +47,10 @@ const DIRECTIONS: readonly { dx: number; dy: number }[] = [
   { dx: -1, dy: -1 },
 ];
 
-function inBounds(layer: CompiledLayer, position: Position): boolean {
+const EPS = 1e-9;
+const MAX_LOS_SAMPLES = 4096;
+
+export function inBounds(layer: CompiledLayer, position: Position): boolean {
   return (
     position.x >= 0 &&
     position.y >= 0 &&
@@ -59,17 +59,17 @@ function inBounds(layer: CompiledLayer, position: Position): boolean {
   );
 }
 
-function heightIgnored(heightFt: number | null, rule: PropagationRule): boolean {
+export function heightIgnored(heightFt: number | null, rule: PropagationRule): boolean {
   return heightFt !== null && heightFt < rule.ignoreWallsBelowFt;
 }
 
-function wallAt(
-  location: GridLocation,
+export function wallAt(
+  map: CompiledMap,
+  layer: CompiledLayer,
   axis: 'horizontal' | 'vertical',
   x: number,
   y: number,
 ) {
-  const { map, layer } = location;
   if (axis === 'horizontal') {
     if (x < 0 || x >= layer.width || y < 0 || y > layer.height) {
       return null;
@@ -85,14 +85,16 @@ function wallAt(
 }
 
 function edgeWallBlocks(
-  location: GridLocation,
+  map: CompiledMap,
+  layer: CompiledLayer,
   axis: 'horizontal' | 'vertical',
   x: number,
   y: number,
   rule: PropagationRule,
   purpose: 'ray' | 'path',
+  altitudeFt?: number,
 ): boolean {
-  const wall = wallAt(location, axis, x, y);
+  const wall = wallAt(map, layer, axis, x, y);
   if (!wall) {
     return true;
   }
@@ -100,64 +102,32 @@ function edgeWallBlocks(
   if (!blocks) {
     return false;
   }
+  if (purpose === 'ray' && altitudeFt !== undefined) {
+    const heightFt = wall.heightFt ?? layer.heightFt;
+    if (altitudeFt - layer.elevationFt > heightFt + EPS) {
+      return false;
+    }
+  }
   return !heightIgnored(wall.heightFt, rule);
 }
 
-function groundTileAt(location: GridLocation, position: Position) {
-  const { map, layer } = location;
+export function groundTileAt(map: CompiledMap, layer: CompiledLayer, position: Position) {
   const index = layer.ground[position.y * layer.width + position.x] ?? 0;
   return map.groundTiles[index];
-}
-
-function cellBlocksRay(
-  state: GameState,
-  location: GridLocation,
-  position: Position,
-  rule: PropagationRule,
-): boolean {
-  if (!inBounds(location.layer, position)) {
-    return true;
-  }
-  if (edgeClosedObjectBlocks(state, location, null, position)) {
-    return true;
-  }
-  const tile = groundTileAt(location, position);
-  if (!tile) {
-    return true;
-  }
-  if (!tile.blocksSight) {
-    return false;
-  }
-  return !heightIgnored(tile.heightFt, rule);
-}
-
-function cellBlocksPath(
-  state: GameState,
-  location: GridLocation,
-  position: Position,
-): boolean {
-  if (!inBounds(location.layer, position)) {
-    return true;
-  }
-  const tile = groundTileAt(location, position);
-  if (!tile || !tile.walkable) {
-    return true;
-  }
-  return cellObjectBlocks(state, location.layer, position);
 }
 
 function sameEdge(a: PlacementEdge, b: PlacementEdge): boolean {
   return a.axis === b.axis && a.x === b.x && a.y === b.y;
 }
 
-function edgeClosedObjectBlocks(
+export function edgeClosedObjectBlocks(
   state: GameState,
-  location: GridLocation,
+  layer: CompiledLayer,
   edge: PlacementEdge | null,
   cell?: Position,
 ): boolean {
   return state.map.objects.some((object) => {
-    if (object.status !== 'active' || object.z !== location.layer.z) {
+    if (object.status !== 'active' || object.z !== layer.z) {
       return false;
     }
     if (object.open === true) {
@@ -167,7 +137,7 @@ function edgeClosedObjectBlocks(
       if (object.edge === null) {
         return false;
       }
-      const placement = placementOf(location.layer, object.id);
+      const placement = placementOf(layer, object.id);
       if (!placement || !placement.blocksEdge || !placement.boundary) {
         return false;
       }
@@ -179,11 +149,11 @@ function edgeClosedObjectBlocks(
     if (object.x !== cell.x || object.y !== cell.y) {
       return false;
     }
-    return placementOf(location.layer, object.id)?.occupiesCell === true;
+    return placementOf(layer, object.id)?.occupiesCell === true;
   });
 }
 
-function cellObjectBlocks(
+export function cellObjectBlocks(
   state: GameState,
   layer: CompiledLayer,
   position: Position,
@@ -202,138 +172,189 @@ function cellObjectBlocks(
   });
 }
 
+function cellBlocksRayAt(
+  state: GameState,
+  map: CompiledMap,
+  layer: CompiledLayer,
+  position: Position,
+  rule: PropagationRule,
+  altitudeFt?: number,
+): boolean {
+  if (!inBounds(layer, position)) {
+    return true;
+  }
+  const relativeAltitude =
+    altitudeFt === undefined ? 0 : altitudeFt - layer.elevationFt;
+  if (relativeAltitude < -EPS || relativeAltitude > layer.heightFt + EPS) {
+    return false;
+  }
+  if (edgeClosedObjectBlocks(state, layer, null, position)) {
+    if (relativeAltitude <= layer.heightFt + EPS) {
+      return true;
+    }
+  }
+  const tile = groundTileAt(map, layer, position);
+  if (!tile) {
+    return true;
+  }
+  if (!tile.blocksSight || tile.opaque === false) {
+    return false;
+  }
+  if (heightIgnored(tile.heightFt, rule)) {
+    return false;
+  }
+  if (tile.heightFt !== null && relativeAltitude > tile.heightFt + EPS) {
+    return false;
+  }
+  return true;
+}
+
+function cellBlocksPath(
+  state: GameState,
+  map: CompiledMap,
+  layer: CompiledLayer,
+  position: Position,
+): boolean {
+  if (!inBounds(layer, position)) {
+    return true;
+  }
+  const tile = groundTileAt(map, layer, position);
+  if (!tile || !tile.walkable) {
+    return true;
+  }
+  return cellObjectBlocks(state, layer, position);
+}
+
 function edgeBlockedForRay(
   state: GameState,
-  location: GridLocation,
+  map: CompiledMap,
+  layer: CompiledLayer,
   axis: 'horizontal' | 'vertical',
   x: number,
   y: number,
   rule: PropagationRule,
+  altitudeFt?: number,
 ): boolean {
-  if (edgeWallBlocks(location, axis, x, y, rule, 'ray')) {
+  if (edgeWallBlocks(map, layer, axis, x, y, rule, 'ray', altitudeFt)) {
     return true;
   }
-  return edgeClosedObjectBlocks(state, location, { axis, x, y });
+  if (edgeClosedObjectBlocks(state, layer, { axis, x, y })) {
+    const relativeAltitude =
+      altitudeFt === undefined ? 0 : altitudeFt - layer.elevationFt;
+    return relativeAltitude >= -EPS && relativeAltitude <= layer.heightFt + EPS;
+  }
+  return false;
 }
 
 function edgeBlockedForPath(
   state: GameState,
-  location: GridLocation,
+  map: CompiledMap,
+  layer: CompiledLayer,
   axis: 'horizontal' | 'vertical',
   x: number,
   y: number,
   rule: PropagationRule,
 ): boolean {
-  if (edgeWallBlocks(location, axis, x, y, rule, 'path')) {
+  if (edgeWallBlocks(map, layer, axis, x, y, rule, 'path')) {
     return true;
   }
-  return edgeClosedObjectBlocks(state, location, { axis, x, y });
+  return edgeClosedObjectBlocks(state, layer, { axis, x, y });
 }
 
-/** 两格中心连线的超覆盖射线：依次检查穿过的墙边与进入的格地形。 */
+/** 判断两层之间从 previous cell 到 current cell 的跨越是否被边墙阻挡。 */
+export function crossingEdges(
+  previous: { x: number; y: number },
+  current: { x: number; y: number },
+): Array<{ axis: 'horizontal' | 'vertical'; x: number; y: number }> {
+  const dx = current.x - previous.x;
+  const dy = current.y - previous.y;
+  if (dx === 0 && dy === 0) {
+    return [];
+  }
+  const edges: Array<{ axis: 'horizontal' | 'vertical'; x: number; y: number }> = [];
+  if (dx !== 0) {
+    edges.push({ axis: 'vertical', x: dx > 0 ? previous.x + 1 : previous.x, y: previous.y });
+  }
+  if (dy !== 0) {
+    edges.push({ axis: 'horizontal', x: previous.x, y: dy > 0 ? previous.y + 1 : previous.y });
+  }
+  if (dx !== 0 && dy !== 0) {
+    // 对角跨越时同时检查另一侧的边，保守阻挡擦角射线。
+    edges.push({ axis: 'vertical', x: dx > 0 ? previous.x + 1 : previous.x, y: current.y });
+    edges.push({ axis: 'horizontal', x: current.x, y: dy > 0 ? previous.y + 1 : previous.y });
+  }
+  return edges;
+}
+
+/**
+ * 3D 直线视线：沿 from→to 的三维线段采样，检查各层墙体/阻挡地形/物件的高度区间。
+ * 不对楼层楼板做隐式阻挡；空洞/非阻挡格开放。
+ */
 export function hasLineOfEffect(
   state: GameState,
-  location: GridLocation,
+  map: CompiledMap,
   from: Position,
   to: Position,
   rule: PropagationRule,
 ): boolean {
-  if (from.x === to.x && from.y === to.y) {
+  const fromZ = zOf(from);
+  const toZ = zOf(to);
+  if (from.x === to.x && from.y === to.y && fromZ === toZ) {
     return true;
   }
-  if (!inBounds(location.layer, from) || !inBounds(location.layer, to)) {
+  const fromLayer = layerOf(map, fromZ);
+  const toLayer = layerOf(map, toZ);
+  if (!fromLayer || !toLayer || !inBounds(fromLayer, from) || !inBounds(toLayer, to)) {
     return false;
   }
-  if (cellBlocksRay(state, location, from, rule)) {
-    return false;
-  }
-  const dx = to.x - from.x;
-  const dy = to.y - from.y;
-  const stepX = Math.sign(dx);
-  const stepY = Math.sign(dy);
-  let cx = from.x;
-  let cy = from.y;
-  const startX = from.x + 0.5;
-  const startY = from.y + 0.5;
-  let boundaryX = stepX > 0 ? cx + 1 : cx;
-  let boundaryY = stepY > 0 ? cy + 1 : cy;
-  const tDeltaX = dx !== 0 ? 1 / Math.abs(dx) : Number.POSITIVE_INFINITY;
-  const tDeltaY = dy !== 0 ? 1 / Math.abs(dy) : Number.POSITIVE_INFINITY;
-  let tMaxX = dx !== 0 ? (boundaryX - startX) / dx : Number.POSITIVE_INFINITY;
-  let tMaxY = dy !== 0 ? (boundaryY - startY) / dy : Number.POSITIVE_INFINITY;
-  const EPS = 1e-9;
-  let guard = (Math.abs(dx) + Math.abs(dy) + 4) * 4;
+  const fromAlt = fromLayer.elevationFt;
+  const toAlt = toLayer.elevationFt;
+  const layers = [...map.layers].sort((a, b) => a.z - b.z);
+  const horizontalDistance = Math.hypot(to.x - from.x, to.y - from.y);
+  const samples = Math.min(
+    MAX_LOS_SAMPLES,
+    Math.max(
+      8,
+      Math.ceil(horizontalDistance * 6) +
+        Math.ceil((Math.abs(toAlt - fromAlt) / Math.max(1, map.tileFt)) * 6),
+    ),
+  );
+  const previousCell = new Map<number, { x: number; y: number }>();
 
-  while ((cx !== to.x || cy !== to.y) && guard > 0) {
-    guard -= 1;
-    if (dx === 0) {
-      if (edgeBlockedForRay(state, location, 'horizontal', cx, boundaryY, rule)) {
+  for (let i = 0; i <= samples; i += 1) {
+    const t = i / samples;
+    const sx = from.x + (to.x - from.x) * t;
+    const sy = from.y + (to.y - from.y) * t;
+    const alt = fromAlt + (toAlt - fromAlt) * t;
+    const cx = Math.round(sx);
+    const cy = Math.round(sy);
+    for (const layer of layers) {
+      if (alt < layer.elevationFt - EPS || alt > layer.elevationFt + layer.heightFt + EPS) {
+        // 仍记录样本所在格，便于射线随后进入该层时只检查进入后的格。
+        continue;
+      }
+      const cell = { x: cx, y: cy, z: layer.z };
+      const prev = previousCell.get(layer.z);
+      if (prev) {
+        for (const edge of crossingEdges(prev, cell)) {
+          if (edgeBlockedForRay(state, map, layer, edge.axis, edge.x, edge.y, rule, alt)) {
+            return false;
+          }
+        }
+      }
+      if (cellBlocksRayAt(state, map, layer, cell, rule, alt)) {
         return false;
       }
-      cy += stepY;
-      if (cellBlocksRay(state, location, { x: cx, y: cy }, rule)) {
-        return false;
-      }
-      boundaryY += stepY;
-      tMaxY += tDeltaY;
-      continue;
-    }
-    if (dy === 0) {
-      if (edgeBlockedForRay(state, location, 'vertical', boundaryX, cy, rule)) {
-        return false;
-      }
-      cx += stepX;
-      if (cellBlocksRay(state, location, { x: cx, y: cy }, rule)) {
-        return false;
-      }
-      boundaryX += stepX;
-      tMaxX += tDeltaX;
-      continue;
-    }
-    if (tMaxX < tMaxY - EPS) {
-      if (edgeBlockedForRay(state, location, 'vertical', boundaryX, cy, rule)) {
-        return false;
-      }
-      cx += stepX;
-      if (cellBlocksRay(state, location, { x: cx, y: cy }, rule)) {
-        return false;
-      }
-      boundaryX += stepX;
-      tMaxX += tDeltaX;
-    } else if (tMaxY < tMaxX - EPS) {
-      if (edgeBlockedForRay(state, location, 'horizontal', cx, boundaryY, rule)) {
-        return false;
-      }
-      cy += stepY;
-      if (cellBlocksRay(state, location, { x: cx, y: cy }, rule)) {
-        return false;
-      }
-      boundaryY += stepY;
-      tMaxY += tDeltaY;
-    } else {
-      if (
-        edgeBlockedForRay(state, location, 'vertical', boundaryX, cy, rule) ||
-        edgeBlockedForRay(state, location, 'horizontal', cx, boundaryY, rule)
-      ) {
-        return false;
-      }
-      cx += stepX;
-      cy += stepY;
-      if (cellBlocksRay(state, location, { x: cx, y: cy }, rule)) {
-        return false;
-      }
-      boundaryX += stepX;
-      boundaryY += stepY;
-      tMaxX += tDeltaX;
-      tMaxY += tDeltaY;
+      previousCell.set(layer.z, { x: cx, y: cy });
     }
   }
-  return cx === to.x && cy === to.y;
+  return true;
 }
 
 function canPathStep(
   state: GameState,
-  location: GridLocation,
+  map: CompiledMap,
+  layer: CompiledLayer,
   from: Position,
   to: Position,
   rule: PropagationRule,
@@ -343,28 +364,28 @@ function canPathStep(
   if (Math.abs(dx) > 1 || Math.abs(dy) > 1 || (dx === 0 && dy === 0)) {
     return false;
   }
-  if (cellBlocksPath(state, location, to)) {
+  if (cellBlocksPath(state, map, layer, to)) {
     return false;
   }
   if (dx !== 0 && dy !== 0) {
-    if (location.map.diagonalCorners === 'allowed') {
+    if (map.diagonalCorners === 'allowed') {
       return true;
     }
-    const sideX = { x: from.x + dx, y: from.y };
-    const sideY = { x: from.x, y: from.y + dy };
+    const sideX = { x: from.x + dx, y: from.y, z: layer.z };
+    const sideY = { x: from.x, y: from.y + dy, z: layer.z };
     if (
-      cellBlocksPath(state, location, sideX) ||
-      cellBlocksPath(state, location, sideY)
+      cellBlocksPath(state, map, layer, sideX) ||
+      cellBlocksPath(state, map, layer, sideY)
     ) {
       return false;
     }
     const verticalX = dx > 0 ? from.x + 1 : from.x;
     const horizontalY = dy > 0 ? from.y + 1 : from.y;
     if (
-      edgeBlockedForPath(state, location, 'vertical', verticalX, from.y, rule) ||
-      edgeBlockedForPath(state, location, 'vertical', verticalX, to.y, rule) ||
-      edgeBlockedForPath(state, location, 'horizontal', from.x, horizontalY, rule) ||
-      edgeBlockedForPath(state, location, 'horizontal', to.x, horizontalY, rule)
+      edgeBlockedForPath(state, map, layer, 'vertical', verticalX, from.y, rule) ||
+      edgeBlockedForPath(state, map, layer, 'vertical', verticalX, to.y, rule) ||
+      edgeBlockedForPath(state, map, layer, 'horizontal', from.x, horizontalY, rule) ||
+      edgeBlockedForPath(state, map, layer, 'horizontal', to.x, horizontalY, rule)
     ) {
       return false;
     }
@@ -372,59 +393,145 @@ function canPathStep(
   }
   if (dx !== 0) {
     const verticalX = dx > 0 ? from.x + 1 : from.x;
-    return !edgeBlockedForPath(state, location, 'vertical', verticalX, from.y, rule);
+    return !edgeBlockedForPath(state, map, layer, 'vertical', verticalX, from.y, rule);
   }
   const horizontalY = dy > 0 ? from.y + 1 : from.y;
-  return !edgeBlockedForPath(state, location, 'horizontal', from.x, horizontalY, rule);
+  return !edgeBlockedForPath(state, map, layer, 'horizontal', from.x, horizontalY, rule);
 }
 
-function pathDistances(
-  state: GameState,
-  location: GridLocation,
-  from: Position,
-  rule: PropagationRule,
-  maxSteps: number,
-): number[] {
-  const { layer } = location;
-  const cellCount = layer.width * layer.height;
-  const dist = new Array<number>(cellCount).fill(-1);
-  if (!inBounds(layer, from)) {
-    return dist;
+interface PathNodeSpace {
+  layers: CompiledLayer[];
+  nodes: Array<{ z: number; x: number; y: number }>;
+  indexOf: Map<string, number>;
+  portalsByNode: Map<number, Array<{ to: Position; costFt: number }>>;
+}
+
+function buildPathSpace(map: CompiledMap): PathNodeSpace {
+  const layers = [...map.layers].sort((a, b) => a.z - b.z);
+  const nodes: Array<{ z: number; x: number; y: number }> = [];
+  const indexOf = new Map<string, number>();
+  for (const layer of layers) {
+    for (let y = 0; y < layer.height; y += 1) {
+      for (let x = 0; x < layer.width; x += 1) {
+        indexOf.set(`${layer.z},${x},${y}`, nodes.length);
+        nodes.push({ z: layer.z, x, y });
+      }
+    }
   }
-  const start = from.y * layer.width + from.x;
-  dist[start] = 0;
-  const queue: number[] = [start];
-  let head = 0;
-  while (head < queue.length) {
-    const currentIndex = queue[head] ?? 0;
-    head += 1;
-    const currentDist = dist[currentIndex] ?? 0;
-    if (currentDist >= maxSteps) {
+  const portalsByNode = new Map<number, Array<{ to: Position; costFt: number }>>();
+  for (const portal of map.portals) {
+    const index = indexOf.get(`${portal.from.z},${portal.from.x},${portal.from.y}`);
+    if (index === undefined) {
       continue;
     }
-    const current: Position = {
-      x: currentIndex % layer.width,
-      y: Math.floor(currentIndex / layer.width),
-    };
-    for (const direction of DIRECTIONS) {
-      const next = { x: current.x + direction.dx, y: current.y + direction.dy };
-      if (!canPathStep(state, location, current, next, rule)) {
-        continue;
-      }
-      const nextIndex = next.y * layer.width + next.x;
-      if ((dist[nextIndex] ?? -1) >= 0) {
-        continue;
-      }
-      dist[nextIndex] = currentDist + 1;
-      queue.push(nextIndex);
+    const fromLayer = layerOf(map, portal.from.z);
+    const toLayer = layerOf(map, portal.to.z);
+    if (!fromLayer || !toLayer) {
+      continue;
     }
+    const vertical = Math.abs(toLayer.elevationFt - fromLayer.elevationFt);
+    const list = portalsByNode.get(index) ?? [];
+    list.push({ to: portal.to, costFt: vertical });
+    portalsByNode.set(index, list);
   }
-  return dist;
+  return { layers, nodes, indexOf, portalsByNode };
 }
 
-/**
- * 校验施法者到目标/释放点是否满足传播规则；返回 null 表示合法，否则返回拒绝原因。
- */
+export interface PathSearchResult {
+  nodes: Array<{ z: number; x: number; y: number }>;
+  indexOf: Map<string, number>;
+  dist: number[];
+  previous: number[];
+  startIndex: number;
+}
+
+/** 跨层 path 可达图（忽略单位占位）：返回每个可达节点的最小路径成本与前驱。 */
+export function pathSearch(
+  state: GameState,
+  map: CompiledMap,
+  from: Position,
+  rule: PropagationRule,
+  maxCostFt: number,
+  blockedCells?: ReadonlySet<string>,
+): PathSearchResult {
+  const space = buildPathSpace(map);
+  const dist = new Array<number>(space.nodes.length).fill(Number.POSITIVE_INFINITY);
+  const previous = new Array<number>(space.nodes.length).fill(-1);
+  const start = space.indexOf.get(`${zOf(from)},${from.x},${from.y}`) ?? -1;
+  if (start < 0) {
+    return { nodes: space.nodes, indexOf: space.indexOf, dist, previous, startIndex: start };
+  }
+  dist[start] = 0;
+  const queue: Array<{ index: number; cost: number }> = [{ index: start, cost: 0 }];
+  const stepCost = map.tileFt;
+  while (queue.length > 0) {
+    queue.sort((a, b) => a.cost - b.cost || a.index - b.index);
+    const current = queue.shift();
+    if (!current) {
+      break;
+    }
+    if (current.cost > (dist[current.index] ?? Number.POSITIVE_INFINITY) + EPS) {
+      continue;
+    }
+    const node = space.nodes[current.index];
+    if (!node) {
+      continue;
+    }
+    const layer = layerOf(map, node.z);
+    if (!layer) {
+      continue;
+    }
+    const relax = (nextIndex: number, nextCost: number): void => {
+      if (nextCost > maxCostFt + EPS) {
+        return;
+      }
+      if (nextCost + EPS < (dist[nextIndex] ?? Number.POSITIVE_INFINITY)) {
+        dist[nextIndex] = nextCost;
+        previous[nextIndex] = current.index;
+        queue.push({ index: nextIndex, cost: nextCost });
+      }
+    };
+    for (const direction of DIRECTIONS) {
+      const next = { x: node.x + direction.dx, y: node.y + direction.dy, z: node.z };
+      if (!canPathStep(state, map, layer, { x: node.x, y: node.y, z: node.z }, next, rule)) {
+        continue;
+      }
+      if (blockedCells?.has(`${next.z},${next.y},${next.x}`)) {
+        continue;
+      }
+      const nextIndex = space.indexOf.get(`${node.z},${next.x},${next.y}`);
+      if (nextIndex !== undefined) {
+        relax(nextIndex, current.cost + stepCost);
+      }
+    }
+    for (const portal of space.portalsByNode.get(current.index) ?? []) {
+      const targetLayer = layerOf(map, portal.to.z);
+      if (!targetLayer || cellBlocksPath(state, map, targetLayer, portal.to)) {
+        continue;
+      }
+      if (blockedCells?.has(`${portal.to.z},${portal.to.y},${portal.to.x}`)) {
+        continue;
+      }
+      const nextIndex = space.indexOf.get(`${portal.to.z},${portal.to.x},${portal.to.y}`);
+      if (nextIndex !== undefined) {
+        relax(nextIndex, current.cost + portal.costFt);
+      }
+    }
+  }
+  return { nodes: space.nodes, indexOf: space.indexOf, dist, previous, startIndex: start };
+}
+
+function pathDistancesFt(
+  state: GameState,
+  map: CompiledMap,
+  from: Position,
+  rule: PropagationRule,
+  maxCostFt: number,
+): number[] {
+  return pathSearch(state, map, from, rule, maxCostFt).dist;
+}
+
+/** 校验施法者到目标/释放点是否满足传播规则；返回 null 表示合法，否则返回拒绝原因。 */
 export function propagationRangeFailure(
   state: GameState,
   caster: Pick<UnitState, 'position'>,
@@ -433,32 +540,43 @@ export function propagationRangeFailure(
   rule: PropagationRule,
   maps: MapRegistry,
 ): string | null {
-  const location = locateGrid(state, maps);
-  if (!location) {
+  const map = maps.get(state.map.id);
+  if (!map || map.definition.version !== state.map.version) {
     return 'MAP_UNAVAILABLE';
   }
-  const tileFt = location.map.tileFt;
+  const tileFt = map.tileFt;
   if (rule.mode === 'path') {
-    const maxSteps = rangeCellsForFt(rangeFt, tileFt);
-    const dist = pathDistances(state, location, caster.position, rule, maxSteps);
-    if (!inBounds(location.layer, target)) {
+    if (!layerOf(map, zOf(target))) {
       return 'OUT_OF_RANGE';
     }
-    const steps = dist[target.y * location.layer.width + target.x] ?? -1;
-    return steps >= 0 && steps <= maxSteps ? null : 'OUT_OF_RANGE';
+    const budgetFt = rangeCellsForFt(rangeFt, tileFt) * tileFt;
+    const dist = pathDistancesFt(state, map, caster.position, rule, budgetFt);
+    const targetLayer = layerOf(map, zOf(target));
+    if (!targetLayer || !inBounds(targetLayer, target)) {
+      return 'OUT_OF_RANGE';
+    }
+    const targetIndexMap = buildPathSpace(map).indexOf;
+    const targetIndex = targetIndexMap.get(`${zOf(target)},${target.x},${target.y}`);
+    const cost = targetIndex === undefined ? Number.POSITIVE_INFINITY : (dist[targetIndex] ?? Number.POSITIVE_INFINITY);
+    return cost <= budgetFt + EPS ? null : 'OUT_OF_RANGE';
   }
-  if (!withinRangeFt(caster.position, target, rangeFt, tileFt)) {
+  if (rule.mode === 'simultaneous') {
+    return euclidean3DFt(caster.position, target, tileFt, map) <= rangeFt + EPS
+      ? null
+      : 'OUT_OF_RANGE';
+  }
+  if (!withinRangeFt(caster.position, target, rangeFt, tileFt, map)) {
     return 'OUT_OF_RANGE';
   }
   if (rule.mode === 'ray') {
-    return hasLineOfEffect(state, location, caster.position, target, rule)
+    return hasLineOfEffect(state, map, caster.position, target, rule)
       ? null
       : 'LINE_OF_EFFECT_BLOCKED';
   }
   return null;
 }
 
-/** 按传播规则投影射程内可选格（路径可达 / 射线无遮挡 / 仅距离）。 */
+/** 按传播规则投影射程内可选格（全部层；带 z）。 */
 export function spellRangeCells(
   state: GameState,
   caster: Pick<UnitState, 'position'>,
@@ -467,52 +585,63 @@ export function spellRangeCells(
   maps: MapRegistry,
   includeOrigin = false,
 ): Position[] {
-  if (rule.mode === 'simultaneous') {
-    return gridRangeCells(state, { position: caster.position }, rangeFt, maps, includeOrigin);
-  }
-  const location = locateGrid(state, maps);
-  if (!location) {
+  const map = maps.get(state.map.id);
+  if (!map || map.definition.version !== state.map.version) {
     return [];
   }
-  const { layer } = location;
-  const tileFt = location.map.tileFt;
-  const maxSteps = rangeCellsForFt(rangeFt, tileFt);
+  const tileFt = map.tileFt;
+  const layers = [...map.layers].sort((a, b) => a.z - b.z);
   const cells: Position[] = [];
+  const isOrigin = (x: number, y: number, z: number): boolean =>
+    caster.position.x === x && caster.position.y === y && zOf(caster.position) === z;
+
   if (rule.mode === 'path') {
-    const dist = pathDistances(state, location, caster.position, rule, maxSteps);
-    for (let y = 0; y < layer.height; y += 1) {
-      for (let x = 0; x < layer.width; x += 1) {
-        const steps = dist[y * layer.width + x] ?? -1;
-        if (steps < 0 || steps > maxSteps) {
-          continue;
-        }
-        if (!includeOrigin && steps === 0) {
-          continue;
-        }
-        cells.push({ x, y });
+    const budgetFt = rangeCellsForFt(rangeFt, tileFt) * tileFt;
+    const dist = pathDistancesFt(state, map, caster.position, rule, budgetFt);
+    const space = buildPathSpace(map);
+    for (let i = 0; i < space.nodes.length; i += 1) {
+      const node = space.nodes[i];
+      if (!node) {
+        continue;
       }
+      const cost = dist[i] ?? Number.POSITIVE_INFINITY;
+      if (!Number.isFinite(cost) || cost > budgetFt + EPS) {
+        continue;
+      }
+      if (!includeOrigin && isOrigin(node.x, node.y, node.z)) {
+        continue;
+      }
+      const position: Position = { x: node.x, y: node.y, z: node.z };
+      if (!isTargetableGroundCell(state, map, position)) {
+        continue;
+      }
+      cells.push(position);
     }
     return cells;
   }
-  for (let y = 0; y < layer.height; y += 1) {
-    for (let x = 0; x < layer.width; x += 1) {
-      const position = { x, y };
-      if (!inBounds(layer, position)) {
-        continue;
-      }
-      const sameCell = caster.position.x === x && caster.position.y === y;
-      if (sameCell && !includeOrigin) {
-        continue;
-      }
-      const steps = Math.max(
-        Math.abs(caster.position.x - x),
-        Math.abs(caster.position.y - y),
-      );
-      if (steps > maxSteps) {
-        continue;
-      }
-      if (hasLineOfEffect(state, location, caster.position, position, rule)) {
-        cells.push({ x, y });
+
+  for (const layer of layers) {
+    for (let y = 0; y < layer.height; y += 1) {
+      for (let x = 0; x < layer.width; x += 1) {
+        const position: Position = { x, y, z: layer.z };
+        if (!includeOrigin && isOrigin(x, y, layer.z)) {
+          continue;
+        }
+        if (!isTargetableGroundCell(state, map, position)) {
+          continue;
+        }
+        if (rule.mode === 'simultaneous') {
+          if (euclidean3DFt(caster.position, position, tileFt, map) <= rangeFt + EPS) {
+            cells.push(position);
+          }
+          continue;
+        }
+        if (!withinRangeFt(caster.position, position, rangeFt, tileFt, map)) {
+          continue;
+        }
+        if (hasLineOfEffect(state, map, caster.position, position, rule)) {
+          cells.push(position);
+        }
       }
     }
   }
