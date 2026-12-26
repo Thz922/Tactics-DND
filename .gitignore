@@ -8,7 +8,7 @@ src-tauri/gen/
 # 发布打包产物
 src-tauri/binaries/
 release/
-sample_distribution/
+release_package/
 
 # 环境与密钥
 .env
