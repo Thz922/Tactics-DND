@@ -1,6 +1,6 @@
 {
   "kind": "condition",
-  "schemaVersion": 9,
+  "schemaVersion": 10,
   "id": "dnd_5e.condition.exhaustion",
   "version": 1,
   "ruleset": "2024",
@@ -11,10 +11,38 @@
       "level": 1,
       "name": "Exhaustion 1",
       "modifiers": [
-        { "id": "condition.exhaustion.speed", "target": "speed", "value": -5, "op": "add", "bonusType": "untyped", "appliesTo": "walk" },
-        { "id": "condition.exhaustion.attack", "target": "attack", "value": -2, "op": "add", "bonusType": "untyped", "appliesTo": null },
-        { "id": "condition.exhaustion.save", "target": "save", "value": -2, "op": "add", "bonusType": "untyped", "appliesTo": null },
-        { "id": "condition.exhaustion.check", "target": "check", "value": -2, "op": "add", "bonusType": "untyped", "appliesTo": null }
+        {
+          "id": "condition.exhaustion.speed",
+          "target": "speed",
+          "value": -5,
+          "op": "add",
+          "bonusType": "untyped",
+          "appliesTo": "walk"
+        },
+        {
+          "id": "condition.exhaustion.attack",
+          "target": "attack",
+          "value": -2,
+          "op": "add",
+          "bonusType": "untyped",
+          "appliesTo": null
+        },
+        {
+          "id": "condition.exhaustion.save",
+          "target": "save",
+          "value": -2,
+          "op": "add",
+          "bonusType": "untyped",
+          "appliesTo": null
+        },
+        {
+          "id": "condition.exhaustion.check",
+          "target": "check",
+          "value": -2,
+          "op": "add",
+          "bonusType": "untyped",
+          "appliesTo": null
+        }
       ],
       "rules": []
     },
@@ -22,10 +50,38 @@
       "level": 2,
       "name": "Exhaustion 2",
       "modifiers": [
-        { "id": "condition.exhaustion.speed", "target": "speed", "value": -10, "op": "add", "bonusType": "untyped", "appliesTo": "walk" },
-        { "id": "condition.exhaustion.attack", "target": "attack", "value": -4, "op": "add", "bonusType": "untyped", "appliesTo": null },
-        { "id": "condition.exhaustion.save", "target": "save", "value": -4, "op": "add", "bonusType": "untyped", "appliesTo": null },
-        { "id": "condition.exhaustion.check", "target": "check", "value": -4, "op": "add", "bonusType": "untyped", "appliesTo": null }
+        {
+          "id": "condition.exhaustion.speed",
+          "target": "speed",
+          "value": -10,
+          "op": "add",
+          "bonusType": "untyped",
+          "appliesTo": "walk"
+        },
+        {
+          "id": "condition.exhaustion.attack",
+          "target": "attack",
+          "value": -4,
+          "op": "add",
+          "bonusType": "untyped",
+          "appliesTo": null
+        },
+        {
+          "id": "condition.exhaustion.save",
+          "target": "save",
+          "value": -4,
+          "op": "add",
+          "bonusType": "untyped",
+          "appliesTo": null
+        },
+        {
+          "id": "condition.exhaustion.check",
+          "target": "check",
+          "value": -4,
+          "op": "add",
+          "bonusType": "untyped",
+          "appliesTo": null
+        }
       ],
       "rules": []
     },
@@ -33,10 +89,38 @@
       "level": 3,
       "name": "Exhaustion 3",
       "modifiers": [
-        { "id": "condition.exhaustion.speed", "target": "speed", "value": -15, "op": "add", "bonusType": "untyped", "appliesTo": "walk" },
-        { "id": "condition.exhaustion.attack", "target": "attack", "value": -6, "op": "add", "bonusType": "untyped", "appliesTo": null },
-        { "id": "condition.exhaustion.save", "target": "save", "value": -6, "op": "add", "bonusType": "untyped", "appliesTo": null },
-        { "id": "condition.exhaustion.check", "target": "check", "value": -6, "op": "add", "bonusType": "untyped", "appliesTo": null }
+        {
+          "id": "condition.exhaustion.speed",
+          "target": "speed",
+          "value": -15,
+          "op": "add",
+          "bonusType": "untyped",
+          "appliesTo": "walk"
+        },
+        {
+          "id": "condition.exhaustion.attack",
+          "target": "attack",
+          "value": -6,
+          "op": "add",
+          "bonusType": "untyped",
+          "appliesTo": null
+        },
+        {
+          "id": "condition.exhaustion.save",
+          "target": "save",
+          "value": -6,
+          "op": "add",
+          "bonusType": "untyped",
+          "appliesTo": null
+        },
+        {
+          "id": "condition.exhaustion.check",
+          "target": "check",
+          "value": -6,
+          "op": "add",
+          "bonusType": "untyped",
+          "appliesTo": null
+        }
       ],
       "rules": []
     },
@@ -44,10 +128,38 @@
       "level": 4,
       "name": "Exhaustion 4",
       "modifiers": [
-        { "id": "condition.exhaustion.speed", "target": "speed", "value": -20, "op": "add", "bonusType": "untyped", "appliesTo": "walk" },
-        { "id": "condition.exhaustion.attack", "target": "attack", "value": -8, "op": "add", "bonusType": "untyped", "appliesTo": null },
-        { "id": "condition.exhaustion.save", "target": "save", "value": -8, "op": "add", "bonusType": "untyped", "appliesTo": null },
-        { "id": "condition.exhaustion.check", "target": "check", "value": -8, "op": "add", "bonusType": "untyped", "appliesTo": null }
+        {
+          "id": "condition.exhaustion.speed",
+          "target": "speed",
+          "value": -20,
+          "op": "add",
+          "bonusType": "untyped",
+          "appliesTo": "walk"
+        },
+        {
+          "id": "condition.exhaustion.attack",
+          "target": "attack",
+          "value": -8,
+          "op": "add",
+          "bonusType": "untyped",
+          "appliesTo": null
+        },
+        {
+          "id": "condition.exhaustion.save",
+          "target": "save",
+          "value": -8,
+          "op": "add",
+          "bonusType": "untyped",
+          "appliesTo": null
+        },
+        {
+          "id": "condition.exhaustion.check",
+          "target": "check",
+          "value": -8,
+          "op": "add",
+          "bonusType": "untyped",
+          "appliesTo": null
+        }
       ],
       "rules": []
     },
@@ -55,10 +167,38 @@
       "level": 5,
       "name": "Exhaustion 5",
       "modifiers": [
-        { "id": "condition.exhaustion.speed", "target": "speed", "value": -25, "op": "add", "bonusType": "untyped", "appliesTo": "walk" },
-        { "id": "condition.exhaustion.attack", "target": "attack", "value": -10, "op": "add", "bonusType": "untyped", "appliesTo": null },
-        { "id": "condition.exhaustion.save", "target": "save", "value": -10, "op": "add", "bonusType": "untyped", "appliesTo": null },
-        { "id": "condition.exhaustion.check", "target": "check", "value": -10, "op": "add", "bonusType": "untyped", "appliesTo": null }
+        {
+          "id": "condition.exhaustion.speed",
+          "target": "speed",
+          "value": -25,
+          "op": "add",
+          "bonusType": "untyped",
+          "appliesTo": "walk"
+        },
+        {
+          "id": "condition.exhaustion.attack",
+          "target": "attack",
+          "value": -10,
+          "op": "add",
+          "bonusType": "untyped",
+          "appliesTo": null
+        },
+        {
+          "id": "condition.exhaustion.save",
+          "target": "save",
+          "value": -10,
+          "op": "add",
+          "bonusType": "untyped",
+          "appliesTo": null
+        },
+        {
+          "id": "condition.exhaustion.check",
+          "target": "check",
+          "value": -10,
+          "op": "add",
+          "bonusType": "untyped",
+          "appliesTo": null
+        }
       ],
       "rules": []
     },
@@ -66,10 +206,38 @@
       "level": 6,
       "name": "Exhaustion 6",
       "modifiers": [
-        { "id": "condition.exhaustion.speed", "target": "speed", "value": -30, "op": "add", "bonusType": "untyped", "appliesTo": "walk" },
-        { "id": "condition.exhaustion.attack", "target": "attack", "value": -12, "op": "add", "bonusType": "untyped", "appliesTo": null },
-        { "id": "condition.exhaustion.save", "target": "save", "value": -12, "op": "add", "bonusType": "untyped", "appliesTo": null },
-        { "id": "condition.exhaustion.check", "target": "check", "value": -12, "op": "add", "bonusType": "untyped", "appliesTo": null }
+        {
+          "id": "condition.exhaustion.speed",
+          "target": "speed",
+          "value": -30,
+          "op": "add",
+          "bonusType": "untyped",
+          "appliesTo": "walk"
+        },
+        {
+          "id": "condition.exhaustion.attack",
+          "target": "attack",
+          "value": -12,
+          "op": "add",
+          "bonusType": "untyped",
+          "appliesTo": null
+        },
+        {
+          "id": "condition.exhaustion.save",
+          "target": "save",
+          "value": -12,
+          "op": "add",
+          "bonusType": "untyped",
+          "appliesTo": null
+        },
+        {
+          "id": "condition.exhaustion.check",
+          "target": "check",
+          "value": -12,
+          "op": "add",
+          "bonusType": "untyped",
+          "appliesTo": null
+        }
       ],
       "rules": []
     }

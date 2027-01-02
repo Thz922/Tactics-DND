@@ -1,6 +1,6 @@
 # DATA_FORMAT.md — 内容包、实体信封与 JSON AST
 
-本文件定义资源包的目录结构、`pack.json`、实体信封、ID/引用/覆盖规则、JSON AST 与加载哈希/导入约束。`schemaVersion = 9`、`astVersion = 5`、`packFormat = 1`。
+本文件定义资源包的目录结构、`pack.json`、实体信封、ID/引用/覆盖规则、JSON AST 与加载哈希/导入约束。`schemaVersion = 10`、`astVersion = 5`、`packFormat = 1`。
 
 结构概览：
 
@@ -17,7 +17,7 @@ assets/
 | 名称 | 接收数值 | 简要职责 |
 |---|---|---|
 | `packFormat` | 整数；当前仅 `1` | 包结构版本 |
-| `schemaVersion` | 整数；当前 `9` | 实体 schema 版本 |
+| `schemaVersion` | 整数；当前 `10` | 实体 schema 版本 |
 | `astVersion` | 整数；当前 `5` | 逻辑 AST 原语集版本 |
 | `id` | 字符串 `^[a-z][a-z0-9_]*$` | 包 id 与实体命名空间 |
 | `version` | 字符串（精确版本） | 包版本，依赖按精确字符串匹配 |
@@ -47,7 +47,7 @@ assets/
 | 名称 | 接收数值 | 简要职责 |
 |---|---|---|
 | `kind` | `unit \| character \| item \| object \| spell \| condition \| area_effect \| map \| effect \| trigger \| campaign` | 实体种类，必须与目录一致 |
-| `schemaVersion` | 整数；当前 `9` | 与 `pack.json` 一致 |
+| `schemaVersion` | 整数；当前 `10` | 与 `pack.json` 一致 |
 | `id` | `<packId>.<kind>.<snake_case>`（覆盖实体可用原 id） | 全局内容 id |
 | `version` | 正整数 | 内容修改时递增，哈希使用 `id@version` |
 | `ruleset` | `"2014" \| "2024"`（可选） | 必须与 manifest 一致 |

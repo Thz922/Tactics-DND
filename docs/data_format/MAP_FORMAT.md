@@ -1,6 +1,6 @@
 # MAP_FORMAT.md — 地图、Tile 平面与 `.tiles`
 
-本文件定义 `map`（`maps/*.json`）的 base+overlays 平面、边界墙、tileset、放置物/出生点引用与可选 `.tiles` 二进制负载。`schemaVersion = 9`、`.tiles` 的 `formatVersion = 1`。
+本文件定义 `map`（`maps/*.json`）的 base+overlays 平面、边界墙、tileset、放置物/出生点引用与可选 `.tiles` 二进制负载。`schemaVersion = 10`、`.tiles` 的 `formatVersion = 1`。
 
 结构概览：
 
@@ -80,7 +80,7 @@ map.json
 | 值字段 | 地面用 `tile`，墙用 `wall` | 引用字典 id |
 | 光照优先级 | 地面覆盖 `lighting` > 地面图块 `lighting` > 层 `ambientLight` > `bright` | 编译期解析为逐格 `lighting[]` |
 
-约束：坐标必须在范围内；`from ≤ to`；未知 id 拒绝。光照字段为 `schemaVersion = 9` 的向后兼容可选增量，现有地图缺省全明亮。
+约束：坐标必须在范围内；`from ≤ to`；未知 id 拒绝。光照字段为 `schemaVersion = 10` 的向后兼容可选增量，现有地图缺省全明亮。
 
 ### 边界墙平面
 
@@ -148,4 +148,4 @@ Logical payload（未压缩，按 z 升序逐层）：每层依次为 `z: u16`�
 | 文件大小 | ≤ 64 MiB | 限制读取 |
 | 解压后负载 | ≤ 128 MiB | 防止解压膨胀 |
 | 一致性 | magic/版本/尺寸/`tileFt`/字典长度/层数/压缩方式/RLE 长度与索引/hash 与 manifest 一致 | 加载校验 |
-| 工具 | `npm run map:tiles -- encode|decode|verify ...` | 编解码与校验 |
+| 工具 | `dotnet run --project godot/engine/TacticsDND.Tools -c Release -- map-tiles encode|decode|verify ...` | C# 编解码与校验（`TileCodec` / `MapLoader` / `TacticsDND.Tools`） |

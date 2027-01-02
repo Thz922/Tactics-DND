@@ -1,6 +1,6 @@
 # CAMPAIGN_FORMAT.md — 战役清单
 
-本文件定义 `campaign`（`campaigns/*.json`）：玩家角色、敌人、地图、资源依赖与开局映射。`schemaVersion = 9`。
+本文件定义 `campaign`（`campaigns/*.json`）：玩家角色、敌人、地图、资源依赖与开局映射。`schemaVersion = 10`。
 
 ## 顶层字段
 

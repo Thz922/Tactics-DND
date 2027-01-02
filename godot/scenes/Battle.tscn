@@ -1,0 +1,233 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/UI/BattleScreen.cs" id="1_battle"]
+[ext_resource type="Script" path="res://scripts/Board/BoardView.cs" id="2_board"]
+[ext_resource type="Script" path="res://scripts/UI/Components/BackdropArt.cs" id="3_backdrop"]
+[ext_resource type="Script" path="res://scripts/UI/Components/BoardFrameArt.cs" id="4_boardframe"]
+[ext_resource type="Script" path="res://scripts/UI/Components/PixelScrollArea.cs" id="5_scroll"]
+
+[node name="Battle" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_battle")
+
+[node name="Backdrop" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("3_backdrop")
+Variant = "battle"
+
+[node name="Topbar" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 54.0
+grow_horizontal = 2
+
+[node name="TopbarMargin" type="MarginContainer" parent="Topbar"]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 8
+
+[node name="TopbarRow" type="HBoxContainer" parent="Topbar/TopbarMargin"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="TopbarLeft" type="HBoxContainer" parent="Topbar/TopbarMargin/TopbarRow"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="TopbarCenter" type="HBoxContainer" parent="Topbar/TopbarMargin/TopbarRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+alignment = 1
+
+[node name="TopbarRight" type="HBoxContainer" parent="Topbar/TopbarMargin/TopbarRow"]
+layout_mode = 2
+theme_override_constants/separation = 6
+alignment = 2
+
+[node name="Body" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 12.0
+offset_top = 66.0
+offset_right = -12.0
+offset_bottom = -12.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="LayoutRow" type="HBoxContainer" parent="Body"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="LeftShell" type="Control" parent="Body/LayoutRow"]
+custom_minimum_size = Vector2(236, 0)
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="BattleLeft" type="ScrollContainer" parent="Body/LayoutRow/LeftShell"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("5_scroll")
+
+[node name="LeftContent" type="VBoxContainer" parent="Body/LayoutRow/LeftShell/BattleLeft"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 10
+
+[node name="Center" type="PanelContainer" parent="Body/LayoutRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="BoardShell" type="Control" parent="Body/LayoutRow/Center"]
+clip_contents = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="InnerFrame" type="Control" parent="Body/LayoutRow/Center/BoardShell"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("4_boardframe")
+
+[node name="BoardView" type="Control" parent="Body/LayoutRow/Center/BoardShell"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 4.0
+offset_top = 4.0
+offset_right = -4.0
+offset_bottom = -4.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("2_board")
+
+[node name="LayerSelectorSlot" type="Control" parent="Body/LayoutRow/Center/BoardShell"]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 8.0
+offset_right = 80.0
+offset_bottom = 220.0
+mouse_filter = 2
+
+[node name="BoardHint" type="Label" parent="Body/LayoutRow/Center/BoardShell"]
+layout_mode = 1
+mouse_filter = 2
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 8.0
+offset_top = -40.0
+offset_right = -8.0
+offset_bottom = -6.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_colors/font_color = Color(0.909804, 0.858824, 0.784314, 1)
+theme_override_colors/font_outline_color = Color(0.0705882, 0.0509804, 0.0352941, 1)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 12
+autowrap_mode = 2
+
+[node name="ConnectionOverlay" type="Control" parent="Body/LayoutRow/Center/BoardShell"]
+visible = false
+mouse_filter = 1
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="DiceOverlaySlot" type="Control" parent="Body/LayoutRow/Center/BoardShell"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 4.0
+offset_top = 4.0
+offset_right = -4.0
+offset_bottom = -4.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="BattleRight" type="VBoxContainer" parent="Body/LayoutRow"]
+custom_minimum_size = Vector2(372, 0)
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="InspectorSlot" type="MarginContainer" parent="Body/LayoutRow/BattleRight"]
+clip_contents = true
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="ActionCardSlot" type="MarginContainer" parent="Body/LayoutRow/BattleRight"]
+layout_mode = 2
+
+[node name="LogDrawer" type="PanelContainer" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 12.0
+offset_top = -260.0
+offset_right = -12.0
+offset_bottom = -12.0
+grow_horizontal = 2
+grow_vertical = 0
+
+[node name="PromptLayer" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="HelpLayer" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="TransitionSlot" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2

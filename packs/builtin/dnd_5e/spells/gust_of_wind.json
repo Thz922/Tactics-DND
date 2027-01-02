@@ -1,6 +1,6 @@
 {
   "kind": "spell",
-  "schemaVersion": 9,
+  "schemaVersion": 10,
   "id": "dnd_5e.spell.gust_of_wind",
   "version": 1,
   "ruleset": "2024",

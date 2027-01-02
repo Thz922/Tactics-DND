@@ -1,6 +1,6 @@
 {
   "kind": "map",
-  "schemaVersion": 9,
+  "schemaVersion": 10,
   "id": "dnd_5e.map.two_story_tower",
   "version": 1,
   "ruleset": "2024",
@@ -121,91 +121,157 @@
         "base": "tower_floor",
         "overlays": [
           {
-            "at": [5, 4],
+            "at": [
+              5,
+              4
+            ],
             "tile": "tower_stairs"
           },
           {
-            "at": [5, 11],
+            "at": [
+              5,
+              11
+            ],
             "tile": "tower_stairs"
           },
           {
-            "at": [5, 6],
+            "at": [
+              5,
+              6
+            ],
             "tile": "tower_wall"
           },
           {
-            "at": [6, 6],
+            "at": [
+              6,
+              6
+            ],
             "tile": "tower_wall"
           },
           {
-            "at": [9, 6],
+            "at": [
+              9,
+              6
+            ],
             "tile": "tower_wall"
           },
           {
-            "at": [10, 6],
+            "at": [
+              10,
+              6
+            ],
             "tile": "tower_wall"
           },
           {
-            "at": [5, 9],
+            "at": [
+              5,
+              9
+            ],
             "tile": "tower_wall"
           },
           {
-            "at": [6, 9],
+            "at": [
+              6,
+              9
+            ],
             "tile": "tower_wall"
           },
           {
-            "at": [9, 9],
+            "at": [
+              9,
+              9
+            ],
             "tile": "tower_wall"
           },
           {
-            "at": [10, 9],
+            "at": [
+              10,
+              9
+            ],
             "tile": "tower_wall"
           },
           {
-            "at": [14, 7],
+            "at": [
+              14,
+              7
+            ],
             "tile": "tower_wall"
           },
           {
-            "at": [14, 8],
+            "at": [
+              14,
+              8
+            ],
             "tile": "tower_wall"
           },
           {
-            "at": [3, 5],
+            "at": [
+              3,
+              5
+            ],
             "tile": "tower_pillar"
           },
           {
-            "at": [3, 10],
+            "at": [
+              3,
+              10
+            ],
             "tile": "tower_pillar"
           },
           {
-            "at": [7, 5],
+            "at": [
+              7,
+              5
+            ],
             "tile": "tower_pillar"
           },
           {
-            "at": [7, 10],
+            "at": [
+              7,
+              10
+            ],
             "tile": "tower_pillar"
           },
           {
-            "at": [11, 5],
+            "at": [
+              11,
+              5
+            ],
             "tile": "tower_pillar"
           },
           {
-            "at": [11, 10],
+            "at": [
+              11,
+              10
+            ],
             "tile": "tower_pillar"
           },
           {
-            "at": [5, 2],
+            "at": [
+              5,
+              2
+            ],
             "tile": "tower_pillar"
           },
           {
-            "at": [5, 13],
+            "at": [
+              5,
+              13
+            ],
             "tile": "tower_pillar"
           },
           {
-            "at": [13, 6],
+            "at": [
+              13,
+              6
+            ],
             "tile": "tower_pillar"
           },
           {
-            "at": [13, 9],
+            "at": [
+              13,
+              9
+            ],
             "tile": "tower_pillar"
           }
         ]
@@ -215,13 +281,25 @@
           "base": "none",
           "overlays": [
             {
-              "from": [0, 0],
-              "to": [15, 0],
+              "from": [
+                0,
+                0
+              ],
+              "to": [
+                15,
+                0
+              ],
               "wall": "tower_stone_wall"
             },
             {
-              "from": [0, 16],
-              "to": [15, 16],
+              "from": [
+                0,
+                16
+              ],
+              "to": [
+                15,
+                16
+              ],
               "wall": "tower_stone_wall"
             }
           ]
@@ -230,18 +308,36 @@
           "base": "none",
           "overlays": [
             {
-              "from": [0, 0],
-              "to": [0, 6],
+              "from": [
+                0,
+                0
+              ],
+              "to": [
+                0,
+                6
+              ],
               "wall": "tower_stone_wall"
             },
             {
-              "from": [0, 9],
-              "to": [0, 15],
+              "from": [
+                0,
+                9
+              ],
+              "to": [
+                0,
+                15
+              ],
               "wall": "tower_stone_wall"
             },
             {
-              "from": [16, 0],
-              "to": [16, 15],
+              "from": [
+                16,
+                0
+              ],
+              "to": [
+                16,
+                15
+              ],
               "wall": "tower_stone_wall"
             }
           ]
@@ -319,26 +415,50 @@
         "base": "void",
         "overlays": [
           {
-            "from": [4, 0],
-            "to": [15, 3],
+            "from": [
+              4,
+              0
+            ],
+            "to": [
+              15,
+              3
+            ],
             "tile": "tower_upper"
           },
           {
-            "from": [4, 12],
-            "to": [15, 15],
+            "from": [
+              4,
+              12
+            ],
+            "to": [
+              15,
+              15
+            ],
             "tile": "tower_upper"
           },
           {
-            "from": [12, 4],
-            "to": [15, 11],
+            "from": [
+              12,
+              4
+            ],
+            "to": [
+              15,
+              11
+            ],
             "tile": "tower_upper"
           },
           {
-            "at": [5, 3],
+            "at": [
+              5,
+              3
+            ],
             "tile": "tower_stairs"
           },
           {
-            "at": [5, 12],
+            "at": [
+              5,
+              12
+            ],
             "tile": "tower_stairs"
           }
         ]
@@ -348,13 +468,25 @@
           "base": "none",
           "overlays": [
             {
-              "from": [4, 0],
-              "to": [15, 0],
+              "from": [
+                4,
+                0
+              ],
+              "to": [
+                15,
+                0
+              ],
               "wall": "tower_stone_wall"
             },
             {
-              "from": [4, 16],
-              "to": [15, 16],
+              "from": [
+                4,
+                16
+              ],
+              "to": [
+                15,
+                16
+              ],
               "wall": "tower_stone_wall"
             }
           ]
@@ -363,8 +495,14 @@
           "base": "none",
           "overlays": [
             {
-              "from": [16, 0],
-              "to": [16, 15],
+              "from": [
+                16,
+                0
+              ],
+              "to": [
+                16,
+                15
+              ],
               "wall": "tower_stone_wall"
             }
           ]

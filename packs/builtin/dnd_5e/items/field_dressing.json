@@ -1,0 +1,54 @@
+{
+  "kind": "item",
+  "schemaVersion": 10,
+  "id": "dnd_5e.item.field_dressing",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Field Dressing",
+  "description": "A reusable dressing kit that restores 1d4 + 1 hit points as a bonus action. It has 3 durability; when its durability reaches 0 it breaks.",
+  "category": "consumable",
+  "rarity": "common",
+  "cost": {
+    "amount": 15,
+    "unit": "gp"
+  },
+  "weight": 0.5,
+  "tags": [
+    "medical",
+    "healing",
+    "durable"
+  ],
+  "equip": null,
+  "effects": [],
+  "durability": {
+    "max": 3,
+    "breakOnZero": true
+  },
+  "use": {
+    "economy": "bonusAction",
+    "targeting": {
+      "kind": "self"
+    },
+    "saveDc": 13,
+    "attackBonus": 0,
+    "effects": [
+      {
+        "id": "heal",
+        "actions": [
+          {
+            "op": "heal",
+            "target": {
+              "ref": "$self"
+            },
+            "amount": "1d4 + 1"
+          }
+        ]
+      }
+    ]
+  },
+  "uses": null,
+  "destroyOnUse": false,
+  "presentation": {
+    "icon": "dnd_5e:item.field_dressing"
+  }
+}

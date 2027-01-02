@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>TacticsDND.Conformance</RootNamespace>
+    <AssemblyName>TacticsDND.Conformance</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../TacticsDND.Core/TacticsDND.Core.csproj" />
+    <ProjectReference Include="../TacticsDND.Content/TacticsDND.Content.csproj" />
+    <ProjectReference Include="../TacticsDND.Engine/TacticsDND.Engine.csproj" />
+    <ProjectReference Include="../../../rulesets/dnd2024/TacticsDND.Rulesets.Dnd2024.csproj" />
+  </ItemGroup>
+</Project>

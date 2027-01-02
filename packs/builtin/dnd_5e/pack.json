@@ -1,9 +1,9 @@
 {
   "packFormat": 1,
-  "schemaVersion": 9,
+  "schemaVersion": 10,
   "astVersion": 5,
   "id": "dnd_5e",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "name": "D&D 5E 2024 Sample",
   "ruleset": "2024",
   "priority": 0,

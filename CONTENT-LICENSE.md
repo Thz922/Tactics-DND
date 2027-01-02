@@ -18,9 +18,8 @@ changes, and distribute your contributions under the same license.
 
 ## Not covered by this license
 
-- **Software source code** (`shared/`, `engine/`, `src/`, `src-tauri/`,
-  `scripts/`, and other code files): licensed under the MIT License, see
-  [LICENSE](LICENSE).
+- **Software source code** (`godot/`, `rulesets/`, launcher scripts, and other
+  code files): licensed under the MIT License, see [LICENSE](LICENSE).
 - **SRD 5.2.1-derived content** (SRD spells, monsters, items, and their
   Chinese translations and JSON adaptations): licensed under CC-BY-4.0, see
   [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). CC-BY-4.0 permits

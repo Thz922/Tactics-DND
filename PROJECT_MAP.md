@@ -4,88 +4,86 @@
 
 ```text
 Tactics-DND/
-├─ shared/                 UI 与引擎共用的纯契约与工具
-├─ engine/                 Node sidecar 引擎
-│  ├─ core/                规则集无关循环、骰子、区域、Probe、Effect、地图、事务
-│  ├─ rulesets/dnd2024/    2024 规则集实现
-│  ├─ content/             资源包与内容加载/校验
-│  ├─ net/                 房间 Hub、WebSocket、UDP 发现
-│  └─ scenarios/           遭遇与战役开局
-├─ src/                    前端 UI（React 面板 + Phaser 棋盘）
-│  ├─ app/                 应用流程、屏幕注册、Tauri 桥接
-│  ├─ screens/             主菜单 / 战斗 / 结算三屏
-│  ├─ components/          通用像素 UI 组件
-│  ├─ panels/              战斗界面侧栏与确认面板
-│  ├─ render/              Phaser 棋盘、像素纹理、战斗反馈
-│  ├─ animations/          声明式动画播放与默认攻击射线
-│  ├─ selection/           可选中格视觉投影
-│  ├─ fog/                 战争迷雾规则选项读取与展示辅助
-│  ├─ state/               战斗会话与设置状态
-│  ├─ content/             规则说明、目标与操作帮助文案
-│  ├─ sequencer/           事件日志中文转换
-│  ├─ transport/           WebSocket 协议客户端
-│  └─ styles/              主题 token 与样式
-├─ src-tauri/              Tauri 2 外壳与引擎进程管理
-├─ packs/                  内置 resourcepack（示例 dnd_5e）
-├─ scripts/                冒烟脚本、内容包校验、地图工具
-└─ docs/                   格式规范与设计文档
+├─ godot/                    Godot 4.8 .NET（C#）工程
+│  ├─ scenes/                App / BootSplash / MainMenu / Battle / Result 场景骨架
+│  ├─ scripts/               App、Content、Models、Logic、Net、Board、UI 脚本
+│  ├─ engine/                C# 引擎库与工具
+│  │  ├─ TacticsDND.Core/        纯契约、循环、骰子、几何、Probe/Effect、JSON/哈希
+│  │  ├─ TacticsDND.Ai/          纯 AI 求解：移动图距离场、锚点场/关系带场/评分场与动作比较
+│  │  ├─ TacticsDND.Content/     资源包加载、校验与地图 .tiles 编解码
+│  │  ├─ TacticsDND.Engine/      遭遇工厂、GameHub、回放、协议、WS 服务端、UDP 发现
+│  │  ├─ TacticsDND.Conformance/ 黄金样张与工具/地块一致性测试器
+│  │  └─ TacticsDND.Tools/       validate-pack 与 map-tiles 控制台工具
+│  ├─ tests/fixtures/        冻结黄金样张（引擎/协议/回放/工具与地块）
+│  ├─ tests/ui/              实机 UI 辅助脚本（窗口相对坐标截图/点击/按键/启停）
+│  └─ assets/                UI/棋盘资源
+├─ rulesets/dnd2024/         C# 2024 规则集类库（编译期引用）
+├─ packs/                    外置 resourcepack（示例 dnd_5e）
+├─ docs/                     格式规范、设计文档与迁移记录
+├─ 启动游戏.bat              Godot 工程快捷启动
+├─ 启动Godot测试.bat         窗口启动 + 无头自测（smoke1–4 / both / all）
+└─ refs/                     本地参考资料（不随仓库分发）
 ```
 
 ## 职责摘要
 
-| 目录 | 职责 |
+| 目录 / 文件 | 职责 |
 |---|---|
-| `shared/` | 协议、状态、内容、状态效果/区域云、瞄准结果、迷雾视图与回放 zod schema；RNG、哈希、规则集版本 |
-| `engine/core/` | 通用战斗循环与规则集无关的纯函数能力（骰子、区域、Probe、Effect、状态/区域契约、地图契约、视图） |
-| `engine/rulesets/dnd2024/` | 2024 规则集：先攻、回合、移动、攻击、施法、统一瞄准/轨迹解析、战争迷雾视线/记忆/投影、Effect、状态效果、区域效果云、共用动作执行、派生与合法动作 |
-| `engine/content/` | 读取并校验 resourcepack 的 manifest、实体、地图/传送点与资产引用 |
-| `engine/net/` | 权威房间 Hub、WebSocket 传输与房间号 UDP 发现 |
-| `engine/scenarios/` | 根据战役内容创建遭遇与初始状态 |
-| `src/app/` | 屏幕流程、过场、启动 Loading 淡出、设置、玩家状态、Tauri 命令桥接 |
-| `src/screens/` | 三屏页面布局与交互编排 |
-| `src/components/` | 通用像素面板、按钮、弹窗、滚动区域、过场、楼层选择条、武器/法术卡片组件 |
-| `src/panels/` | 先攻、单位/地块检查器、动作/法术选择、日志等业务面板 |
-| `src/render/` | Phaser 场景、地图/单位/状态/区域云绘制、内置 SVG token/地砖/状态/云资产、事件动画编排、骰点交互动画、像素弹窗 |
-| `src/animations/` | 动画注册表、几何采样、Phaser 播放器、默认攻击模板（多目标射线/区域覆盖/锥形放射） |
-| `src/selection/` | 可选中格与预览视觉投影纯函数 |
-| `src/fog/` | 战争迷雾规则选项读取、格点不确定性/知识状态等展示辅助纯函数 |
-| `src/state/` | 协议会话、快照、选择状态、设置持久化 |
-| `src/content/` | 规则集摘要、胜利目标与战斗文案映射 |
-| `src/sequencer/` | 将引擎事件转为中文日志条目 |
-| `src/transport/` | WebSocket 消息收发 |
-| `src/styles/` | 设计 token、基础样式与页面样式 |
-| `src-tauri/` | Tauri 命令、窗口配置、打包资源配置与本地引擎启动 |
-| `packs/` | resourcepack 内容与示例包（发布时外置分发） |
-| `scripts/` | 冒烟/校验/地图编码与发布打包工具 |
-| `docs/` | 格式参考、UI 与设计文档 |
+| `godot/scenes/` | `App`、`BootSplash`、`MainMenu`、`Battle`、`Result` 场景骨架与节点布局 |
+| `godot/scripts/App/` | 应用流程、启动 Loading、过场阶段机、命令行参数与外置路径、`CSharpEngineHost`（进程内单机/主机宿主）、Phase 1–4 无头自测 |
+| `godot/scripts/Content/` | 战役目录解析、玩家状态/界面设置存储、回放保存 |
+| `godot/scripts/Models/` | 协议/状态/地图/合法动作/迷雾/视图/动画 DTO（System.Text.Json） |
+| `godot/scripts/Logic/` | 纯逻辑：迷雾、选择遮罩、事件日志/战斗文案、规则书、资源解析、战斗反馈、5×7 像素字库、骰点逻辑 |
+| `godot/scripts/Net/` | `IProtocolClient`（WebSocket 加入 + 进程内适配器）、`GameSession`、contentHash、房间发现 |
+| `godot/scripts/Board/` | 棋盘渲染与输入、程序化像素纹理、动画几何/默认攻击/声明式动画运行时与事件编排 |
+| `godot/scripts/UI/` | 主题 token/Theme/LayoutSpec、主菜单/战斗/结算三屏、过场层、骰点覆盖层、通用组件与业务面板 |
+| `godot/engine/TacticsDND.Core/` | 纯 C# 契约/循环/骰子/区域几何/Probe/Effect/状态 DOM 模型、JS 兼容 canonical JSON 与 FNV-1a 哈希、常量；不引用 Godot、不做 I/O |
+| `godot/engine/TacticsDND.Ai/` | 行动 AI 纯求解：移动图距离场、锚点场/关系带场/评分场、动作期望加权与单命令选择；不引用规则集 |
+| `godot/engine/TacticsDND.Content/` | 读取并校验 resourcepack（`PackLoader`/`PackValidator`）、地图编译与 `.tiles` 编解码（`MapLoader`/`TileCodec`）、目录构建 |
+| `godot/engine/TacticsDND.Engine/` | 遭遇工厂、`LocalEngine`、`GameHub`、回放导出、协议编解码、最小 RFC6455 WebSocket 服务端、UDP 房间发现 |
+| `godot/engine/TacticsDND.Tools/` | C# 控制台：`validate-pack` 资源包校验；`map-tiles encode|decode|verify` 地图 `.tiles` 工具 |
+| `godot/engine/TacticsDND.Conformance/` | 黄金样张一致性测试器：primitives/content/encounters/scenarios/protocol/replay 与工具/`.tiles` 检查 |
+| `godot/tests/fixtures/` | 冻结黄金样张（来自旧 Node 引擎与旧工具，用于回归；`tools/` 为校验/地块基线） |
+| `godot/tests/ui/` | 实机 UI 验证辅助脚本 `GameUi.ps1`（launch/shot/click/move/wheel/key/rect/stop；窗口相对坐标，已处理 DPI） |
+| `rulesets/dnd2024/` | C# 2024 规则集（Core 契约实现：先攻/回合/移动/攻击/施法/瞄准/迷雾/状态/云/Effect/合法动作），由组合根显式注册 |
+| `packs/` | 外置 resourcepack 内容与示例包（发布/运行时保持外置） |
+| `docs/` | 格式参考、UI/回放/动画文档与迁移记录；`MIGRATION_PLAN.md` 记录迁移次序与完成状态 |
+| `godot/LAYOUT.md` | 三屏与棋盘布局分区、节点/脚本/尺寸常量对应关系 |
+| `启动游戏.bat` | 探测 `DOTNET_ROOT`/`GODOT_EXE`、构建 `godot/TacticsDnd.csproj` 并启动 Godot 工程 |
+| `启动Godot测试.bat` | 同上构建后按参数运行 `--phase1/2/3/4-smoke` 或启动窗口（`smoke1..4`/`both`/`all`） |
 
 ## 常用内容索引
 
 | 想找什么 | 入口 |
 |---|---|
-| 启动与项目入口 | `README.md`、`启动游戏.bat`、`npm run app` |
-| 测试版打包 | `README.md`、`scripts/build-engine.mjs`、`scripts/package-portable.mjs`、`src-tauri/tauri.conf.json` |
-| 多层地图/传送点 | `shared/map.ts`、`engine/core/map/`、`engine/rulesets/dnd2024/grid.ts`、`src/components/LayerSelector.tsx`、`src/render/BoardScene.ts` |
-| 攻击/法术瞄准与轨迹 | `shared/aim.ts`、`shared/point.ts`、`engine/rulesets/dnd2024/aim/`、`engine/core/area/`、`src/selection/selectionVisuals.ts`、`src/animations/defaultAttack.ts` |
-| 战争迷雾/视线与信息遮蔽 | `shared/fog.ts`、`engine/rulesets/dnd2024/visibility/`、`src/fog/`、`src/panels/UnitPanel.tsx`、`src/render/BoardScene.ts` |
-| 状态效果（condition） | `shared/condition.ts`、`engine/rulesets/dnd2024/conditions/`、`src/panels/UnitPanel.tsx`、`src/render/conditionArt.ts` |
-| 区域效果云（area_effect） | `shared/area-effect.ts`、`engine/rulesets/dnd2024/areas/`、`packs/builtin/dnd_5e/area_effects/`、`src/render/areaArt.ts` |
-| 双层高塔测试地图 | `packs/builtin/dnd_5e/maps/two_story_tower.json`、`packs/builtin/dnd_5e/campaigns/tower_ambush.json`、`src/render/tileArt.ts` |
+| 启动与项目入口 | `README.md`、`启动游戏.bat`、`启动Godot测试.bat`、`godot/project.godot`、`godot/scenes/App.tscn` |
+| 构建与自测命令 / 实机 UI 快速验证 | `CLAUDE.md`、`godot/README.md`、`启动Godot测试.bat`、`godot/tests/ui/GameUi.ps1` |
+| 资源包校验 | `godot/engine/TacticsDND.Tools/Program.cs`、`godot/engine/TacticsDND.Content/PackValidator.cs` |
+| 地图 `.tiles` 工具/格式 | `godot/engine/TacticsDND.Tools/Program.cs`、`godot/engine/TacticsDND.Content/TileCodec.cs`、`docs/data_format/MAP_FORMAT.md` |
+| 多层地图/传送点 | `godot/engine/TacticsDND.Content/MapLoader.cs`、`rulesets/dnd2024/Grid.cs`、`godot/scripts/Board/BoardView.cs`、`docs/data_format/MAP_FORMAT.md` |
+| 攻击/法术瞄准与轨迹 | `godot/engine/TacticsDND.Core/AreaGeometry.cs`、`rulesets/dnd2024/Aim*.cs`、`rulesets/dnd2024/Spells*.cs`、`godot/scripts/Logic/SelectionVisuals.cs`、`godot/scripts/Board/DefaultAttack.cs` |
+| 战争迷雾/视线与信息遮蔽 | `rulesets/dnd2024/Visibility*.cs`、`godot/scripts/Logic/FogLogic.cs`、`godot/scripts/UI/Panels/`、`godot/scripts/Board/BoardView.cs` |
+| 状态效果（condition） | `rulesets/dnd2024/Condition*.cs`、`packs/builtin/dnd_5e/conditions/`、`godot/scripts/UI/Panels/` |
+| 区域效果云（area_effect） | `rulesets/dnd2024/Areas*.cs`、`packs/builtin/dnd_5e/area_effects/`、`godot/scripts/UI/Panels/` |
+| 双层高塔测试地图 | `packs/builtin/dnd_5e/maps/two_story_tower.json`、`packs/builtin/dnd_5e/campaigns/tower_ambush.json` |
 | 文档总目录 | `docs/INDEX.md` |
 | 待办事项 | `RESERVED.md` |
-| 包结构、实体信封、AST、哈希 | `docs/data_format/DATA_FORMAT.md`、`shared/` |
-| 物品/放置物件/Backpack | `docs/data_format/ITEM_OBJECT_FORMAT.md`、`shared/{item,object}.ts` |
-| 地图与 `.tiles` | `docs/data_format/MAP_FORMAT.md`、`shared/map.ts`、`scripts/map-tiles.mjs` |
-| 法术与环位 | `docs/data_format/SPELL_FORMAT.md`、`shared/spell.ts` |
-| 战役 | `docs/data_format/CAMPAIGN_FORMAT.md`、`shared/campaign.ts` |
-| Effect / Trigger / Probe | `docs/backend_logic/{EFFECT_FORMAT,TRIGGER_PROBE}.md`、`shared/effect.ts` |
-| 战斗循环与同步契约 | `docs/backend_logic/GAME_LOOP.md`、`engine/core/loop/`、`shared/state.ts` |
-| 规则集边界 | `docs/backend_logic/RULESETS.md`、`engine/rulesets/` |
-| 2024 规则实现 | `engine/rulesets/dnd2024/` |
-| 内容加载 | `engine/content/`、`packs/builtin/dnd_5e/` |
-| 动画格式与播放 | `docs/frontend/ANIMATION_FORMAT.md`、`src/animations/` |
-| 回放格式 | `docs/frontend/REPLAY_FORMAT.md`、`shared/replay.ts` |
-| 前端界面与交互 | `docs/frontend/UI_DESIGN.md`、`src/screens/`、`src/panels/`、`src/render/` |
+| 包结构、实体信封、AST、哈希 | `docs/data_format/DATA_FORMAT.md`、`godot/engine/TacticsDND.Content/PackLoader.cs`、`godot/engine/TacticsDND.Core/` |
+| 物品/放置物件/Backpack | `docs/data_format/ITEM_OBJECT_FORMAT.md`、`godot/scripts/Models/`、`godot/engine/TacticsDND.Content/PackValidator.cs` |
+| 地图与 `.tiles` | `docs/data_format/MAP_FORMAT.md`、`godot/engine/TacticsDND.Content/MapLoader.cs`、`TileCodec.cs` |
+| 法术与环位 | `docs/data_format/SPELL_FORMAT.md`、`rulesets/dnd2024/Spells*.cs`、`godot/scripts/Models/` |
+| 战役 | `docs/data_format/CAMPAIGN_FORMAT.md`、`godot/engine/TacticsDND.Engine/CampaignEncounters.cs` |
+| Effect / Trigger / Probe | `docs/backend_logic/{EFFECT_FORMAT,TRIGGER_PROBE}.md`、`godot/engine/TacticsDND.Core/{EffectEval,ProbeSystem}.cs` |
+| 战斗循环与同步契约 | `docs/backend_logic/GAME_LOOP.md`、`godot/engine/TacticsDND.Core/Loop.cs`、`godot/engine/TacticsDND.Engine/GameHub.cs` |
+| 行动 AI | `docs/backend_logic/AI.md`、`godot/engine/TacticsDND.Ai/`、`rulesets/dnd2024/AiOracle.cs`、`rulesets/dnd2024/GridMoveGraph.cs` |
+| 规则集边界 | `docs/backend_logic/RULESETS.md`、`rulesets/dnd2024/Dnd2024Ruleset.cs` |
+| 2024 规则实现 | `rulesets/dnd2024/` |
+| 内容加载 | `godot/engine/TacticsDND.Content/PackLoader.cs`、`packs/builtin/dnd_5e/` |
+| 动画格式与播放 | `docs/frontend/ANIMATION_FORMAT.md`、`godot/scripts/Board/Animation*.cs` |
+| 回放格式 | `docs/frontend/REPLAY_FORMAT.md`、`godot/engine/TacticsDND.Engine/GameHub.cs`、`godot/scripts/Content/ReplayStore.cs` |
+| 前端界面与交互 | `docs/frontend/UI_DESIGN.md`、`godot/scripts/UI/`、`godot/scripts/Board/` |
 | 资源包指南 | `docs/resource_pack/RESOURCE_PACK_GUIDE.md` |
+| Godot 迁移记录 | `docs/MIGRATION_PLAN.md`、`godot/README.md` |
 | 许可与署名 | `LICENSE`、`CONTENT-LICENSE.md`、`THIRD_PARTY_NOTICES.md`、`packs/builtin/dnd_5e/README.md` |
-| 冒烟与校验 | `package.json`、`scripts/` |
+| 一致性测试与样张 | `godot/engine/TacticsDND.Conformance/`、`godot/tests/fixtures/`、`godot/engine/TacticsDND.Tools/` |
+| 无头自测 | `godot/scripts/App/App.*SelfTest.cs`、`启动Godot测试.bat` |

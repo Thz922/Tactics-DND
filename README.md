@@ -12,7 +12,22 @@
 
 ## 快速开始 / Quick Start
 
-打开目录中的 TacticsDND.exe 即可开始游戏。加载可能会遇到卡顿。
+本工程以 **Godot 4.8 .NET（C#）源码工程**方式运行，不提供独立 EXE 打包。
+
+前置工具：
+
+- **Godot 4.8-stable .NET/mono win64**（设置 `GODOT_EXE` 指向 `Godot_v4.8-stable_mono_win64.exe`）
+- **.NET 10 SDK**（设置 `DOTNET_ROOT` 指向 SDK 目录）
+
+配置好环境变量后，双击根目录 `启动游戏.bat`（会自动构建 `godot/TacticsDnd.csproj` 并启动 Godot 工程）。也可在终端执行：
+
+```bash
+export DOTNET_ROOT="<你的 .NET 10 SDK 目录>"
+export PATH="$DOTNET_ROOT:$PATH"
+GODOT="<你的 Godot 4.8 .NET 可执行文件>"
+"$DOTNET_ROOT/dotnet.exe" build godot/TacticsDnd.csproj
+"$GODOT" --path godot
+```
 
 在正式开始战役前，建议先浏览规则与设置栏，根据自己的喜好与需求进行调整。
 
@@ -20,14 +35,12 @@
 
 | 问题 | 处理 |
 |---|---|
-| 提示找不到引擎或资源包 / 双击无反应 | 便携版的 `TacticsDND.exe` 不能单独移动，必须与 `engine/`、`packs/`、`licenses/` 保持同级；重新解压整个文件夹即可。安装版已内置这些资源，单独运行安装包生成的快捷方式即可。 |
-| 首次启动白屏或卡在 Loading | 引擎 sidecar 与资源包初始化需要数秒，稍候即可；若长时间无响应，检查杀毒软件是否拦截了 `engine/engine.exe` 后重试。 |
-| Windows 提示“未知发布者”或 SmartScreen 拦截 | 0.0.1 预发布版未进行代码签名，选择“更多信息 → 仍要运行”。 |
-| 提示缺少 WebView2 Runtime | Windows 10 部分环境未预装，按提示安装 Microsoft Edge WebView2 Runtime 后重新启动；Windows 11 通常自带。 |
-| 源码启动提示 Node.js / npm 缺失、模块缺失 | 安装 Node.js（含 npm）后双击根目录 `启动游戏.bat`，或执行 `npm install`、`npm run app`；端口 5173 被占用时先关闭占用进程或重启。 |
-| 资源包加载失败 | 确认 `packs/builtin/dnd_5e/pack.json` 与各内容目录完整；开发者可运行 `npm run validate:pack` 检查。 |
-| 联机搜索不到房间 / 无法加入 | 确认双方处于同一局域网，并在 Windows 防火墙中允许引擎访问本地网络（房间发现 UDP 47891 及引擎 WebSocket 端口）。当前仅支持本机/局域网房间发现。 |
-| 存档与导出文件在哪 | 玩家数据目录为 `%APPDATA%\com.tactical5e.dev`（回放导出在其 `exports/replays/`）；升级或卸载不会自动删除。 |
+| 启动提示找不到 .NET 10 SDK 或 Godot 4.8 .NET | 设置环境变量 `DOTNET_ROOT`（SDK 目录）与 `GODOT_EXE`（Godot 可执行文件），或确认工具位于 `C:\Users\32474\Tools\` 下的默认目录；安装对应版本后重试。 |
+| 首次启动较慢或构建失败 | 启动脚本会先执行 `dotnet build godot/TacticsDnd.csproj`，首次构建需要数秒；若失败请查看终端输出，确认 .NET 10 SDK 可用后重试。 |
+| 资源包加载失败 | 确认 `packs/builtin/dnd_5e/pack.json` 与各内容目录完整；开发者可运行 `dotnet run --project godot/engine/TacticsDND.Tools -c Release -- validate-pack packs/builtin/dnd_5e` 检查。 |
+| 地图 `.tiles` 文件异常 | 使用 `dotnet run --project godot/engine/TacticsDND.Tools -c Release -- map-tiles verify <map.json>` 校验；改写内联地图后可用 `map-tiles encode` 重新生成二进制负载。 |
+| 联机搜索不到房间 / 无法加入 | 确认双方处于同一局域网，并在 Windows 防火墙中允许相关进程访问本地网络（房间发现 UDP 47891 及引擎 WebSocket 端口）。当前仅支持本机/局域网房间发现。 |
+| 存档与导出文件在哪 | 玩家数据目录为 `%APPDATA%\com.tactical5e.dev`（回放导出在其 `exports/replays/`）；升级或删除工程不会自动删除。 |
 
 ---
 
@@ -80,11 +93,11 @@ packs/builtin/dnd_5e/          # 内置示例包（随程序分发，只读）
 
 | 层 | 技术 |
 |---|---|
-| UI | React 19 + Phaser 4（WebGL2） |
-| 引擎 | Node.js sidecar（独立进程，确定性规则内核） |
-| 外壳 | Tauri 2（Windows 桌面窗口） |
-| 通信 | WebSocket + JSON 信封（单机与联机共用同一协议） |
-| 语言 | TypeScript（全栈，类型跨端共享） |
+| UI | Godot 4.8 .NET（C#），二维棋盘与像素/矢量资源 |
+| 引擎 | C# 规则引擎（单机进程内直接驱动 `GameHub`；主机提供 WebSocket 服务端） |
+| 桌面窗口 | Godot 4.8 .NET（Windows x64；源码工程运行） |
+| 通信 | WebSocket + JSON 信封（单机进程内与联机共用同一协议） |
+| 语言 | C#（.NET 10） |
 
 规则层为**纯函数** + 播种 RNG + 状态哈希：无 I/O、无挂钟时间、无 `Math.random`，因此同一对局可逐字节回放。
 
@@ -98,6 +111,7 @@ packs/builtin/dnd_5e/          # 内置示例包（随程序分发，只读）
 
 - `main`：可发布版本快照，不包含内部开发过程文档。
 - `dev`：开发分支，保留上述内部过程文档与进行中的改动；日常开发在 `dev` 提交。
+- 旧 Tauri/React/Phaser/TypeScript 实现已从当前工作树移除，可在 git 历史与 `v0.0.1` 标签中查看；迁移记录见 [docs/MIGRATION_PLAN.md](docs/MIGRATION_PLAN.md)。
 
 ---
 
@@ -110,7 +124,7 @@ packs/builtin/dnd_5e/          # 内置示例包（随程序分发，只读）
 | [docs/frontend/](docs/frontend/) | 前端：界面与交互、战斗动画格式、回放格式 |
 | [docs/resource_pack/](docs/resource_pack/) | 资源包制作：快速上手、目录与资产规范 |
 
-完整文档索引见 [docs/INDEX.md](docs/INDEX.md)。
+完整文档索引见 [docs/INDEX.md](docs/INDEX.md)；Godot 迁移记录见 [docs/MIGRATION_PLAN.md](docs/MIGRATION_PLAN.md) 与 [godot/README.md](godot/README.md)。
 
 ---
 
@@ -125,9 +139,10 @@ packs/builtin/dnd_5e/          # 内置示例包（随程序分发，只读）
 
 | 范围 | 许可证 |
 |---|---|
-| 源代码（`shared/`、`engine/`、`src/`、`src-tauri/`、`scripts/` 等） | [MIT](LICENSE) |
+| 源代码（`godot/`、`rulesets/`、启动脚本等） | [MIT](LICENSE) |
 | 原创文档与原创内容（`docs/`、`README.md`、原创战役/地图/角色/剧情与自定义法术物品等） | [CC BY-NC-SA 4.0](CONTENT-LICENSE.md) |
 | SRD 5.2.1 衍生内容（内置示例包中来自 SRD 的法术、怪物、物品及其译文/JSON 改编） | [CC-BY-4.0](THIRD_PARTY_NOTICES.md) |
 | `packs/builtin/dnd_5e/assets/` 占位与原创 SVG 素材 | [CC0](packs/builtin/dnd_5e/assets/README.md) |
+| Godot Engine | MIT；按其要求附带 Godot 许可声明 |
 
 “禁止商用”仅适用于原创文档与原创内容；代码（MIT）与 SRD 衍生内容允许商业使用。示例包内 SRD 衍生与原创条目的具体划分见[包说明](packs/builtin/dnd_5e/README.md)，第三方依赖遵循各自许可证。

@@ -90,7 +90,7 @@
 
 运行时事件 `GameEvent.kind`（PascalCase）：`EncounterStarted`、`InitiativeRolled`、`TurnStarted`、`TurnEnded`、`RoundStarted`、`RoundEnded`、`EncounterEnded`、`Moved`、`AttackAimed`、`AttackRolled`、`DamageDealt`、`HealingDone`、`UnitDied`、`ProbeSkipped`、`EffectSkipped`、`EffectTriggered`、`SpellCast`、`SpellAttackRolled`、`SavingThrowRolled`。
 
-内容 trigger 可声明的事件名还包括：`ItemUsed`、`ItemEquipped`、`ItemUnequipped`、`ConditionApplied`、`ConditionLevelChanged`、`ConditionRemoved`、`AreaEffectCreated`、`AreaEffectMoved`、`AreaEffectRemoved`、`AreaEntered`、`AreaLeft`、`AreaOverlapped`、`ObjectDamaged`、`ObjectDestroyed`、`PromptResolved`。完整载荷字段以 `shared/state.ts` 的 zod schema 为准；`$event` 只能读取事件已声明字段；条件规则可用 `$condition`，区域规则可用 `$area`。
+内容 trigger 可声明的事件名还包括：`ItemUsed`、`ItemEquipped`、`ItemUnequipped`、`ConditionApplied`、`ConditionLevelChanged`、`ConditionRemoved`、`AreaEffectCreated`、`AreaEffectMoved`、`AreaEffectRemoved`、`AreaEntered`、`AreaLeft`、`AreaOverlapped`、`ObjectDamaged`、`ObjectDestroyed`、`PromptResolved`。完整载荷字段以 `godot/scripts/Models/StateModels.cs` 与 `godot/engine/TacticsDND.Core/` 契约为准；`$event` 只能读取事件已声明字段；条件规则可用 `$condition`，区域规则可用 `$area`。
 
 ## 边界与校验
 

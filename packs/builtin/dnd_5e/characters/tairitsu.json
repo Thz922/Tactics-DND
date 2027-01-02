@@ -1,6 +1,6 @@
 {
   "kind": "character",
-  "schemaVersion": 9,
+  "schemaVersion": 10,
   "id": "dnd_5e.character.tairitsu",
   "version": 1,
   "ruleset": "2024",
@@ -81,7 +81,20 @@
       "slots": 20,
       "maxWeightLb": 300
     },
-    "entries": []
+    "entries": [
+      {
+        "itemId": "dnd_5e.item.potion_of_healing",
+        "quantity": 2
+      },
+      {
+        "itemId": "dnd_5e.item.fire_flask",
+        "quantity": 2
+      },
+      {
+        "itemId": "dnd_5e.item.field_dressing",
+        "quantity": 1
+      }
+    ]
   },
   "resources": [],
   "spellcasting": null,

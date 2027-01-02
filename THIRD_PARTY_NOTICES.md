@@ -1,5 +1,12 @@
 # Third-Party Notices
 
+## Godot Engine
+
+This project uses Godot Engine (4.8 .NET), Copyright (c) 2014-present Godot
+Engine contributors; Copyright (c) 2007-2014 Juan Linietsky, Ariel Manzur.
+Godot Engine is licensed under the MIT License; see
+<https://godotengine.org/license> for the full license text and notices.
+
 ## System Reference Document 5.2.1
 
 This work includes material from the System Reference Document 5.2.1

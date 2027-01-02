@@ -1,0 +1,89 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/UI/MainMenuScreen.cs" id="1_menu"]
+[ext_resource type="Script" path="res://scripts/UI/Components/PixelScrollArea.cs" id="2_scroll"]
+[ext_resource type="Script" path="res://scripts/UI/Components/BackdropArt.cs" id="3_backdrop"]
+
+[node name="MainMenu" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_menu")
+
+[node name="Backdrop" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("3_backdrop")
+Variant = "menu"
+
+[node name="PageScroll" type="ScrollContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("2_scroll")
+
+[node name="PageMargin" type="MarginContainer" parent="PageScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/margin_left = 20
+theme_override_constants/margin_top = 28
+theme_override_constants/margin_right = 20
+theme_override_constants/margin_bottom = 32
+
+[node name="Root" type="VBoxContainer" parent="PageScroll/PageMargin"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 18
+
+[node name="HeroSlot" type="HBoxContainer" parent="PageScroll/PageMargin/Root"]
+layout_mode = 2
+theme_override_constants/separation = 18
+
+[node name="HeroRule" type="ColorRect" parent="PageScroll/PageMargin/Root"]
+custom_minimum_size = Vector2(0, 2)
+layout_mode = 2
+mouse_filter = 2
+color = Color(0.486275, 0.396078, 0.141176, 1)
+
+[node name="ShellCenter" type="MarginContainer" parent="PageScroll/PageMargin/Root"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="Shell" type="HBoxContainer" parent="PageScroll/PageMargin/Root/ShellCenter"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 18
+
+[node name="NavSlot" type="VBoxContainer" parent="PageScroll/PageMargin/Root/ShellCenter/Shell"]
+custom_minimum_size = Vector2(190, 0)
+layout_mode = 2
+
+[node name="NavBox" type="VBoxContainer" parent="PageScroll/PageMargin/Root/ShellCenter/Shell/NavSlot"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 6
+
+[node name="ContentBox" type="VBoxContainer" parent="PageScroll/PageMargin/Root/ShellCenter/Shell"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 12
+
+[node name="BannerRow" type="HBoxContainer" parent="PageScroll/PageMargin/Root/ShellCenter/Shell/ContentBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="TabHost" type="VBoxContainer" parent="PageScroll/PageMargin/Root/ShellCenter/Shell/ContentBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 0

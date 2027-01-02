@@ -1,0 +1,51 @@
+{
+  "kind": "effect",
+  "schemaVersion": 10,
+  "id": "dnd_5e.effect.fire_flask",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Fire Flask Burst",
+  "description": "Deals 2d6 fire damage in a 5-foot sphere; DEX save halves.",
+  "trigger": {
+    "event": "ItemUsed"
+  },
+  "priority": 0,
+  "actions": [
+    {
+      "op": "forEach",
+      "over": {
+        "ref": "$area.units"
+      },
+      "as": "unit",
+      "max": 64,
+      "actions": [
+        {
+          "op": "damage",
+          "target": {
+            "ref": "$unit"
+          },
+          "parts": [
+            {
+              "damageType": "fire",
+              "amount": "2d6"
+            }
+          ],
+          "resolution": {
+            "kind": "save",
+            "ability": "dex",
+            "onSuccess": "half"
+          }
+        }
+      ]
+    }
+  ],
+  "duration": {
+    "kind": "instant"
+  },
+  "stacking": {
+    "mode": "ignore",
+    "key": null,
+    "maxStacks": 1
+  },
+  "uses": null
+}

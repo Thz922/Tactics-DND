@@ -2,10 +2,10 @@
 
 | 项 | 值 |
 |---|---|
-| 状态 | 布局/资产指南；示例包 `packs/builtin/dnd_5e/`（0.7.0） |
+| 状态 | 布局/资产指南；示例包 `packs/builtin/dnd_5e/`（0.8.0） |
 | 规范来源 | manifest、信封、ID、AST、哈希以 [DATA_FORMAT.md](../data_format/DATA_FORMAT.md) 为准；本文只补充**布局、元素组织、资产命名** |
 | 示例 | [packs/builtin/dnd_5e/](../../packs/builtin/dnd_5e/README.md)（D&D 5E 2024 小子集） |
-| 校验 | `npm run validate:pack`（示例包 sanity check，不是正式 loader） |
+| 校验 | `dotnet run --project godot/engine/TacticsDND.Tools -c Release -- validate-pack packs/builtin/dnd_5e`（示例包 sanity check） |
 | 关联 | [INDEX.md](../INDEX.md)、[ITEM_OBJECT_FORMAT.md](../data_format/ITEM_OBJECT_FORMAT.md)、[EFFECT_FORMAT.md](../backend_logic/EFFECT_FORMAT.md)、[SPELL_FORMAT.md](../data_format/SPELL_FORMAT.md)、[MAP_FORMAT.md](../data_format/MAP_FORMAT.md)、[TRIGGER_PROBE.md](../backend_logic/TRIGGER_PROBE.md) |
 | 快速上手 | 面向新制作者的简洁入门见 [RESOURCE_PACK_GUIDE.md](RESOURCE_PACK_GUIDE.md)；本文保留详细布局与资产参考 |
 
@@ -182,15 +182,15 @@ packs/local/<packId>/       # 开发期本地包
 
 | 目录 | 文件 | 说明 |
 |---|---|---|
-| 根 | `pack.json` | `packFormat 1`、`schemaVersion 9`、`astVersion 5`、`id dnd_5e`、`ruleset 2024`、版本 `0.7.0` |
+| 根 | `pack.json` | `packFormat 1`、`schemaVersion 10`、`astVersion 5`、`id dnd_5e`、`ruleset 2024`、版本 `0.8.0` |
 | `units/` | 44 个 | `human.json` 人类基础身体、`goblin.json`、`regular_cavalry.json`/`regular_infantry.json`；另有 40 个 SRD 常见怪物（Bandit、Guard、Goblin Warrior、Skeleton、Zombie、Wolf、Ogre、Owlbear、Troll、Hill Giant、Stone Giant、Frost Giant、Air/Earth Elemental 等），仅含当前字段可表达的属性与装备化主攻击 |
 | `characters/` | `fighter.json` | 1 级战士；链甲+火焰长剑(+1)+盾；药水×2、蓝石英×1；装备附带 flaming_on_hit |
 | `characters/` | `mage.json` | 5 级法师；防护戒指；4 个示例法术与 1/2/3 环位池 |
 | `characters/` | `rogue.json` | 1 级游荡者；镶钉皮甲+短剑；药水×1 |
 | `characters/` | `tairitsu.json` / `kokoro.json` / `james_n.json` / `milk_d.json` | Muster Field 4 名 Lv2 玩家（战士/牧师/野蛮人/术士），仅携带训练武器/布甲/链甲，Kokoro 与 Milk.D 带新法术 |
 | `spells/` | 16 个 | 9 个示例法术 + 7 个 SRD 法术（acid_splash、poison_spray、sacred_flame、inflict_wounds、shatter、mass_healing_word、blight） |
-| `items/` | 63 个 | 18 个示例物品 + 45 个 SRD 武器/怪物攻击 profile（含 dagger、spear、light_crossbow、greataxe 等及按怪物攻击的专属条目） |
-| `effects/` | 4 个 | flaming_on_hit、potion_of_healing、fireball_bead；新增 cavalry_charge（同方向移动≥20ft 命中 +1d6 piercing） |
+| `items/` | 65 个 | 20 个示例物品（含生命药水、火焰瓶、急救药膏）+ 45 个 SRD 武器/怪物攻击 profile（含 dagger、spear、light_crossbow、greataxe 等及按怪物攻击的专属条目） |
+| `effects/` | 5 个 | flaming_on_hit、potion_of_healing、fireball_bead、cavalry_charge、fire_flask（物品使用效果可被 `use.effects.effectId` 引用） |
 | `objects/` | 2 个 | wooden_door、chest（含初始背包） |
 | `maps/` | `goblin_warren.json` | 12×12 单层；base+overlays（stone/rubble/wall，边界墙 stone_full）；宝箱(4,4)、门(6,5,N)；spawns fighter(2,2)/rogue(2,3)/mage(2,4)/goblin(5,5) |
 | `maps/` | `muster_field.json` | 24×24、`tileFt:10` 草原；grass/path/tall_grass（cost 10/10/20）；边界墙+6 组 5ft 低石墙（水平 y=8/17/6，垂直 x=15/9/5）；spawns 4 名玩家中心 2×2 |
@@ -198,14 +198,14 @@ packs/local/<packId>/       # 开发期本地包
 | `campaigns/` | `goblin_warren.json` | 玩家 pc.hero→fighter、pc.mage→mage；敌人 3 个 goblin（npc.goblin 用 spawnRef，另两个显式 (9,2)/(9,3)）；地图 goblin_warren；requirements packs/downloads 为空 |
 | `campaigns/` | `muster_field_betrayal.json` | Muster Field Betrayal：4 名玩家（Tairitsu/Kokoro/James.N/Milk.D）+ 6 Regular Calvary + 4 Regular Infantry 环绕中央；地图 muster_field；目标 `defeat_all` 文本“击退背叛的演练方” |
 | `campaigns/` | `tower_ambush.json` | Tower Ambush：2 名 Lv2 玩家（Tairitsu/Milk.D）从西侧进门，遭遇 6 名哥布林（2 minion + 2 warrior 地面、2 warrior 弓手在 z2 回廊）；地图 two_story_tower；目标 `defeat_all` 文本“击退塔内伏兵，攻占双层高塔” |
-| `assets/` | 43 个 SVG + 3 个动画 JSON | tokens、tiles、walls、backgrounds、items、objects、maps、areas、conditions；含 3 张区域云与 6 张状态图标 SVG；`animations/` 含 `magic_missile`、`magic_missile_impact`、`generic_impact` |
+| `assets/` | 45 个 SVG + 3 个动画 JSON | tokens、tiles、walls、backgrounds、items、objects、maps、areas、conditions；含 3 张区域云与 6 张状态图标 SVG；`animations/` 含 `magic_missile`、`magic_missile_impact`、`generic_impact` |
 
 关系链：
 
 ```text
 map.goblin_warren
 ├─ spawns → character.fighter / character.rogue / character.mage / unit.goblin
-├─ objects → object.chest (backpack → item.potion_of_healing / item.blue_quartz / item.bag_of_holding)
+├─ objects → object.chest (backpack → item.potion_of_healing / item.blue_quartz / item.bag_of_holding / item.fire_flask)
 │            object.wooden_door
 └─ tilesets/presentation → assets/tiles, assets/walls, assets/backgrounds, assets/maps
 
@@ -222,7 +222,7 @@ item.necklace_of_fireballs → effect.fireball_bead
 
 ## 6. 样例内容约定（provisional）
 
-> 这些字段是**示例约定**，不是冻结 schema；实际字段以 `shared/*.ts` 的 zod schema 为准。
+> 这些字段是**示例约定**，不是冻结 schema；实际字段以 `godot/engine/TacticsDND.Core/`、`godot/scripts/Models/` 与各格式文档为准。
 
 ### 6.1 `unit`
 
@@ -265,7 +265,7 @@ item.necklace_of_fireballs → effect.fireball_bead
 3. **设版本**：`pack.version` 用语义化字符串；每个实体 `version` 从 1 开始，内容修改必须自增。
 4. **加实体**：一文件一实体，放进对应目录；跨实体引用写完整 id。
 5. **加资产**：按资产约定（§4）的前缀/目录放置；内容用 `<packId>:<prefix>.<name>` 引用。
-6. **校验**：`npm run validate:pack -- packs/local/<new_pack_id>`（最后一个参数是包目录）。
+6. **校验**：`dotnet run --project godot/engine/TacticsDND.Tools -c Release -- validate-pack packs/local/<new_pack_id>`（最后一个参数是包目录）。
 7. **覆盖**：要替换已有包实体，必须在 `pack.json.overrides` 列出完整 id；覆盖版本必须大于被覆盖版本。
 8. **许可**：在 `pack.json.license` 写 `id` + `attribution`；`attribution` 应写全来源、许可证链接与修改说明，原创、SRD/第三方内容分别标明许可；第三方素材在 `assets/README.md` 记录来源与许可。
 
@@ -275,13 +275,13 @@ item.necklace_of_fireballs → effect.fireball_bead
 
 ## 8. 校验
 
-`scripts/validate-pack.mjs` 是**示例包 sanity check**，不是正式 loader。检查：
+`godot/engine/TacticsDND.Tools` 的 `validate-pack`（`PackValidator`）是**示例包 sanity check**，与 C# 加载器 `PackLoader` 共用内容契约。检查：
 
 1. `pack.json` 必填字段、版本常量、id 规则、未知字段。
 2. 十类目录：JSON 解析、`kind` 与目录一致、`schemaVersion` 与 manifest 一致、id 前缀/格式、`version`、重复 id。
 3. 引用完整性：character→unit/item/spell、unit/character equipment→item、backpack→item、item/object→effect、object→item、map→object/character/unit/trigger、campaign→map/character/unit。
 4. 地图：覆盖坐标范围与闭区间方向、tile/wall id、边界平面尺寸、object/spawn 越界、spawn walkable、cell/edge placement 与 object 类型匹配；可选 `.tiles` 头/RLE/hash 校验。
-5. 资产：收集 `<packId>:` 键，按前缀映射检查文件；缺失只 warning；`assets/animations/` 下 JSON 按 `shared/animation.ts` 校验并检查文件名/trigger/binding。
+5. 资产：收集 `<packId>:` 键，按前缀映射检查文件；缺失只 warning；`assets/animations/` 下 JSON 按动画格式校验（`godot/scripts/Models/AnimationModels.cs`）并检查文件名/trigger/binding。
 6. 输出 JSON：`ok`、`counts`、`totalEntities`、`animations`、`assetRefs`、`errors`、`warnings`；有 error 时 exit 1。
 
 示例包的预期结果：
@@ -292,7 +292,7 @@ ok: true
 3 animations, 43 asset refs, 0 errors, 0 warnings
 ```
 
-正式 loader 还会做：完整 zod schema、AST 边界、引用 kind、覆盖版本、contentHash、导入安全。见 [DATA_FORMAT.md](../data_format/DATA_FORMAT.md)。
+运行期 C# `PackLoader`/`MapLoader` 校验基础结构、实体引用、地图编译与 `.tiles` 引用并在加载失败时报错；`TacticsDND.Conformance` 锁定内容/目录/地图一致性。覆盖版本、contentHash 与导入安全规则见 [DATA_FORMAT.md](../data_format/DATA_FORMAT.md)。
 
 ---
 

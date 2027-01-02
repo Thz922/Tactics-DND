@@ -1,25 +1,12 @@
-# 依赖与构建产物
-node_modules/
-dist/
-target/
-engine/dist/
-src-tauri/target/
-src-tauri/gen/
-# 发布打包产物
-src-tauri/binaries/
-release/
-release_package/
+# 日志与临时文件
+*.log
+Thumbs.db
+.DS_Store
 
 # 环境与密钥
 .env
 .env.*
 !.env.example
-
-# 日志与临时文件
-*.log
-*.tsbuildinfo
-Thumbs.db
-.DS_Store
 
 # 参考材料与本地开发包（不随仓库分发）
 refs/
@@ -29,6 +16,20 @@ packs/local/
 .vscode/
 .idea/
 .claude/
+
+# Godot / C#（.uid/.import 按 Godot 约定提交；缓存与构建输出不提交）
+.godot/
+godot/.godot/
+godot/.mono/
+godot/.vs/
+godot/bin/
+godot/obj/
+godot/engine/**/bin/
+godot/engine/**/obj/
+rulesets/**/bin/
+rulesets/**/obj/
+godot/export/
+godot/*.tmp
 
 # 临时文件
 .tmp-*

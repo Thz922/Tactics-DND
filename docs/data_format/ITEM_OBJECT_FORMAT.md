@@ -17,7 +17,9 @@
 | `shield` | 对象或 `null` | 盾牌 trait |
 | `container` | 对象或 `null` | 容器容量 trait |
 | `modifiers` | Modifier[] | 装备期被动数值修正 |
-| `effects` | `{ effectId } \| { actions }` 数组 | 物品效果挂载 |
+| `effects` | `{ effectId } \| { actions }` 数组 | 装备期效果挂载（使用效果见 `use`） |
+| `use` | UseSpec 或 `null` | 使用方式、目标/范围与使用效果（见下） |
+| `durability` | `{ max: 正整数, breakOnZero?: 布尔 }` 或 `null` | 耐久上限与归零处理；每次使用扣 1 点 |
 | `uses` | `{ max: 正整数, recharge: "never"\|"dawn"\|"shortRest"\|"longRest"\|"turn"\|"round" }` 或 `null` | 物品次数/充能 |
 | `destroyOnUse` | 布尔 | 使用后销毁标记 |
 | `presentation` | 对象 | 表现资源引用，不进哈希 |
@@ -87,7 +89,22 @@
 | `bonusType` | `untyped \| armor \| shield \| natural \| deflection \| circumstance \| morale` | 加值类型 |
 | `appliesTo` | 字符串或 `null` | 作用范围；`null` 为通用 |
 
-`effects[]` 每项二选一：`{ effectId }` 引用 `effects/` 中实体；`{ actions: Action[] }` 内联动作。`uses`/`destroyOnUse` 描述物品自身次数与销毁。
+`effects[]` 每项二选一：`{ effectId }` 引用 `effects/` 中实体；`{ actions: Action[] }` 内联动作；仅用于装备期效果挂载。`uses`/`durability`/`destroyOnUse` 描述运行期消耗与损坏：每次成功使用后 `usesRemaining`（若有）与耐久（若有）各减 1；`usesRemaining` 或耐久归零后物品不可再使用；`destroyOnUse` 或耐久归零且 `breakOnZero !== false` 时消耗一份数量/移出背包，`breakOnZero: false` 则保留为耐久 0 的不可用物品。运行期堆叠中某一副本被消耗时，下一副本重置为满次数/满耐久。
+
+## 物品使用 use
+
+`use` 为对象时表示物品可被 `UseItem` 命令使用；`null`/缺省物品仍在背包中展示但不可使用。原 `effects` 不因使用事件自动触发，使用效果只来自 `use.effects`。
+
+| 名称 | 接收数值 | 简要职责 |
+|---|---|---|
+| `economy` | `"action" \| "bonusAction" \| "free"`（默认 `"action"`） | 使用消耗的行动经济 |
+| `targeting` | `{ kind: "self" }` / `{ kind: "unit", rangeFt }` / `{ kind: "units", rangeFt, maxTargets }` / `{ kind: "area", area: AreaSpec }` | 使用目标/坐标与范围；unit/units 用 `aims`，area 用 `areaAim`（`AreaSpec` 见 [EFFECT_FORMAT.md](../backend_logic/EFFECT_FORMAT.md)） |
+| `propagation` | 同法术 `{ mode: "ray"\|"path"\|"simultaneous", ignoreWallsBelowFt?, parameters? }`（可选，默认 `simultaneous`） | 瞄准/落点传播方式 |
+| `saveDc` | 1–30 整数（默认 13） | 物品使用效果中豁免 `resolution` 的 DC |
+| `attackBonus` | -20..20 整数（默认 0） | 物品使用效果中攻击 `resolution` 的攻击加值 |
+| `effects` | 1–32 个 SpellEffect clause | 使用效果：`actions` 或 `effectId`（复用 Effect 的 actions），damage 的 `resolution` 复用 attack/save `onSuccess` 模板；`$self` 为使用者，`$target/$targets/$area/$args` 同法术，`$item` 为 `{ id, name, quantity, usesRemaining, durability }` |
+
+校验与结算顺序：active/pending → 背包条目存在且数量>0 → 物品有 `use` → 次数/耐久未耗尽 → 行动经济 → 目标参数形态 → 理想范围/落点；任一校验失败拒绝且不改状态/不取 RNG。通过后原子扣经济、更新运行期背包并执行 `use.effects`；效果中的攻击/豁免/伤害/治疗事件复用战斗结算模板，`ItemUsed` 事件记录使用者、物品、目标/落点/区域与使用后的数量/次数/耐久/销毁/损坏状态。
 
 ## object
 
@@ -116,6 +133,8 @@
 | `entries[].itemId` | 已加载 item 完整 id | 内容物种类 |
 | `entries[].quantity` | 正整数 | 数量 |
 | `entries[].container` | Backpack 或 `null` | 嵌套容器，深度 ≤ 4 |
+
+运行期状态（`units[].backpack` / `map.objects[].backpack`）与定义背包同形，条目增加 `usesRemaining`（物品有 `uses` 时初始化）与 `durability`/`maxDurability`（物品有 `durability` 时初始化）；`UseItem` 依条目路径扣减/移除，地图物件背包进入 `FogView.objectBackpacks` 只读视图。
 
 ## 地图 placement 与运行时实例
 

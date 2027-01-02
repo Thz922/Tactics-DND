@@ -5,8 +5,8 @@
 | 定位 | 面向新制作者的简洁入门；详细目录/资产规范见 [RESOURCE_PACK.md](RESOURCE_PACK.md) |
 | 当前版本 | `packFormat: 1`、内容 `schemaVersion: 9`、`astVersion: 5`；当前规则集 `2024` |
 | 示例包 | [packs/builtin/dnd_5e/](../../packs/builtin/dnd_5e/README.md) |
-| 校验命令 | `npm run validate:pack`（示例包）；`npm run validate:pack -- packs/local/<id>`（自定义包） |
-| 实际加载器 | `engine/content/pack-content.ts` 及其各 `*-loader.ts` |
+| 校验命令 | `dotnet run --project godot/engine/TacticsDND.Tools -c Release -- validate-pack packs/builtin/dnd_5e`（示例包）；`... -- validate-pack packs/local/<id>`（自定义包） |
+| 实际加载器 | `godot/engine/TacticsDND.Content/`（`PackLoader`/`PackValidator`/`MapLoader`/`TileCodec`） |
 
 本文只覆盖**当前已经能加载的内容**。完整字段和设计边界请按文末链接查阅。
 
@@ -35,21 +35,21 @@ packs/local/<packId>/        # 开发期本地包
 
 ## 2. 存储位置与格式总览
 
-下表是当前工程实际使用的格式与文件位置（内容 schema 定义在 `shared/*.ts`，读取在 `engine/content/*-loader.ts`）：
+下表是当前工程实际使用的格式与文件位置（内容契约/模型位于 `godot/scripts/Models/` 与 `godot/engine/TacticsDND.Core/`，读取在 `godot/engine/TacticsDND.Content/`）：
 
 | 内容 | 包内目录 | `kind` | Schema 源文件 | Loader | 说明 |
 |---|---|---|---|---|---|
-| Manifest | `pack.json` | — | 见 [DATA_FORMAT.md](../data_format/DATA_FORMAT.md) | `pack-content.ts` | 包身份、版本、依赖、覆盖、许可 |
-| 单位（怪物/NPC/基础身体） | `units/*.json` | `unit` | `shared/actor.ts` `UnitDefinitionSchema` | `actor-loader.ts` | 可被 character、map spawn、campaign 敌人引用 |
-| 角色（玩家模板） | `characters/*.json` | `character` | `shared/actor.ts` `CharacterDefinitionSchema` | `actor-loader.ts` | 引用 `unitId`、装备 item、背包、法术与环位 |
-| 物品（背包/装备） | `items/*.json` | `item` | `shared/item.ts` `ItemDefinitionSchema` | `item-loader.ts` | 武器/护甲/盾牌/消耗品/容器等；引用 effect |
-| 放置物件（地图上） | `objects/*.json` | `object` | `shared/object.ts` `ObjectDefinitionSchema` | `object-loader.ts` + `pack-content.ts` | 门/宝箱/杠杆等；给地图 placement 引用 |
-| 地图 | `maps/*.json`（+ 可选 `maps/*.tiles`） | `map` | `shared/map.ts` `MapDefinitionSchema` | `map-loader.ts` / `map-codec.ts` | 层、地面、边界墙、tilesets、objects、spawns |
-| 法术 | `spells/*.json` | `spell` | `shared/spell.ts` `SpellDefinitionSchema` | `spell-loader.ts` | VSM、targeting、ScaledAmount、effects；细节见 [SPELL_FORMAT.md](../data_format/SPELL_FORMAT.md) |
-| 效果 | `effects/*.json` | `effect` | `shared/effect.ts` `EffectDefinitionSchema` | `effect-loader.ts` | 事件驱动的 TriggerNode + actions；item/object/spell 共用 |
-| 战役（开局清单） | `campaigns/*.json` | `campaign` | `shared/campaign.ts` `CampaignDefinitionSchema` | `campaign-loader.ts` | 引用 map/character/unit；见 [CAMPAIGN_FORMAT.md](../data_format/CAMPAIGN_FORMAT.md) |
-| 状态/触发器 | `conditions/`、`triggers/` | `condition`/`trigger` | 见对应格式文档 | 无 | 目录可缺省 |
-| 资源 | `assets/{tokens,tiles,walls,backgrounds,items,objects,spells,maps,ui,animations,areas,conditions}/` | — | 图片无 schema；动画 JSON 用 `formatVersion: 1`（见 `docs/frontend/ANIMATION_FORMAT.md`） | `validate-pack.mjs` 检查 | 不进 `contentHash` |
+| Manifest | `pack.json` | — | 见 [DATA_FORMAT.md](../data_format/DATA_FORMAT.md) | `PackLoader` / `PackValidator` | 包身份、版本、依赖、覆盖、许可 |
+| 单位（怪物/NPC/基础身体） | `units/*.json` | `unit` | `godot/scripts/Models/StateModels.cs` / `godot/engine/TacticsDND.Content/PackValidator.cs` | `PackLoader` / `PackValidator` | 可被 character、map spawn、campaign 敌人引用 |
+| 角色（玩家模板） | `characters/*.json` | `character` | `godot/scripts/Models/StateModels.cs` / `godot/engine/TacticsDND.Core/` | `PackLoader` / `PackValidator` | 引用 `unitId`、装备 item、背包、法术与环位 |
+| 物品（背包/装备） | `items/*.json` | `item` | `godot/engine/TacticsDND.Core/` / `godot/engine/TacticsDND.Content/PackValidator.cs` | `PackLoader` / `PackValidator` | 武器/护甲/盾牌/消耗品/容器等；引用 effect |
+| 放置物件（地图上） | `objects/*.json` | `object` | `godot/engine/TacticsDND.Core/` / `godot/engine/TacticsDND.Content/MapLoader.cs` | `PackLoader` / `MapLoader` | 门/宝箱/杠杆等；给地图 placement 引用 |
+| 地图 | `maps/*.json`（+ 可选 `maps/*.tiles`） | `map` | `godot/engine/TacticsDND.Content/{MapLoader,TileCodec}.cs` | `PackLoader` / `MapLoader` / `TileCodec` | 层、地面、边界墙、tilesets、objects、spawns |
+| 法术 | `spells/*.json` | `spell` | `godot/engine/TacticsDND.Content/PackValidator.cs` / `rulesets/dnd2024/Spells*.cs` | `PackLoader` / `PackValidator` | VSM、targeting、ScaledAmount、effects；细节见 [SPELL_FORMAT.md](../data_format/SPELL_FORMAT.md) |
+| 效果 | `effects/*.json` | `effect` | `godot/engine/TacticsDND.Core/{EffectEval,ProbeSystem}.cs` / `PackValidator.cs` | `PackLoader` / `PackValidator` | 事件驱动的 TriggerNode + actions；item/object/spell 共用 |
+| 战役（开局清单） | `campaigns/*.json` | `campaign` | `godot/engine/TacticsDND.Content/PackLoader.cs` / `PackValidator.cs` | `PackLoader` / `CampaignEncounters` | 引用 map/character/unit；见 [CAMPAIGN_FORMAT.md](../data_format/CAMPAIGN_FORMAT.md) |
+| 状态/触发器 | `conditions/`、`triggers/` | `condition`/`trigger` | 见对应格式文档 | `PackLoader` / `PackValidator` | 目录可缺省 |
+| 资源 | `assets/{tokens,tiles,walls,backgrounds,items,objects,spells,maps,ui,animations,areas,conditions}/` | — | 图片无 schema；动画 JSON 用 `formatVersion: 1`（见 `docs/frontend/ANIMATION_FORMAT.md`） | `TacticsDND.Tools validate-pack` 检查 | 不进 `contentHash` |
 
 要点：
 
@@ -70,7 +70,7 @@ packs/local/<packId>/        # 开发期本地包
 3. 按需增删实体文件；修改已有实体后自增它的 `version`；跨实体引用写**完整 id**。
 4. 运行校验：
    ```bash
-   npm run validate:pack -- packs/local/mypack
+   dotnet run --project godot/engine/TacticsDND.Tools -c Release -- validate-pack packs/local/mypack
    ```
 5. 通过后可在本地开发/调试；正式分发时打包目录或 `.zip`。
 
@@ -198,7 +198,7 @@ packs/local/<packId>/        # 开发期本地包
 | `condition.` | `assets/conditions/` | 状态图标 |
 
 - 文件名 `name` 使用 `snake_case`；静态图片白名单 `.svg`、`.png`、`.webp`。
-- 资产缺失只应产生 warning，不应阻止内容加载（`validate:pack` 当前会报告资产键问题）。
+- 资产缺失只应产生 warning，不应阻止内容加载（`TacticsDND.Tools validate-pack` 会报告资产键问题）。
 - 主题可覆盖同名资产；资产**不进入 `contentHash`**，不影响联机兼容。
 
 ---
@@ -206,11 +206,11 @@ packs/local/<packId>/        # 开发期本地包
 ## 8. 校验与常见错误排查
 
 ```bash
-npm run validate:pack                              # 校验内置示例包
-npm run validate:pack -- packs/local/mypack         # 校验自定义包
+dotnet run --project godot/engine/TacticsDND.Tools -c Release -- validate-pack packs/builtin/dnd_5e   # 校验内置示例包
+dotnet run --project godot/engine/TacticsDND.Tools -c Release -- validate-pack packs/local/mypack      # 校验自定义包
 ```
 
-`validate:pack` 是 sanity checker，检查 manifest/信封、ID、引用、地图坐标/placement、`.tiles` 与资产键；运行期还会经过 `engine/content/pack-content.ts` 的正式 zod loader 校验。
+`validate-pack` 是 sanity checker，检查 manifest/信封、ID、引用、地图坐标/placement、`.tiles` 与资产键；运行期加载由 C# `PackLoader`/`MapLoader` 完成基础结构与引用校验。
 
 | 现象 / 错误 | 常见原因 |
 |---|---|

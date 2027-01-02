@@ -1,0 +1,17 @@
+<Project Sdk="Godot.NET.Sdk/4.8.0">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <RootNamespace>TacticsDnd</RootNamespace>
+    <AssemblyName>TacticsDnd</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Remove="engine/**/*.cs" />
+    <Compile Remove="tests/**/*.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="engine/TacticsDND.Engine/TacticsDND.Engine.csproj" />
+    <ProjectReference Include="../rulesets/dnd2024/TacticsDND.Rulesets.Dnd2024.csproj" />
+  </ItemGroup>
+</Project>

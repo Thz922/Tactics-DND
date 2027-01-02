@@ -1,0 +1,59 @@
+{
+  "kind": "item",
+  "schemaVersion": 10,
+  "id": "dnd_5e.item.fire_flask",
+  "version": 1,
+  "ruleset": "2024",
+  "name": "Fire Flask",
+  "description": "A clay flask of alchemical fire. Throw it at a point within 30 feet; creatures within 5 feet make a DC 13 DEX save, taking 2d6 fire damage on a failure or half on a success.",
+  "category": "consumable",
+  "rarity": "common",
+  "cost": {
+    "amount": 50,
+    "unit": "gp"
+  },
+  "weight": 1,
+  "tags": [
+    "flask",
+    "fire",
+    "thrown"
+  ],
+  "equip": null,
+  "effects": [],
+  "durability": null,
+  "use": {
+    "economy": "action",
+    "targeting": {
+      "kind": "area",
+      "area": {
+        "shape": "sphere",
+        "origin": {
+          "kind": "selected",
+          "selected": {
+            "ref": "$args.point"
+          }
+        },
+        "affects": "all",
+        "rangeFt": 30,
+        "radiusFt": 5,
+        "metric": "euclidean"
+      }
+    },
+    "propagation": {
+      "mode": "ray"
+    },
+    "saveDc": 13,
+    "attackBonus": 0,
+    "effects": [
+      {
+        "id": "burst",
+        "effectId": "dnd_5e.effect.fire_flask"
+      }
+    ]
+  },
+  "uses": null,
+  "destroyOnUse": true,
+  "presentation": {
+    "icon": "dnd_5e:item.fire_flask"
+  }
+}

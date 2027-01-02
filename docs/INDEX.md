@@ -13,12 +13,14 @@
 | [backend_logic/TRIGGER_PROBE.md](backend_logic/TRIGGER_PROBE.md) | Trigger 树、条件表达式、Probe 定义/运行时与事件接口 |
 | [backend_logic/GAME_LOOP.md](backend_logic/GAME_LOOP.md) | 战斗循环、命令、合法动作、Prompt/Respond 与事件同步契约 |
 | [backend_logic/RULESETS.md](backend_logic/RULESETS.md) | 规则集边界、通用战斗进程契约与接入方式 |
+| [backend_logic/AI.md](backend_logic/AI.md) | 战斗行动 AI：观察、移动图、锚点场、关系带场、评分场、动作期望与 `BrainDef` |
 | [frontend/README.md](frontend/README.md) | 前端文档入口 |
-| [frontend/UI_DESIGN.md](frontend/UI_DESIGN.md) | 三屏布局、交互、视觉规范与 Tauri 桥接 |
+| [frontend/UI_DESIGN.md](frontend/UI_DESIGN.md) | 三屏布局、交互、视觉规范与 Godot 界面实现 |
 | [frontend/ANIMATION_FORMAT.md](frontend/ANIMATION_FORMAT.md) | 声明式战斗动画 JSON、锚点、图层、触发与默认射线 |
 | [frontend/REPLAY_FORMAT.md](frontend/REPLAY_FORMAT.md) | 回放文件格式、步骤语义、协议与导出 |
 | [resource_pack/RESOURCE_PACK_GUIDE.md](resource_pack/RESOURCE_PACK_GUIDE.md) | 资源包快速上手：位置、最小包、常用字段与校验 |
 | [resource_pack/RESOURCE_PACK.md](resource_pack/RESOURCE_PACK.md) | 资源包目录、资产约定、示例包与作者流程 |
+| [MIGRATION_PLAN.md](MIGRATION_PLAN.md) | Godot 迁移记录：阶段次序、核心守则与完成状态 |
 
 其他入口：
 

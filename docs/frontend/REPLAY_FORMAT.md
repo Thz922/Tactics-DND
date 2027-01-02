@@ -1,6 +1,6 @@
 # REPLAY_FORMAT.md — 回放文件
 
-本文件定义引擎侧回放 `ReplayFile`（`shared/replay.ts`）。`formatVersion = 5`，严格对象校验。`events = initial.events + steps.flatMap(step.events)`。
+本文件定义引擎侧回放 `ReplayFile`（`godot/scripts/Models/ViewModelModels.cs` 与 `godot/engine/TacticsDND.Engine/GameHub.cs`）。`formatVersion = 5`，严格对象校验。`events = initial.events + steps.flatMap(step.events)`。
 
 结构概览：
 
@@ -44,7 +44,7 @@ ReplayFile
 |---|---|---|
 | `index` | 非负整数 | 步骤序号 |
 | `commandId` | 非空字符串 | 对应命令/响应 id |
-| `seatId` | 非空字符串 | 提交座位 |
+| `seatId` | 非空字符串 | 提交座位；主机 AI 提交为 `ai` |
 | `entry` | CommandLogEntry | 命令或响应记录 |
 | `events` | GameEvent[] | 该步骤产生的完整事件序列 |
 | `snapshotHash` | 非空字符串 | 结算后状态哈希 |
@@ -64,9 +64,8 @@ ReplayFile
 |---|---|---|
 | `GetReplay` | 客户端 → 服务端，`payload: {}`；需已 Join | 请求完整回放 |
 | `Replay` | 服务端 → 请求者，`payload: { replay: ReplayFile }` | 返回回放；不广播 |
-| 协议版本 | `PROTOCOL_VERSION` 当前 `22`；`GetReplay`/`Replay` 自 v10 引入 | 消息版本 |
+| 协议版本 | `PROTOCOL_VERSION` 当前 `25`；`GetReplay`/`Replay` 自 v10 引入 | 消息版本 |
 | 迷雾载荷 | Welcome/Result/Snapshot 带 `fog: FogView`；Result 带 `fogEvents: GameEvent[]`；回放保持完整全信息事件 | 参见 [GAME_LOOP.md](../backend_logic/GAME_LOOP.md) |
-| 导出命令 | Tauri `save_replay(fileName, contents)` | 保存回放 JSON |
+| 导出命令 | Godot `ReplayStore`（`godot/scripts/Content/ReplayStore.cs`） | 保存回放 JSON |
 | 文件名 | 仅保留 `[A-Za-z0-9._-]`，自动补 `.json`；保存到 `<data-dir>/exports/replays/` | 导出路径 |
-| 浏览器回退 | 无 Tauri 时 Blob 下载 | 开发模式导出 |
-| 校验 | `npm run smoke:replay` 验证 schema、初始事件、步骤、扁平事件、最终快照 hash 与 `Replay` 消息 | 冒烟验证 |
+| 校验 | `TacticsDND.Conformance`（`replay/replay.json`、协议 GetReplay）与 `--phase4-smoke` | 一致性验证 |

@@ -1,6 +1,6 @@
 {
   "kind": "spell",
-  "schemaVersion": 9,
+  "schemaVersion": 10,
   "id": "dnd_5e.spell.ignite_floor",
   "version": 1,
   "ruleset": "2024",

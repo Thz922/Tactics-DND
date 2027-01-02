@@ -1,6 +1,6 @@
 # GAME_LOOP.md — 战斗循环与同步契约
 
-本文件定义通用战斗循环的阶段、命令/合法动作/Prompt/事件与同步字段。事件完整 zod schema 见 `shared/state.ts`；法术命令细节见 [SPELL_FORMAT.md](../data_format/SPELL_FORMAT.md)；Effect/Trigger 见 [EFFECT_FORMAT.md](EFFECT_FORMAT.md) 与 [TRIGGER_PROBE.md](TRIGGER_PROBE.md)。战斗状态 `schemaVersion = 12`。
+本文件定义通用战斗循环的阶段、命令/合法动作/Prompt/事件与同步字段。事件完整契约见 `godot/scripts/Models/StateModels.cs` 与 `godot/engine/TacticsDND.Core/`；法术命令细节见 [SPELL_FORMAT.md](../data_format/SPELL_FORMAT.md)；Effect/Trigger 见 [EFFECT_FORMAT.md](EFFECT_FORMAT.md) 与 [TRIGGER_PROBE.md](TRIGGER_PROBE.md)。战斗状态 `schemaVersion = 13`。
 
 结构概览：
 
@@ -25,8 +25,8 @@ EncounterStarted → InitiativeRolled → RoundStarted → TurnStarted
 | `map.areas` | AreaEffectState[] | 动态区域效果云实例（id、areaId、来源、连续原点、cells、tags、时限） |
 | `units[].conditions` | ConditionInstance[] | 单位状态：id、conditionId、sourceId、level、modifiers、duration |
 | `probes` | ProbeRuntime[] | Probe 运行时状态 |
-| `map` | `{ id, version, objects }` | 地图引用与动态物件（物件带 z；Position 为 `{x,y,z}`） |
-| `units` | UnitState[]（Entity/Character/WorldObject） | 世界实例 |
+| `map` | `{ id, version, objects }` | 地图引用与动态物件（物件带 z；Position 为 `{x,y,z}`；物件可带运行期 `backpack`） |
+| `units` | UnitState[]（Entity/Character/WorldObject） | 世界实例；角色/带背包定义单位可带运行期 `backpack`（容量、条目数量/`usesRemaining`/`durability`/`maxDurability`、嵌套容器） |
 | `rng` / `seed` | RngState / 整数 | 确定性随机源 |
 | `ruleset` | `"2014" \| "2024"` | 规则集 |
 | `fog` | FogMemory | 共享队伍迷雾记忆：最新视野帧、已探索格、最后目击单位/物件、先攻揭示；随状态进入哈希 |
@@ -85,6 +85,7 @@ EncounterStarted → InitiativeRolled → RoundStarted → TurnStarted
 | `FogCellObservation` | `{ x, y, z, coverage: 0..1 }` | 最新视野帧中覆盖率大于 0 的格 |
 | `FogUnitProfile` | `{ unitId, name, faction, tier, size, contentId, status, position, equipment: [{ slot, name }] }` | 公开外观；不含 HP、属性、AC、效果、武器/法术数值 |
 | `FogObjectSnapshot` | `{ id, objectId, contentVersion, x, y, z, edge, status, open, locked }` | 动态物件的当前或最后目击状态 |
+| `FogView.objectBackpacks` | `{ objectId, entries: [{ itemId, name, description, category, icon, quantity, depth, usesRemaining?, durability?, maxDurability?, broken }] }[]` | 地图物件运行期背包只读投影（按物件实例 id 查找，供地块检查器展示） |
 | `FogCellView` | `{ x, y, z, state: "unseen"\|"remembered"\|"visible", coverage }` | 客户端迷雾格状态；仅 `visible` 的 coverage 可大于 0 |
 | `FogUnitView` | `{ unitId, knowledge: "visible"\|"remembered", profile }` | 实时可见单位或最后目击幽灵；隐藏且从未目击的单位不出现 |
 | `FogView` | `{ cells, units, objects, knownInitiative, revealedInitiative }` | 引擎投影；`knownInitiative` 为队伍单位 + 已揭示敌人 |
@@ -110,6 +111,7 @@ EncounterStarted → InitiativeRolled → RoundStarted → TurnStarted
 | `Move` | `{ kind:"Move", unitId, to: { x, y, z } }` | 按剩余移动力跨层寻路移动（经单向传送点）；可触发借机攻击 |
 | `Attack` | `{ kind:"Attack", unitId, target: { x, y, z }, actionId? }` | 以理想范围内请求落点格发动武器/攻击动作；`actionId` 缺省回退默认武器动作；结果见 `AttackAimed` |
 | `CastSpell` | `{ kind:"CastSpell", unitId, spellId, slotLevel?, slotPoolId?, sourceId?, aims?, areaAim? }` | 施法：unit/units 传请求目标点 `aims`，area 传 `areaAim.origin` 请求落点；字段见 [SPELL_FORMAT.md](../data_format/SPELL_FORMAT.md) |
+| `UseItem` | `{ kind:"UseItem", unitId, itemId, entryPath?, aims?, areaAim? }` | 使用当前行动者运行期背包条目（`entryPath` 为容器嵌套索引路径；缺省取首个同名条目）：先校验物品能否以该目标/坐标形式使用，通过后原子扣行动经济、扣数量/次数/耐久或销毁并执行 `use.effects`；字段见 [ITEM_OBJECT_FORMAT.md](../data_format/ITEM_OBJECT_FORMAT.md) |
 | `EndTurn` | `{ kind:"EndTurn", unitId }` | 结束当前回合 |
 
 `Respond` 为独立协议消息，不是 `Command`：`{ promptId, optionId, seatId }`，解析当前 `pending` 的首个 Prompt。
@@ -127,9 +129,10 @@ EncounterStarted → InitiativeRolled → RoundStarted → TurnStarted
 | `attackTargets` | unit id[] | 默认武器可命中敌对单位快捷字段（兼容） |
 | `attackOptions` | `AttackOption[]` | 攻击动作选项：`actionId`/`method`/`rangeFt` 等展示投影、`available`、`disabledReason`、`rangeCells`（理想请求格）、`targets`（敌对可命中单位）、`aims`（每格解析预览） |
 | `spellOptions` | `SpellOption[]` | 法术选项（按法术×来源，含 `slotOptions`、`rangeCells`/`areaOrigins` 理想请求点、`targets` 可命中单位、`areaCandidates`、`aims` 解析预览） |
+| `itemOptions` | `ItemOption[]` | 当前行动者背包全部条目（含嵌套容器）：`itemId`/名称/描述/图标/类别、`entryPath`、数量、剩余次数/耐久、`economy`、`available`/`disabledReason`、`targeting`/`area` 与 `rangeCells`/`areaOrigins`/`targets`/`areaCandidates`/`aims`；不可用条目仍输出供灰色展示 |
 | `canEndTurn` | 布尔 | 是否允许结束回合 |
 
-`AttackOption`/`SpellOption` 字段详见 `shared/state.ts` 与 [SPELL_FORMAT.md](../data_format/SPELL_FORMAT.md)；非法/不可用选项可带 `available: false` 与 `disabledReason`。
+`AttackOption`/`SpellOption` 字段详见 `godot/scripts/Models/LegalModels.cs` 与 [SPELL_FORMAT.md](../data_format/SPELL_FORMAT.md)；非法/不可用选项可带 `available: false` 与 `disabledReason`。
 
 ## Prompt 与挂起解析
 
@@ -144,7 +147,7 @@ EncounterStarted → InitiativeRolled → RoundStarted → TurnStarted
 
 ## 事件
 
-`GameEvent` 联合（`shared/state.ts`）：
+`GameEvent` 联合（`godot/scripts/Models/StateModels.cs` 与 `godot/engine/TacticsDND.Core/`）：
 
 | 名称 | 接收数值 | 简要职责 |
 |---|---|---|
@@ -164,6 +167,7 @@ EncounterStarted → InitiativeRolled → RoundStarted → TurnStarted
 | `EffectSkipped` | `{ effectId, ownerId, reason }` | Effect 执行跳过 |
 | `EffectTriggered` | `{ effectId, effectName, ownerId, sourceId, targetId }` | Effect 实际生效前发出 |
 | `SpellCast` | `{ casterId, spellId, spellName, baseLevel, slotLevel, slotPoolId, sourceId, targets, aims, area, areaOrigin, areaCells }` | 施法提交、每请求点 `aims` 与修正后区域原点/覆盖格；unit/units 无目标时 `targets=[]` |
+| `ItemUsed` | `{ unitId, itemId, itemName, entryPath, targets, aims, area, areaOrigin, areaCells, quantityAfter, usesRemaining, durabilityAfter, consumed, broken }` | 物品使用提交与运行期条目结果；随后复用 `SavingThrowRolled`/`SpellAttackRolled`（带可选 `itemId`/`itemName`）、`DamageDealt`/`HealingDone` 等结算事件 |
 | `SpellAttackRolled` | `{ casterId, spellId, targetId, d20, total, ac, hit, critical, bonusBreakdown? }` | 法术攻击检定；`bonusBreakdown` 同 `AttackRolled`；d20=1 必定大失败（`hit=false`、`critical=false`） |
 | `SavingThrowRolled` | `{ casterId, spellId, targetId, ability, d20, total, dc, success, bonusBreakdown? }` | 法术豁免检定；`bonusBreakdown` 同 `AttackRolled`；d20=1 必定大失败（`success=false`，无视加值与 DC） |
 | `ConditionApplied` | `{ unitId, instanceId, conditionId, conditionName, level, maxLevel, levelName, sourceId, duration }` | 状态施加/刷新 |
